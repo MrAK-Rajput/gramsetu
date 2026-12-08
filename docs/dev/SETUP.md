@@ -5,12 +5,17 @@ Status: bootstrap. Fill in real commands as each module is scaffolded (and mirro
 Git; Docker + Docker Compose; Python 3.12+ with `uv`; Node.js LTS + pnpm; JDK 17+; Android Studio (SDK + emulator); a low-end test device or emulator profile (2 GB RAM).
 
 ## First run
-1. `cp .env.example .env` and fill local values (never commit).
-2. `docker compose -f infra/docker-compose.yml up -d` (Postgres/PostGIS, MinIO) — once created in T-010.
-3. Backend: `cd backend && uv sync && uv run fastapi dev`.
-4. AI service: `cd ai-service && uv sync && uv run fastapi dev --port 8001`.
-5. Web admin: `cd web-admin && pnpm install && pnpm dev`.
-6. Android: open `android/` in Android Studio; run on emulator/device.
+1. `cp .env.example .env` and fill local values (never commit; ensure `OBJECT_STORAGE_SECRET_KEY` is at least 8 characters for MinIO and `POSTGRES_*` matches `DATABASE_URL`).
+2. Start PostgreSQL (+ PostGIS + pgvector) and MinIO:
+   `docker compose --env-file .env -f infra/docker-compose.yml up -d`
+   Verify health/logs:
+   `docker compose --env-file .env -f infra/docker-compose.yml ps`
+   `docker compose --env-file .env -f infra/docker-compose.yml exec postgres psql -U gramsetu -d gramsetu -c "SELECT extname FROM pg_extension WHERE extname IN ('postgis','vector');"`
+   MinIO console is available at `http://localhost:9001` (bucket `gramsetu-media` is auto-created by `minio-init`).
+3. Backend: `cd backend && uv sync && uv run fastapi dev` *(once T-011 is scaffolded)*.
+4. AI service: `cd ai-service && uv sync && uv run fastapi dev --port 8001` *(once T-060 is scaffolded)*.
+5. Web admin: `cd web-admin && pnpm install && pnpm dev` *(once T-070 is scaffolded)*.
+6. Android: open `android/` in Android Studio; run on emulator/device *(once T-020 is scaffolded)*.
 
 ## Verify
 Run each module's tests and lint (see `AGENTS.md` table).

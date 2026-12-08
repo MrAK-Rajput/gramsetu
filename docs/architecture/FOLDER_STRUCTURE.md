@@ -9,7 +9,7 @@ gramsetu/
 ├── backend/            FastAPI (app/{api,auth,core,models,repositories,services}, migrations/, tests/)
 ├── ai-service/         FastAPI (app/{asr_tts,rag,classifier,pii}, tests/)
 ├── web-admin/          Next.js app
-├── infra/              docker-compose, Dockerfiles, scripts
+├── infra/              docker-compose.yml, postgres/ (PostGIS+pgvector Dockerfile & init.sql)
 ├── data/               rag-corpus/ golden-sets/ seed/
 └── docs/               product architecture design dev git testing audit ops agent research
 ```

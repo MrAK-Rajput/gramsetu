@@ -4,6 +4,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ## [Unreleased]
 ### Added
 - Initial repository bootstrap: planning docs, agent rules, workflows, skills, templates.
+- Local development Docker Compose stack (`infra/docker-compose.yml`) with PostgreSQL 16 + PostGIS + `pgvector` and MinIO (`T-010`).
 
 ### Changed
 - Reconciled product, architecture, dev, testing, and task docs against project synopsis and confirmed *(proposed)* defaults (`T-001`).

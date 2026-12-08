@@ -45,6 +45,7 @@ GramSetu is an offline-first, multilingual, voice-assisted civic platform for Gr
 ## Commands (fill in as modules are scaffolded)
 | Module | Run | Test | Lint |
 |---|---|---|---|
+| infra | `docker compose --env-file .env -f infra/docker-compose.yml up -d` | `docker compose --env-file .env.example -f infra/docker-compose.yml config` | `docker compose --env-file .env -f infra/docker-compose.yml ps` |
 | backend | `uv run fastapi dev` | `uv run pytest` | `uv run ruff check . && uv run mypy .` |
 | ai-service | `uv run fastapi dev` | `uv run pytest` | `uv run ruff check .` |
 | android | `./gradlew assembleDebug` | `./gradlew test` | `./gradlew ktlintCheck detekt` |

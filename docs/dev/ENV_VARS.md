@@ -4,6 +4,7 @@ Names and meanings only — never real values. Mirror `.env.example`.
 |---|---|---|
 | APP_ENV | all | development / staging / production |
 | CORS_ORIGINS | backend | Allowed comma-separated web-admin/client origins |
+| POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB | infra | PostgreSQL container credentials and database name (must match `DATABASE_URL`) |
 | DATABASE_URL | backend, ai-service | PostgreSQL (+ PostGIS + pgvector) async URL |
 | JWT_SECRET, JWT_ACCESS_TTL_MIN, JWT_REFRESH_TTL_DAYS | backend | Token signing key and access/refresh lifetimes |
 | OBJECT_STORAGE_* | backend | S3-compatible internal endpoint, public presign URL (`OBJECT_STORAGE_PUBLIC_URL`), bucket, credentials |
