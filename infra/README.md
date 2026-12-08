@@ -4,9 +4,9 @@ Docker, docker compose, scripts and deployment helpers.
 **Status:** Local dev stack scaffolded (`T-010`).
 
 ## Services (`infra/docker-compose.yml`)
-- `postgres`: PostgreSQL 16 with **PostGIS** and **pgvector** (`infra/postgres/Dockerfile`, `infra/postgres/init.sql`) on port `5432`.
-- `minio`: S3-compatible object storage on port `9000` (API) and `9001` (console).
-- `minio-init`: One-shot init container creating `${OBJECT_STORAGE_BUCKET}` (default `gramsetu-media`).
+- `postgres`: PostgreSQL 16 (`postgres:16`) with **PostGIS** (`postgresql-16-postgis-3`) and **pgvector** (`postgresql-16-pgvector`) via `infra/postgres/Dockerfile` + `infra/postgres/init.sql` on port `5432`.
+- `minio`: S3-compatible object storage (`cgr.dev/chainguard/minio:latest`) on port `9000` (API) and `9001` (console).
+- `minio-init`: One-shot init container (`cgr.dev/chainguard/minio-client:latest`) creating `${OBJECT_STORAGE_BUCKET}` (default `gramsetu-media`).
 
 ## Usage
 ```bash

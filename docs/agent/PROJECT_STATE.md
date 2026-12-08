@@ -19,7 +19,6 @@ _Last updated: 2026-12-09 by Antigravity (T-010 complete)_
 
 ## Blockers
 - `T-011` requires human approval for its CI gate (plus dependencies/FastAPI scaffold); `T-012`/`T-013` require human approval for auth/schema and `Accepted` status on `ADR-0007`…`ADR-0010`.
-- Live container startup (`docker compose up -d`) not run yet because Docker Desktop daemon was not running on host.
 
 ## Environment / commands established
 - `infra`: `docker compose --env-file .env -f infra/docker-compose.yml up -d` | `docker compose --env-file .env.example -f infra/docker-compose.yml config` | `docker compose --env-file .env -f infra/docker-compose.yml ps`
