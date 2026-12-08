@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.gramsetu.core.data.local.db.ConsentDao
 import com.gramsetu.core.data.local.db.GramSetuDatabase
+import com.gramsetu.core.data.local.db.OutboxDao
 import com.gramsetu.core.data.local.db.ProfileDao
 import com.gramsetu.core.data.security.DatabaseKeyManager
 import dagger.Module
@@ -33,7 +34,7 @@ object DatabaseModule {
             "gramsetu_encrypted.db",
         )
             .openHelperFactory(factory)
-            .addMigrations(GramSetuDatabase.MIGRATION_1_2)
+            .let { with(GramSetuDatabase) { it.addAllMigrations() } }
             .build()
     }
 
@@ -42,4 +43,7 @@ object DatabaseModule {
 
     @Provides
     fun provideConsentDao(database: GramSetuDatabase): ConsentDao = database.consentDao()
+
+    @Provides
+    fun provideOutboxDao(database: GramSetuDatabase): OutboxDao = database.outboxDao()
 }

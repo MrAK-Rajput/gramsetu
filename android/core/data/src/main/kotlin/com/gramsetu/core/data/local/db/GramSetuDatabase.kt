@@ -9,14 +9,18 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     entities = [
         ProfileEntity::class,
         ConsentLocalEntity::class,
+        OutboxEntity::class,
+        GrievanceLocalEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class GramSetuDatabase : RoomDatabase() {
     abstract fun profileDao(): ProfileDao
 
     abstract fun consentDao(): ConsentDao
+
+    abstract fun outboxDao(): OutboxDao
 
     companion object {
         val MIGRATION_1_2: Migration =
@@ -46,5 +50,63 @@ abstract class GramSetuDatabase : RoomDatabase() {
                     )
                 }
             }
+
+        val MIGRATION_2_3: Migration =
+            object : Migration(2, 3) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `outbox` (
+                            `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                            `entity_type` TEXT NOT NULL,
+                            `entity_uuid` TEXT NOT NULL,
+                            `payload_json` TEXT NOT NULL,
+                            `state` TEXT NOT NULL,
+                            `attempts` INTEGER NOT NULL,
+                            `next_retry_at_epoch_ms` INTEGER NOT NULL,
+                            `last_error` TEXT,
+                            `created_at_epoch_ms` INTEGER NOT NULL
+                        )
+                        """.trimIndent(),
+                    )
+                    db.execSQL(
+                        "CREATE UNIQUE INDEX IF NOT EXISTS `index_outbox_entity_uuid` ON `outbox` (`entity_uuid`)",
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_outbox_state_next_retry_at_epoch_ms` " +
+                            "ON `outbox` (`state`, `next_retry_at_epoch_ms`)",
+                    )
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `grievance_local` (
+                            `client_uuid` TEXT NOT NULL,
+                            `tenant_id` TEXT NOT NULL,
+                            `reporter_id` TEXT NOT NULL,
+                            `operator_id` TEXT,
+                            `consent_log_id` TEXT,
+                            `channel` TEXT NOT NULL,
+                            `category` TEXT NOT NULL,
+                            `description` TEXT NOT NULL,
+                            `media_asset_ids_json` TEXT NOT NULL,
+                            `local_media_paths_json` TEXT NOT NULL,
+                            `latitude` REAL,
+                            `longitude` REAL,
+                            `sync_status` TEXT NOT NULL,
+                            `server_tracking_id` TEXT,
+                            `created_at_epoch_ms` INTEGER NOT NULL,
+                            `updated_at_epoch_ms` INTEGER NOT NULL,
+                            PRIMARY KEY(`client_uuid`)
+                        )
+                        """.trimIndent(),
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_grievance_local_tenant_id_created_at_epoch_ms` " +
+                            "ON `grievance_local` (`tenant_id`, `created_at_epoch_ms`)",
+                    )
+                }
+            }
+
+        fun <T : RoomDatabase> RoomDatabase.Builder<T>.addAllMigrations(): RoomDatabase.Builder<T> =
+            addMigrations(MIGRATION_1_2, MIGRATION_2_3)
     }
 }

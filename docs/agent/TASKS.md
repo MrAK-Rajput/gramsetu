@@ -19,7 +19,7 @@ Statuses: TODO · IN PROGRESS · BLOCKED · REVIEW · DONE. Take the top unblock
 - [x] T-023 Guest and Sahayak assisted mode + consent capture/log — DONE (Room v1→v2 migration tested; `arm64-v8a` 17.08 MB < 30 MB)
 
 ## Phase 3 — Sync and outbox (US-2.x)
-- [ ] T-030 Outbox entity + WorkManager worker with exponential backoff — TODO
+- [x] T-030 Outbox entity + WorkManager worker with exponential backoff — DONE
 - [ ] T-031 Server idempotent create + `sync_receipt`; replay tests — TODO
 - [ ] T-032 Delta sync + freshness timestamps + sync badges UI — TODO
 - [ ] T-033 Media compression + presigned upload flow — TODO

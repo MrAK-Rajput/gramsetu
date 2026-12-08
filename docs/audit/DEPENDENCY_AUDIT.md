@@ -32,3 +32,5 @@
 | androidx.room:room-* | android | 2.6.1 | Apache-2.0 | Local SQLite ORM + migrations (KSP) | T-022 | @anujp125 (Phase 2 goal) | 2026-12-09 |
 | net.zetetic:sqlcipher-android | android | 4.6.1 | BSD-style | Encrypted Room SQLite database | T-022 | @anujp125 (Phase 2 goal) | 2026-12-09 |
 | androidx.sqlite:sqlite-ktx | android | 2.4.0 | Apache-2.0 | SQLite SupportSQLiteOpenHelper API | T-022 | @anujp125 (Phase 2 goal) | 2026-12-09 |
+| androidx.work:work-runtime-ktx | android | 2.9.1 | Apache-2.0 | Background outbox sync with backoff | T-030 | @anujp125 (Phase 3 goal) | 2026-12-09 |
+| androidx.hilt:hilt-work | android | 1.2.0 | Apache-2.0 | Hilt WorkerFactory DI for WorkManager | T-030 | @anujp125 (Phase 3 goal) | 2026-12-09 |

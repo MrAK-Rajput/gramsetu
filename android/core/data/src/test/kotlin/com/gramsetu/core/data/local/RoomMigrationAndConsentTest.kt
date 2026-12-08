@@ -68,7 +68,7 @@ class RoomMigrationAndConsentTest {
 
             val migratedDb =
                 Room.databaseBuilder(context, GramSetuDatabase::class.java, dbName)
-                    .addMigrations(GramSetuDatabase.MIGRATION_1_2)
+                    .let { with(GramSetuDatabase) { it.addAllMigrations() } }
                     .allowMainThreadQueries()
                     .build()
 

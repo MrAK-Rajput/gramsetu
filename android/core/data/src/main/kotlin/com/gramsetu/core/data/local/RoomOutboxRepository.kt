@@ -1,0 +1,137 @@
+package com.gramsetu.core.data.local
+
+import com.gramsetu.core.data.local.db.GrievanceLocalEntity
+import com.gramsetu.core.data.local.db.OutboxDao
+import com.gramsetu.core.data.local.db.OutboxEntity
+import com.gramsetu.core.data.local.db.OutboxRetryUpdate
+import com.gramsetu.core.domain.model.SyncStatus
+import com.gramsetu.core.domain.repository.CreateGrievanceOfflineInput
+import com.gramsetu.core.domain.repository.OutboxRepository
+import com.gramsetu.core.domain.sync.GrievanceDraft
+import com.gramsetu.core.domain.sync.OutboxEntityType
+import com.gramsetu.core.domain.sync.OutboxItem
+import com.gramsetu.core.domain.sync.UuidV7
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Serializable
+data class QueuedGrievancePayload(
+    val clientUuid: String,
+    val tenantId: String,
+    val reporterId: String,
+    val operatorId: String?,
+    val consentLogId: String?,
+    val channel: String,
+    val category: String,
+    val description: String,
+    val mediaAssetIds: List<String> = emptyList(),
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+)
+
+@Singleton
+class RoomOutboxRepository
+    @Inject
+    constructor(
+        private val outboxDao: OutboxDao,
+        private val json: Json,
+    ) : OutboxRepository {
+        override fun observeGrievances(tenantId: String): Flow<List<GrievanceDraft>> {
+            return outboxDao.observeGrievances(tenantId).map { rows -> rows.map { it.toDomain(json) } }
+        }
+
+        override fun observePendingCount(): Flow<Int> = outboxDao.observePendingCount()
+
+        override suspend fun saveGrievanceOffline(input: CreateGrievanceOfflineInput): GrievanceDraft {
+            val now = System.currentTimeMillis()
+            val clientUuid = UuidV7.generate(now)
+            val grievance =
+                GrievanceLocalEntity(
+                    clientUuid = clientUuid,
+                    tenantId = input.tenantId,
+                    reporterId = input.reporterId,
+                    operatorId = input.operatorId,
+                    consentLogId = input.consentLogId,
+                    channel = input.channel,
+                    category = input.category,
+                    description = input.description.trim(),
+                    mediaAssetIdsJson = GrievanceLocalEntity.encodeList(emptyList(), json),
+                    localMediaPathsJson = GrievanceLocalEntity.encodeList(input.localMediaPaths, json),
+                    latitude = input.latitude,
+                    longitude = input.longitude,
+                    syncStatus = SyncStatus.SAVED_ON_DEVICE.name,
+                    serverTrackingId = null,
+                    createdAtEpochMs = now,
+                    updatedAtEpochMs = now,
+                )
+            val payload =
+                QueuedGrievancePayload(
+                    clientUuid = clientUuid,
+                    tenantId = input.tenantId,
+                    reporterId = input.reporterId,
+                    operatorId = input.operatorId,
+                    consentLogId = input.consentLogId,
+                    channel = input.channel,
+                    category = input.category,
+                    description = input.description.trim(),
+                    latitude = input.latitude,
+                    longitude = input.longitude,
+                )
+            val outbox =
+                OutboxEntity(
+                    entityType = OutboxEntityType.GRIEVANCE.wireValue,
+                    entityUuid = clientUuid,
+                    payloadJson = json.encodeToString(payload),
+                    state = SyncStatus.SAVED_ON_DEVICE.name,
+                    attempts = 0,
+                    nextRetryAtEpochMs = now,
+                    createdAtEpochMs = now,
+                )
+            outboxDao.insertGrievanceWithOutbox(grievance, outbox)
+            return grievance.toDomain(json)
+        }
+
+        override suspend fun getPendingItems(nowEpochMs: Long): List<OutboxItem> {
+            return outboxDao.getPendingItems(nowEpochMs).map { it.toDomain() }
+        }
+
+        override suspend fun markSyncing(
+            outboxId: Long,
+            entityUuid: String,
+        ) {
+            outboxDao.markSyncing(outboxId, entityUuid, System.currentTimeMillis())
+        }
+
+        override suspend fun markAcknowledged(
+            outboxId: Long,
+            entityType: OutboxEntityType,
+            entityUuid: String,
+            serverTrackingId: String?,
+        ) {
+            outboxDao.markAcknowledged(outboxId, entityUuid, serverTrackingId, System.currentTimeMillis())
+        }
+
+        override suspend fun markRetry(
+            outboxId: Long,
+            entityUuid: String,
+            attempts: Int,
+            nextRetryAtEpochMs: Long,
+            error: String,
+        ) {
+            outboxDao.markRetry(
+                OutboxRetryUpdate(
+                    outboxId = outboxId,
+                    entityUuid = entityUuid,
+                    attempts = attempts,
+                    nextRetryAt = nextRetryAtEpochMs,
+                    error = error,
+                    nowEpochMs = System.currentTimeMillis(),
+                ),
+            )
+        }
+    }

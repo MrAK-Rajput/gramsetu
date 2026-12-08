@@ -3,11 +3,17 @@ package com.gramsetu.core.data.di
 import com.gramsetu.core.data.local.DataStoreOnboardingRepository
 import com.gramsetu.core.data.local.DataStoreSessionRepository
 import com.gramsetu.core.data.local.RoomConsentRepository
+import com.gramsetu.core.data.local.RoomOutboxRepository
 import com.gramsetu.core.data.local.RoomProfileRepository
+import com.gramsetu.core.data.sync.DeferredOutboxTransport
+import com.gramsetu.core.data.sync.WorkManagerOutboxScheduler
 import com.gramsetu.core.domain.repository.ConsentRepository
 import com.gramsetu.core.domain.repository.OnboardingRepository
+import com.gramsetu.core.domain.repository.OutboxRepository
+import com.gramsetu.core.domain.repository.OutboxScheduler
 import com.gramsetu.core.domain.repository.ProfileRepository
 import com.gramsetu.core.domain.repository.SessionRepository
+import com.gramsetu.core.domain.sync.OutboxTransport
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -32,4 +38,16 @@ abstract class DataModule {
     @Binds
     @Singleton
     abstract fun bindSessionRepository(impl: DataStoreSessionRepository): SessionRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindOutboxRepository(impl: RoomOutboxRepository): OutboxRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindOutboxScheduler(impl: WorkManagerOutboxScheduler): OutboxScheduler
+
+    @Binds
+    @Singleton
+    abstract fun bindOutboxTransport(impl: DeferredOutboxTransport): OutboxTransport
 }
