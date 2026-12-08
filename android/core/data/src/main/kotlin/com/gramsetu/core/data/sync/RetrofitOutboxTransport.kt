@@ -1,0 +1,144 @@
+package com.gramsetu.core.data.sync
+
+import com.gramsetu.core.data.local.QueuedGrievancePayload
+import com.gramsetu.core.data.local.db.ProfileDao
+import com.gramsetu.core.data.remote.GrievanceCreateDto
+import com.gramsetu.core.data.remote.GrievanceResponseDto
+import com.gramsetu.core.data.remote.GrievanceSyncApi
+import com.gramsetu.core.data.remote.SyncBatchItemDto
+import com.gramsetu.core.data.remote.SyncBatchRequestDto
+import com.gramsetu.core.data.security.EncryptedTokenStore
+import com.gramsetu.core.domain.sync.OutboxDispatchResult
+import com.gramsetu.core.domain.sync.OutboxEntityType
+import com.gramsetu.core.domain.sync.OutboxItem
+import com.gramsetu.core.domain.sync.OutboxTransport
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import retrofit2.Response
+import java.io.IOException
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Dispatches queued outbox mutations to GramSetu FastAPI using Idempotency-Key and JWT bearer auth.
+ */
+@Singleton
+class RetrofitOutboxTransport
+    @Inject
+    constructor(
+        private val syncApi: GrievanceSyncApi,
+        private val profileDao: ProfileDao,
+        private val tokenStore: EncryptedTokenStore,
+        private val json: Json,
+    ) : OutboxTransport {
+        override suspend fun dispatch(item: OutboxItem): OutboxDispatchResult {
+            val activeProfile = profileDao.getActive()
+            val tokens = activeProfile?.let { tokenStore.getTokens(it.id) }
+            val result: OutboxDispatchResult =
+                if (activeProfile == null || tokens == null) {
+                    OutboxDispatchResult.TransientFailure("No authenticated active profile session.")
+                } else {
+                    val bearer = "Bearer ${tokens.accessToken}"
+                    when (item.entityType) {
+                        OutboxEntityType.GRIEVANCE -> dispatchGrievance(bearer, item)
+                        OutboxEntityType.CONSENT, OutboxEntityType.INSPECTION_REPORT ->
+                            dispatchBatchItem(bearer, item)
+                    }
+                }
+            return result
+        }
+
+        private suspend fun dispatchGrievance(
+            bearer: String,
+            item: OutboxItem,
+        ): OutboxDispatchResult {
+            return try {
+                val payload = json.decodeFromString<QueuedGrievancePayload>(item.payloadJson)
+                val body =
+                    GrievanceCreateDto(
+                        clientUuid = payload.clientUuid,
+                        channel = payload.channel,
+                        category = payload.category,
+                        description = payload.description,
+                        operatorId = payload.operatorId,
+                        consentLogId = payload.consentLogId,
+                        audioAssetId = payload.mediaAssetIds.firstOrNull(),
+                        latitude = payload.latitude,
+                        longitude = payload.longitude,
+                    )
+                val response =
+                    syncApi.createGrievance(
+                        bearerToken = bearer,
+                        idempotencyKey = item.entityUuid,
+                        body = body,
+                    )
+                mapGrievanceResponse(response)
+            } catch (e: SerializationException) {
+                OutboxDispatchResult.PermanentFailure("Malformed queued payload: ${e.message}")
+            } catch (e: IOException) {
+                OutboxDispatchResult.TransientFailure("Network error: ${e.message ?: "I/O failure"}")
+            }
+        }
+
+        private suspend fun dispatchBatchItem(
+            bearer: String,
+            item: OutboxItem,
+        ): OutboxDispatchResult {
+            return try {
+                val payloadObj = json.parseToJsonElement(item.payloadJson).jsonObject
+                val request =
+                    SyncBatchRequestDto(
+                        items =
+                            listOf(
+                                SyncBatchItemDto(
+                                    entityType = item.entityType.wireValue,
+                                    clientUuid = item.entityUuid,
+                                    payload = payloadObj,
+                                ),
+                            ),
+                    )
+                val response =
+                    syncApi.syncBatch(
+                        bearerToken = bearer,
+                        idempotencyKey = item.entityUuid,
+                        body = request,
+                    )
+                val first = response.body()?.results?.firstOrNull()
+                when {
+                    response.isSuccessful && first != null ->
+                        OutboxDispatchResult.Acknowledged(
+                            serverId = first.serverId,
+                            serverTrackingId = first.serverTrackingId,
+                        )
+                    response.code() in PERMANENT_CLIENT_ERROR_CODES ->
+                        OutboxDispatchResult.PermanentFailure("HTTP ${response.code()}")
+                    else ->
+                        OutboxDispatchResult.TransientFailure("HTTP ${response.code()}")
+                }
+            } catch (e: SerializationException) {
+                OutboxDispatchResult.PermanentFailure("Malformed queued payload: ${e.message}")
+            } catch (e: IOException) {
+                OutboxDispatchResult.TransientFailure("Network error: ${e.message ?: "I/O failure"}")
+            }
+        }
+
+        private fun mapGrievanceResponse(response: Response<GrievanceResponseDto>): OutboxDispatchResult {
+            val dto = response.body()
+            return when {
+                response.isSuccessful && dto != null ->
+                    OutboxDispatchResult.Acknowledged(
+                        serverId = dto.id,
+                        serverTrackingId = dto.trackingId,
+                    )
+                response.code() in PERMANENT_CLIENT_ERROR_CODES ->
+                    OutboxDispatchResult.PermanentFailure("HTTP ${response.code()}")
+                else ->
+                    OutboxDispatchResult.TransientFailure("HTTP ${response.code()}")
+            }
+        }
+
+        private companion object {
+            val PERMANENT_CLIENT_ERROR_CODES = setOf(400, 403, 404, 422)
+        }
+    }

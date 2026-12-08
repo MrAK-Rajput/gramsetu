@@ -5,7 +5,7 @@ import com.gramsetu.core.data.local.DataStoreSessionRepository
 import com.gramsetu.core.data.local.RoomConsentRepository
 import com.gramsetu.core.data.local.RoomOutboxRepository
 import com.gramsetu.core.data.local.RoomProfileRepository
-import com.gramsetu.core.data.sync.DeferredOutboxTransport
+import com.gramsetu.core.data.sync.RetrofitOutboxTransport
 import com.gramsetu.core.data.sync.WorkManagerOutboxScheduler
 import com.gramsetu.core.domain.repository.ConsentRepository
 import com.gramsetu.core.domain.repository.OnboardingRepository
@@ -49,5 +49,5 @@ abstract class DataModule {
 
     @Binds
     @Singleton
-    abstract fun bindOutboxTransport(impl: DeferredOutboxTransport): OutboxTransport
+    abstract fun bindOutboxTransport(impl: RetrofitOutboxTransport): OutboxTransport
 }

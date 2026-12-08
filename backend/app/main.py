@@ -19,6 +19,7 @@ from app.repositories.sql_auth_repo import (
     SqlAlchemyAuthUserRepository,
     SqlAlchemyTenantRepository,
 )
+from app.repositories.sync_repo import SqlAlchemySyncRepository
 
 
 def create_app(
@@ -26,6 +27,7 @@ def create_app(
     *,
     tenant_repo: TenantRepository | None = None,
     user_repo: AuthUserRepository | None = None,
+    sync_repo: SqlAlchemySyncRepository | None = None,
 ) -> FastAPI:
     """Create and configure the GramSetu FastAPI application."""
     resolved_settings = settings or get_settings()
@@ -33,6 +35,7 @@ def create_app(
     db_manager = DatabaseManager(resolved_settings.database_url)
     resolved_tenant_repo = tenant_repo or SqlAlchemyTenantRepository(db_manager.session_factory)
     resolved_user_repo = user_repo or SqlAlchemyAuthUserRepository(db_manager.session_factory)
+    resolved_sync_repo = sync_repo or SqlAlchemySyncRepository(db_manager.session_factory)
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
@@ -40,6 +43,7 @@ def create_app(
         application.state.db_manager = db_manager
         application.state.tenant_repo = resolved_tenant_repo
         application.state.user_repo = resolved_user_repo
+        application.state.sync_repo = resolved_sync_repo
         try:
             yield
         finally:
@@ -54,6 +58,7 @@ def create_app(
     application.state.db_manager = db_manager
     application.state.tenant_repo = resolved_tenant_repo
     application.state.user_repo = resolved_user_repo
+    application.state.sync_repo = resolved_sync_repo
 
     application.add_middleware(
         CORSMiddleware,

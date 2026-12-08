@@ -1,6 +1,7 @@
 package com.gramsetu.core.data.di
 
 import com.gramsetu.core.data.remote.GramSetuPublicApi
+import com.gramsetu.core.data.remote.GrievanceSyncApi
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -52,4 +53,8 @@ object NetworkModule {
     @Provides
     @Singleton
     fun providePublicApi(retrofit: Retrofit): GramSetuPublicApi = retrofit.create(GramSetuPublicApi::class.java)
+
+    @Provides
+    @Singleton
+    fun provideGrievanceSyncApi(retrofit: Retrofit): GrievanceSyncApi = retrofit.create(GrievanceSyncApi::class.java)
 }

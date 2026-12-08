@@ -1,0 +1,183 @@
+"""Business logic for idempotent grievance submission and batch synchronization."""
+
+from uuid import UUID
+
+from fastapi import status
+from pydantic import ValidationError
+
+from app.auth.roles import GRIEVANCE_FILER_ROLES, Role
+from app.auth.schemas import AuthContext
+from app.core.errors import ProblemDetailError
+from app.repositories.sync_repo import SqlAlchemySyncRepository
+from app.schemas.sync import (
+    ConsentCreateRequest,
+    GrievanceCreateRequest,
+    GrievanceCreateResponse,
+    SyncBatchRequest,
+    SyncBatchResponse,
+    SyncBatchResultItem,
+)
+
+
+def parse_idempotency_key(raw_header: str | None) -> UUID:
+    """Validate required Idempotency-Key header as a UUID."""
+    if raw_header is None or not raw_header.strip():
+        raise ProblemDetailError(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            title="Missing Idempotency Key",
+            detail="Idempotency-Key header with a client UUIDv7 is required.",
+            error_type="https://gramsetu.local/problems/missing-idempotency-key",
+        )
+    try:
+        return UUID(raw_header.strip())
+    except ValueError as exc:
+        raise ProblemDetailError(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            title="Invalid Idempotency Key",
+            detail="Idempotency-Key header must be a valid UUID.",
+            error_type="https://gramsetu.local/problems/invalid-idempotency-key",
+        ) from exc
+
+
+class SyncService:
+    """Service coordinating idempotent writes backed by sync_receipt."""
+
+    def __init__(self, sync_repo: SqlAlchemySyncRepository) -> None:
+        self._sync_repo = sync_repo
+
+    async def submit_grievance(
+        self,
+        *,
+        auth: AuthContext,
+        idempotency_key: UUID,
+        payload: GrievanceCreateRequest,
+    ) -> tuple[GrievanceCreateResponse, bool]:
+        """Submit or replay an idempotent citizen/Sahayak grievance creation."""
+        if auth.user_id is None or auth.role not in GRIEVANCE_FILER_ROLES:
+            raise ProblemDetailError(
+                status_code=status.HTTP_403_FORBIDDEN,
+                title="Forbidden",
+                detail="Only resident and sahayak accounts can submit grievances.",
+                error_type="https://gramsetu.local/problems/forbidden-role",
+            )
+        if payload.client_uuid != idempotency_key:
+            raise ProblemDetailError(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                title="Idempotency Key Mismatch",
+                detail="Idempotency-Key header must match payload client_uuid.",
+                error_type="https://gramsetu.local/problems/idempotency-key-mismatch",
+            )
+        return await self._sync_repo.create_grievance_idempotent(
+            tenant_id=auth.tenant_id,
+            actor_id=auth.user_id,
+            is_sahayak=auth.role == Role.SAHAYAK,
+            payload=payload,
+        )
+
+    async def process_batch(
+        self,
+        *,
+        auth: AuthContext,
+        batch_idempotency_key: UUID,
+        request: SyncBatchRequest,
+    ) -> tuple[SyncBatchResponse, bool]:
+        """Process an idempotent batch of offline outbox items."""
+        if auth.user_id is None:
+            raise ProblemDetailError(
+                status_code=status.HTTP_403_FORBIDDEN,
+                title="Forbidden",
+                detail="Authenticated user context is required for batch sync.",
+                error_type="https://gramsetu.local/problems/forbidden-role",
+            )
+
+        existing_batch = await self._sync_repo.get_receipt(
+            tenant_id=auth.tenant_id,
+            client_uuid=batch_idempotency_key,
+        )
+        if existing_batch is not None:
+            return SyncBatchResponse.model_validate(existing_batch.response_json), True
+
+        results: list[SyncBatchResultItem] = []
+        for item in request.items:
+            if item.entity_type == "grievance":
+                if auth.role not in GRIEVANCE_FILER_ROLES:
+                    raise ProblemDetailError(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        title="Forbidden",
+                        detail="Only resident and sahayak accounts can sync grievances.",
+                        error_type="https://gramsetu.local/problems/forbidden-role",
+                    )
+                grievance_req = self._parse_grievance_item(item.client_uuid, item.payload)
+                created, replayed = await self._sync_repo.create_grievance_idempotent(
+                    tenant_id=auth.tenant_id,
+                    actor_id=auth.user_id,
+                    is_sahayak=auth.role == Role.SAHAYAK,
+                    payload=grievance_req,
+                )
+                results.append(
+                    SyncBatchResultItem(
+                        client_uuid=created.client_uuid,
+                        entity_type="grievance",
+                        server_id=created.id,
+                        replayed=replayed,
+                        server_tracking_id=created.tracking_id,
+                        created_at=created.created_at,
+                    )
+                )
+            else:
+                consent_req = self._parse_consent_item(item.client_uuid, item.payload)
+                consent_res, replayed = await self._sync_repo.create_consent_idempotent(
+                    tenant_id=auth.tenant_id,
+                    actor_id=auth.user_id,
+                    payload=consent_req,
+                )
+                results.append(
+                    SyncBatchResultItem(
+                        client_uuid=consent_res.client_uuid,
+                        entity_type="consent",
+                        server_id=consent_res.id,
+                        replayed=replayed,
+                        server_tracking_id=None,
+                        created_at=consent_res.created_at,
+                    )
+                )
+
+        batch_response = SyncBatchResponse(results=results)
+        await self._sync_repo.store_batch_receipt(
+            tenant_id=auth.tenant_id,
+            batch_uuid=batch_idempotency_key,
+            response_json=batch_response.model_dump(mode="json"),
+        )
+        return batch_response, False
+
+    def _parse_grievance_item(
+        self,
+        item_uuid: UUID,
+        raw_payload: dict[str, object],
+    ) -> GrievanceCreateRequest:
+        merged = {**raw_payload, "client_uuid": str(item_uuid)}
+        try:
+            return GrievanceCreateRequest.model_validate(merged)
+        except ValidationError as exc:
+            raise ProblemDetailError(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                title="Invalid Batch Item",
+                detail=f"Invalid grievance batch item {item_uuid}: {exc.errors()[0]['msg']}",
+                error_type="https://gramsetu.local/problems/invalid-batch-item",
+            ) from exc
+
+    def _parse_consent_item(
+        self,
+        item_uuid: UUID,
+        raw_payload: dict[str, object],
+    ) -> ConsentCreateRequest:
+        merged = {**raw_payload, "client_uuid": str(item_uuid)}
+        try:
+            return ConsentCreateRequest.model_validate(merged)
+        except ValidationError as exc:
+            raise ProblemDetailError(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                title="Invalid Batch Item",
+                detail=f"Invalid consent batch item {item_uuid}: {exc.errors()[0]['msg']}",
+                error_type="https://gramsetu.local/problems/invalid-batch-item",
+            ) from exc

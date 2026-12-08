@@ -8,9 +8,6 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.gramsetu.core.domain.repository.OutboxScheduler
-import com.gramsetu.core.domain.sync.OutboxDispatchResult
-import com.gramsetu.core.domain.sync.OutboxItem
-import com.gramsetu.core.domain.sync.OutboxTransport
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -41,17 +38,5 @@ class WorkManagerOutboxScheduler
 
         private companion object {
             const val UNIQUE_WORK_NAME = "gramsetu_outbox_sync"
-        }
-    }
-
-/**
- * Interim transport deferring delivery until T-031 wires the idempotent Retrofit client.
- */
-@Singleton
-class DeferredOutboxTransport
-    @Inject
-    constructor() : OutboxTransport {
-        override suspend fun dispatch(item: OutboxItem): OutboxDispatchResult {
-            return OutboxDispatchResult.TransientFailure("Server sync endpoint not yet wired.")
         }
     }

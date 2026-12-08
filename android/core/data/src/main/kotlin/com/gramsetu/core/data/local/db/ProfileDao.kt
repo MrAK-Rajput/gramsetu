@@ -15,6 +15,9 @@ interface ProfileDao {
     @Query("SELECT * FROM profiles WHERE is_active_session = 1 LIMIT 1")
     fun observeActive(): Flow<ProfileEntity?>
 
+    @Query("SELECT * FROM profiles WHERE is_active_session = 1 LIMIT 1")
+    suspend fun getActive(): ProfileEntity?
+
     @Query("SELECT * FROM profiles WHERE id = :profileId LIMIT 1")
     suspend fun getById(profileId: String): ProfileEntity?
 
