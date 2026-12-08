@@ -1,9 +1,9 @@
 # Project State
-_Last updated: 2026-12-09 by Antigravity (T-033 / Phase 3 complete)_
+_Last updated: 2026-12-09 by Antigravity (T-040 complete)_
 
-**Phase:** 3 — Sync and outbox (complete; ready for Phase 4 `T-040`)
-**Code status:** `infra/`, `backend/` (`T-010`–`T-013`, `T-031`–`T-033`: idempotent create, cursor delta sync, S3/MinIO presigned media upload), and `android/` (`T-020`–`T-023`, `T-030`–`T-033`: Room v4 outbox/cache, WorkManager sync worker, `RetrofitOutboxTransport`, `RoomDeltaSyncRepository`, media compression & upload manager; `17.49 MB` arm64 APK) implemented; `ai-service/`, `web-admin/` remain README placeholders.
-**Docs status:** v0.2 reconciled (`T-001`), `D-001`…`D-013` & `ADR-0007`…`ADR-0010` (`T-002`), Phase 1 (`T-010`–`T-013`), Phase 2 (`T-020`–`T-023`), and Phase 3 (`T-030`–`T-033`) documented.
+**Phase:** 4 — Panchayat hub (in progress: T-040 done; next T-041)
+**Code status:** `infra/`, `backend/` (`T-010`–`T-013`, `T-031`–`T-033`, `T-040`: Panchayat hub notices/expiry/TTS hook, directory, charter, works, IMD/Agmarknet/portal feed adapters), and `android/` (`T-020`–`T-023`, `T-030`–`T-033`; `17.49 MB` arm64 APK) implemented; `ai-service/`, `web-admin/` remain README placeholders.
+**Docs status:** v0.2 reconciled (`T-001`), `D-001`…`D-013` & `ADR-0007`…`ADR-0010` (`T-002`), Phase 1–3, and `T-040` documented.
 
 ## Done
 - T-000 Repository bootstrap (docs, rules, workflows, skills, templates)
@@ -21,12 +21,13 @@ _Last updated: 2026-12-09 by Antigravity (T-033 / Phase 3 complete)_
 - T-031 Server idempotent `POST /v1/grievances` and `POST /v1/sync/batch` backed by transactional `sync_receipt`, authoritative server timestamps, PostGIS location persistence, real-Postgres replay integration tests (`24 passed`), and Android `RetrofitOutboxTransport`
 - T-032 Cursor-based `GET /v1/sync/changes` delta endpoint with expiry tombstones and RBAC scoping (`26 passed`), Room v4 `sync_cursor` & `cached_notice` (`MIGRATION_3_4`), offline-preserving `RoomDeltaSyncRepository`, `FreshnessTimestampLabel`, and sync badges UI (`17.40 MB` arm64 APK)
 - T-033 S3/MinIO AWS SigV4 presigned media upload endpoint (`POST /v1/media/upload-url`), MIME/size caps & real-MinIO integration tests (`28 passed`), Android `AndroidMediaCompressor` (<= 512 KB JPEG / <= 5 MB audio, SHA-256) & `MediaUploadManager` with Room `media_asset_id` persistence & Wi-Fi deferral (`17.49 MB` arm64 APK)
+- T-040 Panchayat hub backend: notices CRUD/expiry sweep/archival with `AuditLog`, non-blocking `NoticeTtsSynthesizer` hook into object storage, PostGIS `/directory` & `/works`, `/charter`, and `/feeds/{weather,mandi,portals}` adapters (`31 passed`)
 
 ## In progress
 - (none)
 
 ## Next up
-- Phase 4 (`T-040`): Notices CRUD, expiry archival, and bilingual TTS audio cues
+- `T-041`: Android notice board + audio notices/TTS read-aloud + weather/mandi/portal cards
 
 ## Blockers
 - `ADR-0007`…`ADR-0010` await human PR `Accepted` sign-off; `T-020` requires CI gate + Android dependency approval.

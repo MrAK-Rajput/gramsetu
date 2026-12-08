@@ -42,6 +42,12 @@ class Settings(BaseSettings):
     max_upload_size_mb: int = 5
     media_presign_ttl_seconds: int = 900
 
+    ai_service_url: str = "http://localhost:8001"
+    ai_service_api_key: str = "change-me"
+    imd_weather_feed_url: str | None = None
+    agmarknet_mandi_feed_url: str | None = None
+    public_feed_ttl_seconds: int = 3600
+
     @model_validator(mode="after")
     def validate_non_dev_secret(self) -> "Settings":
         """Reject placeholder or short JWT secrets outside development."""

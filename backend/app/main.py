@@ -15,12 +15,14 @@ from app.repositories.auth_repo import (
     AuthUserRepository,
     TenantRepository,
 )
+from app.repositories.hub_repo import SqlAlchemyHubRepository
 from app.repositories.media_repo import SqlAlchemyMediaRepository
 from app.repositories.sql_auth_repo import (
     SqlAlchemyAuthUserRepository,
     SqlAlchemyTenantRepository,
 )
 from app.repositories.sync_repo import SqlAlchemySyncRepository
+from app.services.hub_adapters import NoticeTtsSynthesizer, PublicFeedAdapter
 from app.services.storage_service import ObjectStorageService
 
 
@@ -32,6 +34,9 @@ def create_app(
     sync_repo: SqlAlchemySyncRepository | None = None,
     media_repo: SqlAlchemyMediaRepository | None = None,
     storage_service: ObjectStorageService | None = None,
+    hub_repo: SqlAlchemyHubRepository | None = None,
+    tts_synthesizer: NoticeTtsSynthesizer | None = None,
+    feed_adapter: PublicFeedAdapter | None = None,
 ) -> FastAPI:
     """Create and configure the GramSetu FastAPI application."""
     resolved_settings = settings or get_settings()
@@ -42,6 +47,13 @@ def create_app(
     resolved_sync_repo = sync_repo or SqlAlchemySyncRepository(db_manager.session_factory)
     resolved_media_repo = media_repo or SqlAlchemyMediaRepository(db_manager.session_factory)
     resolved_storage = storage_service or ObjectStorageService(resolved_settings)
+    resolved_hub_repo = hub_repo or SqlAlchemyHubRepository(db_manager.session_factory)
+    resolved_tts = tts_synthesizer or NoticeTtsSynthesizer(
+        settings=resolved_settings,
+        storage_service=resolved_storage,
+        media_repo=resolved_media_repo,
+    )
+    resolved_feed_adapter = feed_adapter or PublicFeedAdapter(resolved_settings)
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
@@ -52,6 +64,9 @@ def create_app(
         application.state.sync_repo = resolved_sync_repo
         application.state.media_repo = resolved_media_repo
         application.state.storage_service = resolved_storage
+        application.state.hub_repo = resolved_hub_repo
+        application.state.tts_synthesizer = resolved_tts
+        application.state.feed_adapter = resolved_feed_adapter
         try:
             yield
         finally:
@@ -69,6 +84,9 @@ def create_app(
     application.state.sync_repo = resolved_sync_repo
     application.state.media_repo = resolved_media_repo
     application.state.storage_service = resolved_storage
+    application.state.hub_repo = resolved_hub_repo
+    application.state.tts_synthesizer = resolved_tts
+    application.state.feed_adapter = resolved_feed_adapter
 
     application.add_middleware(
         CORSMiddleware,

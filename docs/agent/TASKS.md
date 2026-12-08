@@ -25,7 +25,7 @@ Statuses: TODO · IN PROGRESS · BLOCKED · REVIEW · DONE. Take the top unblock
 - [x] T-033 Media compression + presigned upload flow — DONE
 
 ## Phase 4 — Panchayat hub (US-3.x)
-- [ ] T-040 Notices/directory/charter/works + IMD weather/Agmarknet/portal adapters backend + expiry + server TTS hook — TODO
+- [x] T-040 Notices/directory/charter/works + IMD weather/Agmarknet/portal adapters backend + expiry + server TTS hook — DONE
 - [ ] T-041 Android notice board + audio notices/TTS read-aloud + weather/mandi/portal cards — TODO
 - [ ] T-042 Seed data (2 synthetic Gram Panchayats, Hindi + English) in `data/seed/` — TODO
 

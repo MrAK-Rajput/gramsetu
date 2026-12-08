@@ -13,9 +13,9 @@ Base path `/v1`. JSON over HTTPS. Auth: OAuth2/JWT bearer (including browse-only
 | Auth | POST `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/guest` | public | `username + PIN` (phone optional, no Aadhaar/SMS OTP); `/auth/guest` issues read-only tenant-scoped token for selected GP |
 | Tenants | GET `/tenants` | public | Lists seeded/available Gram Panchayats for offline/first-run GP selection |
 | Profile | GET/PATCH `/me` | resident+ | Exclude `guest` |
-| Notices | GET `/notices`, GET `/notices/{id}` | any (incl. guest) | Excludes expired; supports delta; returns `audio_asset_id` if present |
-| Notices (admin) | POST/PATCH/DELETE `/admin/notices` | official, admin | Audit-logged; optional uploaded audio or server TTS generation via AI adapter |
-| Directory & Feeds | GET `/directory`, `/works`, `/charter`, `/feeds/weather`, `/feeds/mandi`, `/feeds/portals` | any (incl. guest) | Cached public datasets (IMD, Agmarknet) + official portal deep-links |
+| Notices | GET `/notices`, GET `/notices/{id}` | any (incl. guest) | Excludes expired; supports delta; returns `audio_asset_id` & presigned `audio_url` if present |
+| Notices (admin) | POST/PATCH/DELETE `/admin/notices`, POST `/admin/notices/expire-stale` | official, admin | Audit-logged; optional uploaded audio or non-blocking server TTS generation via AI adapter |
+| Directory & Feeds | GET `/directory`, `/works`, `/charter`, `/feeds/weather`, `/feeds/mandi`, `/feeds/portals`; POST `/admin/feeds/refresh` | any (incl. guest); refresh official+ | Cached public datasets (IMD, Agmarknet) + official read-only portal deep-links |
 | Schemes | GET `/schemes`, `/schemes/{id}` | any (incl. guest) | Verified metadata + document links |
 | Grievances | POST `/grievances` | resident, sahayak | Idempotent; returns UUID + human-readable `tracking_id`; accepts optional `operator_id` + `consent_log_id` |
 | | GET `/grievances`, `/grievances/{id}`, `/grievances/{id}/events` | owner, sahayak (own assisted), official, admin | Plus public `GET /grievances/track/{tracking_id}` returning status timeline without PII *(for assisted beneficiaries)* |

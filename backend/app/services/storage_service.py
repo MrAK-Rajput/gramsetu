@@ -1,9 +1,11 @@
 """S3-compatible AWS Signature V4 presigned URL service using Python standard library."""
 
+import asyncio
 import hashlib
 import hmac
 from datetime import UTC, datetime
 from urllib.parse import quote, urlsplit
+from urllib.request import Request, urlopen
 
 from app.core.config import Settings
 
@@ -23,6 +25,7 @@ class ObjectStorageService:
     """Generates S3/MinIO Signature V4 presigned PUT/GET URLs without external SDK overhead."""
 
     def __init__(self, settings: Settings) -> None:
+        self._endpoint_base = settings.object_storage_endpoint.rstrip("/")
         self._public_base = settings.object_storage_public_url.rstrip("/")
         self._bucket = settings.object_storage_bucket
         self._access_key = settings.object_storage_access_key
@@ -59,6 +62,35 @@ class ObjectStorageService:
             expires_in=expires_in_seconds or self._default_ttl,
         )
 
+    async def put_object(
+        self,
+        *,
+        object_key: str,
+        data: bytes,
+        content_type: str,
+    ) -> None:
+        """Upload raw bytes to internal object storage endpoint using a presigned PUT URL."""
+        internal_url = self._presign(
+            method="PUT",
+            object_key=object_key,
+            content_type=content_type,
+            expires_in=300,
+            base_url=self._endpoint_base,
+        )
+        req = Request(
+            internal_url,
+            data=data,
+            headers={"Content-Type": content_type},
+            method="PUT",
+        )
+
+        def _send() -> None:
+            with urlopen(req, timeout=5.0) as resp:  # noqa: S310
+                if resp.status < 200 or resp.status >= 300:
+                    raise OSError(f"Object storage PUT failed with status {resp.status}")
+
+        await asyncio.to_thread(_send)
+
     def _presign(
         self,
         *,
@@ -66,13 +98,15 @@ class ObjectStorageService:
         object_key: str,
         content_type: str | None,
         expires_in: int,
+        base_url: str | None = None,
     ) -> str:
         now = datetime.now(UTC)
         amz_date = now.strftime("%Y%m%dT%H%M%SZ")
         date_stamp = now.strftime("%Y%m%d")
         scope = f"{date_stamp}/{self._region}/s3/aws4_request"
 
-        parsed = urlsplit(self._public_base)
+        target_base = (base_url or self._public_base).rstrip("/")
+        parsed = urlsplit(target_base)
         host_header = parsed.netloc
         canonical_uri = f"/{self._bucket}/{quote(object_key.lstrip('/'), safe='/')}"
 
@@ -109,4 +143,4 @@ class ObjectStorageService:
         signature = hmac.new(
             signing_key, string_to_sign.encode("utf-8"), hashlib.sha256
         ).hexdigest()
-        return f"{self._public_base}{canonical_uri}?{canonical_query}&X-Amz-Signature={signature}"
+        return f"{target_base}{canonical_uri}?{canonical_query}&X-Amz-Signature={signature}"
