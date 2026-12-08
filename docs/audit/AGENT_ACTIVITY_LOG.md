@@ -5,3 +5,4 @@
 | 2026-12-09 | Antigravity | T-001 | feature/T-001-docs-audit | Audited docs vs synopsis, reconciled contradictions/gaps and confirmed proposed items per human approval | @anujp125 (in chat) |
 | 2026-12-09 | Antigravity | T-002 | feature/T-002-decisions-and-adrs | Recorded D-001…D-013 answers in DECISIONS_PENDING.md and drafted ADR-0007…ADR-0010 | pending PR review |
 | 2026-12-09 | Antigravity | T-010 | feature/T-010-docker-compose | Added infra/docker-compose.yml (Postgres+PostGIS+pgvector, MinIO), .env.example wiring, and SETUP/AGENTS updates | pending PR review |
+| 2026-12-09 | Antigravity | T-011 | feature/T-011-backend-scaffold | Scaffolded FastAPI backend with uv, ruff, mypy, /v1/healthz & /v1/readyz, real-Postgres tests, and backend CI job | pending PR review |

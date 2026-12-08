@@ -1,3 +1,13 @@
 # Dependency Audit
 | Package | Module | Version | License | Purpose | Added in | Approved by | Vulnerability check date |
 |---|---|---|---|---|---|---|---|
+| fastapi | backend | 0.165.2 | MIT | REST API framework | T-011 | @anujp125 (Phase 1 goal) | 2026-12-09 |
+| uvicorn | backend | 0.56.0 | BSD-3-Clause | ASGI server | T-011 | @anujp125 (Phase 1 goal) | 2026-12-09 |
+| pydantic-settings | backend | 2.16.4 | MIT | Typed env settings | T-011 | @anujp125 (Phase 1 goal) | 2026-12-09 |
+| sqlalchemy | backend | 2.1.10 | MIT | Async ORM & SQL builder | T-011 | @anujp125 (Phase 1 goal) | 2026-12-09 |
+| asyncpg | backend | 0.32.0 | Apache-2.0 | Async PostgreSQL driver | T-011 | @anujp125 (Phase 1 goal) | 2026-12-09 |
+| httpx | backend (dev) | 0.29.0 | BSD-3-Clause | Async test client | T-011 | @anujp125 (Phase 1 goal) | 2026-12-09 |
+| pytest | backend (dev) | 8.4.2 | MIT | Test runner | T-011 | @anujp125 (Phase 1 goal) | 2026-12-09 |
+| pytest-asyncio | backend (dev) | 0.26.0 | Apache-2.0 | Async pytest support | T-011 | @anujp125 (Phase 1 goal) | 2026-12-09 |
+| ruff | backend (dev) | 0.17.6 | MIT | Linter & formatter | T-011 | @anujp125 (Phase 1 goal) | 2026-12-09 |
+| mypy | backend (dev) | 1.20.2 | MIT | Static type checker | T-011 | @anujp125 (Phase 1 goal) | 2026-12-09 |

@@ -6,7 +6,7 @@ gramsetu/
 ├── .agents/            rules/ workflows/ skills/
 ├── .github/            CI, PR/issue templates, CODEOWNERS
 ├── android/            Kotlin app (app/, core/, feature-*/ Gradle modules per ADR-0009)
-├── backend/            FastAPI (app/{api,auth,core,models,repositories,services}, migrations/, tests/)
+├── backend/            FastAPI (pyproject.toml, uv.lock, app/{api,auth,core,models,repositories,services}, tests/)
 ├── ai-service/         FastAPI (app/{asr_tts,rag,classifier,pii}, tests/)
 ├── web-admin/          Next.js app
 ├── infra/              docker-compose.yml, postgres/ (PostGIS+pgvector Dockerfile & init.sql)

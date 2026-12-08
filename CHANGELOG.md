@@ -5,6 +5,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ### Added
 - Initial repository bootstrap: planning docs, agent rules, workflows, skills, templates.
 - Local development Docker Compose stack (`infra/docker-compose.yml`) with PostgreSQL 16 + PostGIS + `pgvector` and MinIO (`T-010`).
+- FastAPI backend scaffold (`backend/`) with `uv`, `ruff`, `mypy`, `pytest`, `/v1/healthz`, `/v1/readyz`, RFC 9457 problem-detail error handling, and backend CI job (`T-011`).
 
 ### Changed
 - Reconciled product, architecture, dev, testing, and task docs against project synopsis and confirmed *(proposed)* defaults (`T-001`).
