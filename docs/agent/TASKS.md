@@ -4,7 +4,7 @@ Statuses: TODO · IN PROGRESS · BLOCKED · REVIEW · DONE. Take the top unblock
 ## Phase 0 — Bootstrap
 - [x] T-000 Repo bootstrap — DONE
 - [x] T-001 Human review of all docs; confirm *(proposed)* items — DONE
-- [ ] T-002 Resolve D-001…D-013 in `DECISIONS_PENDING.md`; write resulting ADRs — TODO (human + agent)
+- [x] T-002 Resolve D-001…D-013 in `DECISIONS_PENDING.md`; write resulting ADRs — DONE (ADRs 0007–0010 Proposed; awaiting PR `Accepted` sign-off)
 
 ## Phase 1 — Backend foundation (US-6.3, FR-6.4/6.5)
 - [ ] T-010 `infra/docker-compose.yml` (Postgres+PostGIS+pgvector, MinIO) + `.env` wiring; update SETUP.md — TODO

@@ -7,3 +7,4 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Changed
 - Reconciled product, architecture, dev, testing, and task docs against project synopsis and confirmed *(proposed)* defaults (`T-001`).
+- Recorded resolved decisions `D-001`…`D-013` in `DECISIONS_PENDING.md` and added `ADR-0007` through `ADR-0010` (`T-002`).
