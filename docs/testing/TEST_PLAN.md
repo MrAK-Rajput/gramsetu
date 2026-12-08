@@ -12,8 +12,13 @@ Maps requirements to tests. Fill the "Test IDs" column as tests are written.
 | US-5.1–5.4 | Citations present; refusal on no source; golden faithfulness | AI eval | |
 | US-6.1–6.4 | Offline inspection; RBAC; cross-tenant denial; corpus approval | integration/e2e | |
 
-## Device matrix (to fill)
+## Device matrix (`D-008`)
 | Device | RAM | Android | Role |
 |---|---|---|---|
-| (low-end reference) | 2 GB | | cold-start, APK, memory |
-| (mid-range) | 4 GB | | on-device ASR/TTS |
+| Android Emulator (2 GB AVD, `hw.ramSize=2048`) | 2 GB | API 31+ | cold-start (TTID < 3 s), APK (< 30 MB), memory, cloud/recorded-audio fallback |
+| Physical 4 GB device (record exact model at test time) | 4 GB | | on-device ASR/TTS (`≥3 GB` tier), camera/voice capture, LAN/tunnel sync |
+| Android Emulator (4–6 GB AVD) | 4–6 GB | API 33+ | UI/instrumented regression, high-tier pack tests |
+
+## Measurement protocols
+- **Cold start (< 3 s):** measured via `adb shell am start -W` / Macrobenchmark Time-to-Initial-Display (TTID) from process launch to first interactive frame on the 2 GB AVD and 4 GB physical device.
+- **Usability study (`T-081`):** synthetic tasks with verbal informed consent, no real PII recorded, measuring task completion and error rate vs text form baseline.

@@ -3,17 +3,17 @@ Statuses: TODO · IN PROGRESS · BLOCKED · REVIEW · DONE. Take the top unblock
 
 ## Phase 0 — Bootstrap
 - [x] T-000 Repo bootstrap — DONE
-- [ ] T-001 Human review of all docs; confirm *(proposed)* items — TODO (human)
-- [ ] T-002 Resolve D-001…D-008 in `DECISIONS_PENDING.md`; write resulting ADRs — TODO (human + agent)
+- [x] T-001 Human review of all docs; confirm *(proposed)* items — DONE
+- [ ] T-002 Resolve D-001…D-013 in `DECISIONS_PENDING.md`; write resulting ADRs — TODO (human + agent)
 
 ## Phase 1 — Backend foundation (US-6.3, FR-6.4/6.5)
-- [ ] T-010 `infra/docker-compose.yml` (Postgres+PostGIS, MinIO) + `.env` wiring; update SETUP.md — TODO
-- [ ] T-011 Backend scaffold (FastAPI, uv, ruff, mypy, pytest, health endpoints); add backend CI job — TODO (depends T-010)
-- [ ] T-012 Auth (OAuth2/JWT), RBAC, tenant isolation dependency + tests — TODO (needs approval: auth)
+- [ ] T-010 `infra/docker-compose.yml` (Postgres+PostGIS+pgvector, MinIO) + `.env` wiring; update SETUP.md — TODO
+- [ ] T-011 Backend scaffold (FastAPI, uv, ruff, mypy, pytest, health endpoints); add backend CI job — TODO (depends T-010; needs approval: CI gate)
+- [ ] T-012 Auth (OAuth2/JWT, username+PIN, guest, RBAC), tenant isolation dependency + tests — TODO (needs approval: auth)
 - [ ] T-013 Core schema + Alembic migrations (tenant, user, notice, grievance, audit, sync_receipt) — TODO (needs approval: schema)
 
 ## Phase 2 — Android foundation (US-1.x)
-- [ ] T-020 Android scaffold (Compose, MVVM/Clean, Hilt, ktlint/detekt), size budget check; add CI job — TODO
+- [ ] T-020 Android scaffold (Compose, MVVM/Clean, Hilt, `kotlinx-serialization`, ktlint/detekt), size budget check; add CI job — TODO (needs approval: CI gate)
 - [ ] T-021 Language-first onboarding + localisation + font subsetting — TODO
 - [ ] T-022 Encrypted Room + DataStore + multi-profile PIN switching — TODO
 - [ ] T-023 Guest and Sahayak assisted mode + consent capture/log — TODO
@@ -25,27 +25,27 @@ Statuses: TODO · IN PROGRESS · BLOCKED · REVIEW · DONE. Take the top unblock
 - [ ] T-033 Media compression + presigned upload flow — TODO
 
 ## Phase 4 — Panchayat hub (US-3.x)
-- [ ] T-040 Notices/directory/charter/works backend + expiry — TODO
-- [ ] T-041 Android notice board + audio notices/TTS read-aloud — TODO
-- [ ] T-042 Seed data (synthetic) in `data/seed/` — TODO
+- [ ] T-040 Notices/directory/charter/works + IMD weather/Agmarknet/portal adapters backend + expiry + server TTS hook — TODO
+- [ ] T-041 Android notice board + audio notices/TTS read-aloud + weather/mandi/portal cards — TODO
+- [ ] T-042 Seed data (2 synthetic Gram Panchayats, Hindi + English) in `data/seed/` — TODO
 
 ## Phase 5 — Grievance system (US-4.x)
-- [ ] T-050 Grievance API (create idempotent, list, events, assign, reopen, feedback) — TODO
+- [ ] T-050 Grievance API (create idempotent with tracking_id, list, events, assign, reopen, feedback) — TODO
 - [ ] T-051 Android grievance flow: voice/text/photo/location, read-back, tracking timeline — TODO
-- [ ] T-052 Classifier + deterministic rule fallback — TODO
-- [ ] T-053 Duplicate detection (PostGIS radius + cosine) — TODO
+- [ ] T-052 Deterministic rule-based classifier (Phase 5 baseline; ML classifier wired in Phase 6) — TODO
+- [ ] T-053 Duplicate detection (Phase 5 PostGIS radius + time window; `pgvector` cosine wired in Phase 6) — TODO
 - [ ] T-054 Status workflow, audit events, citizen verification — TODO
 
 ## Phase 6 — AI service and RAG (US-5.x)
-- [ ] T-060 AI service scaffold + contract with backend — TODO
-- [ ] T-061 BHASHINI ASR/TTS/NMT adapter with PII scrubbing — TODO
-- [ ] T-062 Corpus ingest, embeddings, retrieval, grounded answers with citations (pilot sector) — TODO (needs ADRs: embedding, vector store, LLM, pilot sector)
-- [ ] T-063 Assistant endpoint + Android push-to-talk UI + escalation UX — TODO
+- [ ] T-060 AI service scaffold + contract with backend; wire Phase 5 ML classifier + `pgvector` embeddings — TODO
+- [ ] T-061 Speech adapter (BHASHINI ASR/TTS/NMT + interim open-source fallback) with PII scrubbing — TODO
+- [ ] T-062 Corpus ingest, Gemini embeddings (TF-IDF/MiniLM fallback), FAISS RAG, Gemini grounded answers with citations (Water & Sanitation) — TODO
+- [ ] T-065 Hardware-tiered on-device ASR/TTS (≥3 GB RAM) + recorded-audio cloud fallback for 2 GB — TODO
+- [ ] T-063 Assistant endpoint + Android push-to-talk UI + escalation UX (depends T-061, T-062, T-065) — TODO
 - [ ] T-064 Golden sets + evaluation harness; log results — TODO
-- [ ] T-065 Hardware-tiered on-device ASR/TTS (mid-range) + fallback for 2 GB — TODO
 
 ## Phase 7 — Web console and field mode (US-6.x)
-- [ ] T-070 Web admin scaffold + auth; add CI job — TODO
+- [ ] T-070 Web admin scaffold + auth; add CI job — TODO (needs approval: CI gate)
 - [ ] T-071 Grievance dashboard, assignment, metrics — TODO
 - [ ] T-072 Notice publishing + corpus verification workflow — TODO
 - [ ] T-073 Field worker offline inspection tasks/evidence — TODO

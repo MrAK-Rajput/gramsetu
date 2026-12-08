@@ -1,21 +1,22 @@
 # Project State
-_Last updated: 2026-12-09 by Antigravity (T-001 audit)_
+_Last updated: 2026-12-09 by Antigravity (T-001 complete)_
 
 **Phase:** 0 — Repo bootstrap and docs review
 **Code status:** none yet; module folders contain README placeholders only.
-**Docs status:** v0.1 generated from `docs/product/source/Smart_Village_Minor_Project_Synopsis.pdf`; Step 1 docs audit & Step 2 options for `D-001`…`D-009` presented for human review/approval; items marked *(proposed)* await human confirmation.
+**Docs status:** v0.2 reconciled against synopsis and human-confirmed (`T-001` complete); open decisions `D-001`…`D-013` answered by human, ready to record and capture as ADRs in `T-002`.
 
 ## Done
 - T-000 Repository bootstrap (docs, rules, workflows, skills, templates)
+- T-001 Human review of all docs; resolved audit contradictions/gaps and confirmed *(proposed)* items
 
 ## In progress
-- T-001 Human review of docs (audit report & decision options presented; awaiting human approval)
+- (none)
 
 ## Next up
-- T-001 Human approval of audit findings and *(proposed)* items; T-002 resolve open decisions (see `DECISIONS_PENDING.md`) and write ADRs
+- T-002 Record resolved decisions `D-001`…`D-013` in `DECISIONS_PENDING.md` and write resulting ADRs
 
 ## Blockers
-- Open decisions D-001…D-008 must be answered before Phase 1+ tasks that depend on them.
+- Open decisions `D-001`…`D-013` must be formally recorded and ADRs written/accepted (`T-002`) before Phase 1+ tasks (`T-010`).
 
 ## Environment / commands established
 - (none yet — update `AGENTS.md` commands table as modules are scaffolded)

@@ -14,10 +14,10 @@
 eSanjeevani/ABDM health triage · DigiLocker document wallet · SHG micro-savings ledger · FPO marketplace · LoRaWAN community IoT sensors · peer-to-peer mesh alerts. Deferred to maintain academic focus, regulatory safety and low-RAM performance.
 
 ## Explicit boundaries
-- No write integrations with state portals (these typically require MoUs). Use adapters, official deep-links and public datasets (IMD weather, Agmarknet prices).
+- No write integrations with state portals (these typically require MoUs). Use adapters, official deep-links and public datasets (IMD weather, Agmarknet prices) — included in MVP as read-only cached cards/deep-links (ADR-0006, D-013).
 - AI is limited to RAG over verified documents, speech-to-text/translation, and complaint categorisation. No autonomous medical diagnosis, chemical prescriptions or statutory approvals.
-- One pilot RAG sector only.
-- Minimum viable language set *(proposed)*: Hindi + English first; additional Indic languages added through config, not code forks. Final list in `DECISIONS_PENDING.md`.
+- One pilot RAG sector only: **water and sanitation** (Jal Jeevan Mission, Swachh Bharat Mission-Gramin, handpump/water-quality advisories) (`D-001`).
+- Minimum viable language set: **Hindi + English** (`D-002`); additional Indic languages added through config, not code forks.
 
 ## Change control
 Scope changes need human approval and must update this file, `PRD.md` and `ROADMAP.md`.

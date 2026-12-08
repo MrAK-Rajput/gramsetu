@@ -3,16 +3,16 @@
 Adding anything not listed here requires an ADR and human approval (see `docs/dev/DEPENDENCY_POLICY.md`). Exact versions are pinned when each module is scaffolded and recorded in `docs/audit/DEPENDENCY_AUDIT.md`.
 
 ## Android client
-Kotlin; Jetpack Compose (large tap targets, high contrast, icon + audio cues); MVVM + Clean Architecture; repository pattern over local DB; Room (SQLite, encrypted) *(SQLCipher or equivalent, proposed)*; DataStore; WorkManager (exponential backoff); Retrofit (+ OkHttp, serialization library to be chosen by ADR); MapLibre / OpenStreetMap; on-device speech via sherpa-onnx / AI4Bharat quantised models; Android TTS fallback; local font subsetting. Dependency injection: Hilt *(proposed)*.
+Kotlin; Jetpack Compose (large tap targets, high contrast, icon + audio cues); MVVM + Clean Architecture; repository pattern over local DB; Room (SQLite, encrypted via SQLCipher); DataStore; WorkManager (exponential backoff); Retrofit + OkHttp + `kotlinx-serialization`; MapLibre / OpenStreetMap (online OSM tiles with local cache); on-device speech via sherpa-onnx / AI4Bharat quantised models (on ≥3 GB RAM); Android TTS fallback; local font subsetting (Hindi + English MVP). Dependency injection: Hilt.
 
 ## Backend
-Python (FastAPI), async SQLAlchemy, Pydantic, Alembic *(proposed)*, PostgreSQL + PostGIS, S3-compatible object storage, OAuth2/JWT, RBAC, audit logging. Package/venv management: `uv` *(proposed)*. Lint/type: ruff, mypy. Tests: pytest.
+Python (FastAPI), async SQLAlchemy, Pydantic, Alembic, PostgreSQL + PostGIS, S3-compatible object storage (MinIO in dev), OAuth2/JWT, RBAC, audit logging. Package/venv management: `uv`. Lint/type: ruff, mypy. Tests: pytest.
 
 ## AI service
-Separate Python service (FastAPI); BHASHINI APIs (ASR/TTS/NMT); vector embeddings with pgvector or FAISS (choose via ADR); grounded LLM summarisation (provider chosen via ADR) with PII scrubbing; text classifier for grievance routing (classical or small transformer, via ADR); cosine-similarity duplicate detection.
+Separate Python service (FastAPI); BHASHINI APIs behind a speech adapter with interim open-source ASR/TTS fallback (`sherpa-onnx` / Faster-Whisper / Android TTS or Piper); vector stores: `pgvector` (grievances) + `FAISS` (RAG corpus); embeddings: Gemini API embeddings with TF-IDF / `MiniLM` fallback; grounded LLM summarisation via Gemini API (free tier) behind an LLM adapter with PII scrubbing; grievance routing via deterministic rule fallback + NLP classifier; cosine-similarity duplicate detection.
 
 ## Web admin
-React / Next.js (TypeScript strict), role-based UI, charts for village analytics. Package manager: pnpm *(proposed)*.
+React / Next.js (TypeScript strict), role-based UI, charts for village analytics. Package manager: pnpm.
 
 ## Infra / tooling
 Docker + docker compose; TLS; GitHub Actions CI; Conventional Commits; Keep a Changelog; semantic versioning.

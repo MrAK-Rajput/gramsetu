@@ -4,3 +4,6 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ## [Unreleased]
 ### Added
 - Initial repository bootstrap: planning docs, agent rules, workflows, skills, templates.
+
+### Changed
+- Reconciled product, architecture, dev, testing, and task docs against project synopsis and confirmed *(proposed)* defaults (`T-001`).
