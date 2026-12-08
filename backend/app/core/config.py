@@ -3,6 +3,7 @@
 from functools import lru_cache
 from typing import Literal
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -22,6 +23,26 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3000"
 
     database_url: str = "postgresql+asyncpg://gramsetu:change-me@localhost:5432/gramsetu"
+
+    jwt_secret: str = "dev-only-insecure-secret-key-min-32-bytes!!"
+    jwt_algorithm: str = "HS256"
+    jwt_access_ttl_min: int = 30
+    jwt_refresh_ttl_days: int = 14
+    jwt_guest_ttl_min: int = 60
+
+    pin_max_failed_attempts: int = 5
+    pin_lockout_seconds: int = 300
+
+    @model_validator(mode="after")
+    def validate_non_dev_secret(self) -> "Settings":
+        """Reject placeholder or short JWT secrets outside development."""
+        if self.app_env != "development" and (
+            self.jwt_secret == "change-me"
+            or self.jwt_secret.startswith("dev-only-")
+            or len(self.jwt_secret) < 32
+        ):
+            raise ValueError("JWT_SECRET must be a strong >=32-byte secret outside development.")
+        return self
 
     @property
     def cors_origin_list(self) -> list[str]:

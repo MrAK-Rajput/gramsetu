@@ -9,7 +9,7 @@ Statuses: TODO · IN PROGRESS · BLOCKED · REVIEW · DONE. Take the top unblock
 ## Phase 1 — Backend foundation (US-6.3, FR-6.4/6.5)
 - [x] T-010 `infra/docker-compose.yml` (Postgres+PostGIS+pgvector, MinIO) + `.env` wiring; update SETUP.md — DONE (verified live: `postgis 3.7.0`, `vector 0.8.7`, `gramsetu-media` bucket)
 - [x] T-011 Backend scaffold (FastAPI, uv, ruff, mypy, pytest, health endpoints); add backend CI job — DONE
-- [ ] T-012 Auth (OAuth2/JWT, username+PIN, guest, RBAC), tenant isolation dependency + tests — TODO (needs approval: auth)
+- [x] T-012 Auth (OAuth2/JWT, username+PIN, guest, RBAC), tenant isolation dependency + tests — DONE
 - [ ] T-013 Core schema + Alembic migrations (tenant, user, notice, grievance, audit, sync_receipt) — TODO (needs approval: schema)
 
 ## Phase 2 — Android foundation (US-1.x)

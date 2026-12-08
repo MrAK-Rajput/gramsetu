@@ -11,18 +11,33 @@ from app.core.config import Settings, get_settings
 from app.core.db import DatabaseManager
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
+from app.repositories.auth_repo import (
+    AuthUserRepository,
+    InMemoryAuthUserRepository,
+    InMemoryTenantRepository,
+    TenantRepository,
+)
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    *,
+    tenant_repo: TenantRepository | None = None,
+    user_repo: AuthUserRepository | None = None,
+) -> FastAPI:
     """Create and configure the GramSetu FastAPI application."""
     resolved_settings = settings or get_settings()
     configure_logging(resolved_settings.app_env)
     db_manager = DatabaseManager(resolved_settings.database_url)
+    resolved_tenant_repo = tenant_repo or InMemoryTenantRepository()
+    resolved_user_repo = user_repo or InMemoryAuthUserRepository()
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         application.state.settings = resolved_settings
         application.state.db_manager = db_manager
+        application.state.tenant_repo = resolved_tenant_repo
+        application.state.user_repo = resolved_user_repo
         try:
             yield
         finally:
@@ -35,6 +50,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     application.state.settings = resolved_settings
     application.state.db_manager = db_manager
+    application.state.tenant_repo = resolved_tenant_repo
+    application.state.user_repo = resolved_user_repo
 
     application.add_middleware(
         CORSMiddleware,
