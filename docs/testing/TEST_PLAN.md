@@ -3,14 +3,14 @@ Maps requirements to tests. Fill the "Test IDs" column as tests are written.
 
 | User story | Key scenarios | Level | Test IDs |
 |---|---|---|---|
-| US-1.1–1.5 | Language-first; PIN switch; wrong PIN backoff; assisted consent log | unit/UI | |
+| US-1.1–1.5 | Language-first; PIN switch; wrong PIN backoff; assisted consent log | unit/UI | `backend/tests/test_auth_rbac.py` (register/lockout/guest API tests; Android UI in Phase 2) |
 | US-2.1 | Browse cached content in airplane mode | instrumented | |
 | US-2.2–2.3 | Offline submit; sync once; replay idempotent; kill mid-sync | instrumented/integration | |
 | US-2.4 | Media compression limits | unit | |
 | US-3.1–3.4 | Notice expiry; TTS; role-based publish | integration/UI | |
 | US-4.1–4.6 | Submit with read-back; classifier fallback; duplicate warning; timeline; reopen | integration/e2e | |
 | US-5.1–5.4 | Citations present; refusal on no source; golden faithfulness | AI eval | |
-| US-6.1–6.4 | Offline inspection; RBAC; cross-tenant denial; corpus approval | integration/e2e | |
+| US-6.1–6.4 | Offline inspection; RBAC; cross-tenant denial; corpus approval | integration/e2e | `backend/tests/test_auth_rbac.py` (`test_rbac_and_cross_tenant_isolation_dependencies`) |
 
 ## Device matrix (`D-008`)
 | Device | RAM | Android | Role |

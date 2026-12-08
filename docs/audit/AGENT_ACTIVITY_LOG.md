@@ -7,3 +7,4 @@
 | 2026-12-09 | Antigravity | T-010 | feature/T-010-docker-compose | Added infra/docker-compose.yml (Postgres+PostGIS+pgvector, MinIO), .env.example wiring, and SETUP/AGENTS updates | pending PR review |
 | 2026-12-09 | Antigravity | T-011 | feature/T-011-backend-scaffold | Scaffolded FastAPI backend with uv, ruff, mypy, /v1/healthz & /v1/readyz, real-Postgres tests, and backend CI job | pending PR review |
 | 2026-12-09 | Antigravity | T-012 | feature/T-012-auth-rbac-tenant | Implemented OAuth2/JWT auth, username+PIN Argon2id, guest token, 7-role RBAC, tenant isolation dependencies and 14 auth/RBAC tests | pending PR review |
+| 2026-12-09 | Antigravity | T-013 | feature/T-013-core-schema-migrations | Added 18-table SQLAlchemy schema, Alembic 0001_core_schema migration, Postgres auth repos, and 20 real-Postgres integration tests | pending PR review |

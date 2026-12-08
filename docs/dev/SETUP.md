@@ -12,8 +12,8 @@ Git; Docker + Docker Compose; Python 3.12+ with `uv`; Node.js LTS + pnpm; JDK 17
    `docker compose --env-file .env -f infra/docker-compose.yml ps`
    `docker compose --env-file .env -f infra/docker-compose.yml exec postgres psql -U gramsetu -d gramsetu -c "SELECT extname FROM pg_extension WHERE extname IN ('postgis','vector');"`
    MinIO console is available at `http://localhost:9001` (bucket `gramsetu-media` is auto-created by `minio-init`).
-3. Backend (`T-011`):
-   `cd backend && uv sync && uv run fastapi dev`
+3. Backend (`T-011`–`T-013`):
+   `cd backend && uv sync && uv run alembic upgrade head && uv run fastapi dev`
    Checks: `uv run ruff check . && uv run mypy . && uv run pytest -v` (requires `postgres` from step 2).
 4. AI service: `cd ai-service && uv sync && uv run fastapi dev --port 8001` *(once T-060 is scaffolded)*.
 5. Web admin: `cd web-admin && pnpm install && pnpm dev` *(once T-070 is scaffolded)*.

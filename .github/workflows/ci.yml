@@ -25,21 +25,10 @@ jobs:
           if git ls-files | grep -E '(^|/)\.env($|\.)' | grep -v '\.env\.example'; then echo "env file committed"; exit 1; fi
   backend:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: gramsetu
-          POSTGRES_PASSWORD: change-me
-          POSTGRES_DB: gramsetu
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd="pg_isready -U gramsetu -d gramsetu"
-          --health-interval=5s
-          --health-timeout=5s
-          --health-retries=10
     steps:
       - uses: actions/checkout@v4
+      - name: Start Postgres (PostGIS + pgvector) service
+        run: docker compose --env-file .env.example -f infra/docker-compose.yml up -d --wait postgres
       - uses: astral-sh/setup-uv@v5
       - name: Install backend dependencies
         working-directory: backend
@@ -49,10 +38,12 @@ jobs:
         run: |
           uv run ruff check .
           uv run mypy .
-      - name: Run backend tests
+      - name: Run migrations and backend tests
         working-directory: backend
         env:
           DATABASE_URL: postgresql+asyncpg://gramsetu:change-me@localhost:5432/gramsetu
-        run: uv run pytest -v
+        run: |
+          uv run alembic upgrade head
+          uv run pytest -v
   # TODO(T-020, T-060, T-070): add per-module jobs (ai-service, android, web-admin)
   # as each module is scaffolded. Do not add jobs for modules that do not exist yet.

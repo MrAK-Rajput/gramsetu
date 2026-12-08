@@ -13,3 +13,6 @@
 | mypy | backend (dev) | 1.20.2 | MIT | Static type checker | T-011 | @anujp125 (Phase 1 goal) | 2026-12-09 |
 | pyjwt | backend | 2.15.1 | MIT | JWT signing and verification | T-012 | @anujp125 (Phase 1 goal) | 2026-12-09 |
 | pwdlib | backend | 0.4.2 | MIT | Argon2id PIN hashing (`pwdlib[argon2]`) | T-012 | @anujp125 (Phase 1 goal) | 2026-12-09 |
+| alembic | backend | 1.20.1 | MIT | Database schema migrations | T-013 | @anujp125 (Phase 1 goal) | 2026-12-09 |
+| geoalchemy2 | backend | 0.21.0 | MIT | PostGIS Geography column support | T-013 | @anujp125 (Phase 1 goal) | 2026-12-09 |
+| pgvector | backend | 0.5.1 | MIT | pgvector SQLAlchemy column/cosine support | T-013 | @anujp125 (Phase 1 goal) | 2026-12-09 |

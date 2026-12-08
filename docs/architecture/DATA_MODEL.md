@@ -17,7 +17,7 @@ Entities derived from the synopsis and confirmed in T-001/T-002; column-level de
 | scheme_document | RAG source metadata | id, title, source_url, publisher, published_at, verified_at, verified_by, language, sector, status |
 | grievance | Complaint | id, tracking_id (human-readable), client_uuid (idempotency), tenant_id, reporter_id, operator_id (nullable, Sahayak), consent_log_id (nullable), channel, category, department_id, description, audio_asset_id (nullable), transcript_status, location (geography, nullable), status, priority, created_at, updated_at |
 | grievance_event | Timeline | id, grievance_id, from_status, to_status, actor_id, note, created_at |
-| grievance_embedding | Duplicate detection (`pgvector`) | grievance_id, vector |
+| grievance_embedding | Duplicate detection (`pgvector`) | grievance_id, tenant_id, vector (`Vector(768)`) |
 | media_asset | Compressed photo/audio | id, owner, object_key, mime, size, checksum |
 | department | Routing target | id, tenant_id, name, contact |
 | inspection_task / inspection_report | Field mode | assignee, location, checklist, evidence assets, status |

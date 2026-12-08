@@ -13,9 +13,11 @@ from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.repositories.auth_repo import (
     AuthUserRepository,
-    InMemoryAuthUserRepository,
-    InMemoryTenantRepository,
     TenantRepository,
+)
+from app.repositories.sql_auth_repo import (
+    SqlAlchemyAuthUserRepository,
+    SqlAlchemyTenantRepository,
 )
 
 
@@ -29,8 +31,8 @@ def create_app(
     resolved_settings = settings or get_settings()
     configure_logging(resolved_settings.app_env)
     db_manager = DatabaseManager(resolved_settings.database_url)
-    resolved_tenant_repo = tenant_repo or InMemoryTenantRepository()
-    resolved_user_repo = user_repo or InMemoryAuthUserRepository()
+    resolved_tenant_repo = tenant_repo or SqlAlchemyTenantRepository(db_manager.session_factory)
+    resolved_user_repo = user_repo or SqlAlchemyAuthUserRepository(db_manager.session_factory)
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:

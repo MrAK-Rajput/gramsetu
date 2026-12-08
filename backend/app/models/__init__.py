@@ -1,1 +1,45 @@
 """SQLAlchemy ORM models package."""
+
+from app.models.base import Base
+from app.models.core import (
+    AuditLog,
+    ConsentLog,
+    Department,
+    DirectoryEntry,
+    GramPanchayat,
+    Grievance,
+    GrievanceEmbedding,
+    GrievanceEvent,
+    InspectionReport,
+    InspectionTask,
+    MediaAsset,
+    Notice,
+    PublicFeedCache,
+    PublicWork,
+    ResidentProfile,
+    SchemeDocument,
+    SyncReceipt,
+    User,
+)
+
+__all__ = [
+    "AuditLog",
+    "Base",
+    "ConsentLog",
+    "Department",
+    "DirectoryEntry",
+    "GramPanchayat",
+    "Grievance",
+    "GrievanceEmbedding",
+    "GrievanceEvent",
+    "InspectionReport",
+    "InspectionTask",
+    "MediaAsset",
+    "Notice",
+    "PublicFeedCache",
+    "PublicWork",
+    "ResidentProfile",
+    "SchemeDocument",
+    "SyncReceipt",
+    "User",
+]
