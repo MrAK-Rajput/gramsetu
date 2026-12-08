@@ -1,0 +1,40 @@
+package com.gramsetu.core.data.di
+
+import android.content.Context
+import androidx.room.Room
+import com.gramsetu.core.data.local.db.GramSetuDatabase
+import com.gramsetu.core.data.local.db.ProfileDao
+import com.gramsetu.core.data.security.DatabaseKeyManager
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.runBlocking
+import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+object DatabaseModule {
+    @Provides
+    @Singleton
+    fun provideDatabase(
+        @ApplicationContext context: Context,
+        keyManager: DatabaseKeyManager,
+    ): GramSetuDatabase {
+        System.loadLibrary("sqlcipher")
+        val passphrase = runBlocking { keyManager.getOrCreatePassphrase() }
+        val factory = SupportOpenHelperFactory(passphrase)
+        return Room.databaseBuilder(
+            context,
+            GramSetuDatabase::class.java,
+            "gramsetu_encrypted.db",
+        )
+            .openHelperFactory(factory)
+            .build()
+    }
+
+    @Provides
+    fun provideProfileDao(database: GramSetuDatabase): ProfileDao = database.profileDao()
+}

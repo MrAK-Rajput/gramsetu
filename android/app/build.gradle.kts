@@ -20,6 +20,15 @@ android {
         buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8000/\"")
     }
 
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = false
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -67,18 +76,20 @@ dependencies {
 
 tasks.register("checkDebugApkSize") {
     group = "verification"
-    description = "Verify the debug APK stays strictly below the 30 MB MVP base APK budget."
+    description = "Verify every per-ABI debug APK stays strictly below the 30 MB MVP base APK budget."
     dependsOn("assembleDebug")
     doLast {
         val apkDir = layout.buildDirectory.dir("outputs/apk/debug").get().asFile
-        val apkFile =
-            apkDir.walkTopDown().firstOrNull { it.isFile && it.extension == "apk" }
-                ?: error("Debug APK not found under ${apkDir.absolutePath}")
+        val apkFiles =
+            apkDir.walkTopDown().filter { it.isFile && it.extension == "apk" }.toList()
+        require(apkFiles.isNotEmpty()) { "No debug APKs found under ${apkDir.absolutePath}" }
         val maxBytes = 30L * 1024L * 1024L
-        val sizeMb = apkFile.length().toDouble() / (1024.0 * 1024.0)
-        logger.lifecycle("Debug APK ${apkFile.name}: ${"%.2f".format(sizeMb)} MB (budget < 30.00 MB)")
-        require(apkFile.length() < maxBytes) {
-            "Debug APK exceeded 30 MB budget: ${"%.2f".format(sizeMb)} MB"
+        apkFiles.forEach { apkFile ->
+            val sizeMb = apkFile.length().toDouble() / (1024.0 * 1024.0)
+            logger.lifecycle("Debug APK ${apkFile.name}: ${"%.2f".format(sizeMb)} MB (budget < 30.00 MB)")
+            require(apkFile.length() < maxBytes) {
+                "Debug APK ${apkFile.name} exceeded 30 MB budget: ${"%.2f".format(sizeMb)} MB"
+            }
         }
     }
 }

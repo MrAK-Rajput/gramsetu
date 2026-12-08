@@ -13,4 +13,24 @@
     <string name="language_english_spoken_prompt">English selected. Tap continue to proceed.</string>
     <string name="language_selected_badge">चयनित भाषा: %1$s</string>
     <string name="onboarding_change_language">भाषा बदलें</string>
+    <string name="profile_switcher_title">यह फ़ोन कौन उपयोग कर रहा है?</string>
+    <string name="profile_switcher_subtitle">अपनी प्रोफ़ाइल चुनें या बिना आधार के नई प्रोफ़ाइल बनाएँ।</string>
+    <string name="profile_create_button">नई निवासी प्रोफ़ाइल बनाएँ</string>
+    <string name="profile_register_title">नई निवासी प्रोफ़ाइल</string>
+    <string name="profile_username_label">यूज़रनेम (जैसे sita_devi)</string>
+    <string name="profile_display_name_label">पूरा नाम</string>
+    <string name="profile_ward_label">वार्ड / मोहल्ला (वैकल्पिक)</string>
+    <string name="profile_pin_label">4–6 अंकों का पिन</string>
+    <string name="profile_pin_confirm_button">प्रोफ़ाइल खोलें</string>
+    <string name="profile_enter_pin_for">%1$s के लिए पिन दर्ज करें</string>
+    <string name="profile_cancel">रद्द करें</string>
+    <string name="profile_save_register">प्रोफ़ाइल सहेजें</string>
+    <string name="profile_logout">लॉग आउट</string>
+    <string name="profile_switch_action">प्रोफ़ाइल बदलें</string>
+    <string name="profile_active_badge">सक्रिय: %1$s</string>
+    <string name="profile_error_wrong_pin">गलत पिन। %1$d प्रयास शेष हैं।</string>
+    <string name="profile_error_locked">कई बार गलत पिन के कारण प्रोफ़ाइल अस्थायी रूप से लॉक है।</string>
+    <string name="profile_error_username_exists">यह यूज़रनेम पहले से पंजीकृत है।</string>
+    <string name="profile_error_invalid_input">मान्य नाम, यूज़रनेम (3+ अक्षर), और 4–6 अंकों का पिन दर्ज करें।</string>
+    <string name="profile_no_aadhaar_note">आधार आवश्यक नहीं है।</string>
 </resources>

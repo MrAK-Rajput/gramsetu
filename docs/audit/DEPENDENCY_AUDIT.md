@@ -29,3 +29,6 @@
 | org.robolectric:robolectric | android (test) | 4.13 | MIT | Local Android framework & Compose UI test runner | T-021 | @anujp125 (Phase 2 goal) | 2026-12-09 |
 | androidx.test:core-ktx | android (test) | 1.6.1 | Apache-2.0 | Test ApplicationProvider utilities | T-021 | @anujp125 (Phase 2 goal) | 2026-12-09 |
 | Noto Sans Devanagari (subset) | android (asset) | 2.004 | SIL OFL 1.1 | 178 KB Devanagari+Latin subsetted font | T-021 | @anujp125 (Phase 2 goal) | 2026-12-09 |
+| androidx.room:room-* | android | 2.6.1 | Apache-2.0 | Local SQLite ORM + migrations (KSP) | T-022 | @anujp125 (Phase 2 goal) | 2026-12-09 |
+| net.zetetic:sqlcipher-android | android | 4.6.1 | BSD-style | Encrypted Room SQLite database | T-022 | @anujp125 (Phase 2 goal) | 2026-12-09 |
+| androidx.sqlite:sqlite-ktx | android | 2.4.0 | Apache-2.0 | SQLite SupportSQLiteOpenHelper API | T-022 | @anujp125 (Phase 2 goal) | 2026-12-09 |

@@ -19,26 +19,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.gramsetu.core.domain.model.LanguageCode
+import com.gramsetu.core.domain.model.UserProfile
 import com.gramsetu.core.ui.components.LargeActionButton
 
 @Composable
 fun OnboardingShellRoute(
     selectedLanguage: LanguageCode?,
-    onChangeLanguage: () -> Unit,
-    onContinue: () -> Unit,
+    activeProfile: UserProfile?,
+    actions: OnboardingShellActions,
 ) {
     OnboardingShellScreen(
         selectedLanguage = selectedLanguage,
-        onChangeLanguage = onChangeLanguage,
-        onContinue = onContinue,
+        activeProfile = activeProfile,
+        actions = actions,
     )
 }
 
 @Composable
 fun OnboardingShellScreen(
     selectedLanguage: LanguageCode?,
-    onChangeLanguage: () -> Unit,
-    onContinue: () -> Unit,
+    activeProfile: UserProfile?,
+    actions: OnboardingShellActions,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(modifier = modifier.fillMaxSize()) { padding ->
@@ -71,14 +72,29 @@ fun OnboardingShellScreen(
                     style = MaterialTheme.typography.titleLarge,
                 )
             }
+            if (activeProfile != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text =
+                        stringResource(
+                            id = R.string.profile_active_badge,
+                            activeProfile.displayName,
+                        ),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            }
             Spacer(modifier = Modifier.height(24.dp))
             LargeActionButton(
                 text = stringResource(id = R.string.onboarding_get_started),
                 icon = Icons.AutoMirrored.Filled.ArrowForward,
-                onClick = onContinue,
+                onClick = actions.onContinue,
             )
             Spacer(modifier = Modifier.height(12.dp))
-            OutlinedButton(onClick = onChangeLanguage) {
+            OutlinedButton(onClick = actions.onSwitchProfile) {
+                Text(text = stringResource(id = R.string.profile_switch_action))
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedButton(onClick = actions.onChangeLanguage) {
                 Text(text = stringResource(id = R.string.onboarding_change_language))
             }
         }

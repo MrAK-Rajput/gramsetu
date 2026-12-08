@@ -13,4 +13,24 @@
     <string name="language_english_spoken_prompt">English selected. Tap continue to proceed.</string>
     <string name="language_selected_badge">Selected: %1$s</string>
     <string name="onboarding_change_language">Change language</string>
+    <string name="profile_switcher_title">Who is using this phone?</string>
+    <string name="profile_switcher_subtitle">Select your profile or create a new one without Aadhaar.</string>
+    <string name="profile_create_button">Create Resident Profile</string>
+    <string name="profile_register_title">New Resident Profile</string>
+    <string name="profile_username_label">Username (e.g. sita_devi)</string>
+    <string name="profile_display_name_label">Full Name</string>
+    <string name="profile_ward_label">Ward / Mohalla (optional)</string>
+    <string name="profile_pin_label">4–6 Digit PIN</string>
+    <string name="profile_pin_confirm_button">Unlock Profile</string>
+    <string name="profile_enter_pin_for">Enter PIN for %1$s</string>
+    <string name="profile_cancel">Cancel</string>
+    <string name="profile_save_register">Save Profile</string>
+    <string name="profile_logout">Log Out</string>
+    <string name="profile_switch_action">Switch Profile</string>
+    <string name="profile_active_badge">Active: %1$s</string>
+    <string name="profile_error_wrong_pin">Incorrect PIN. %1$d attempts remaining.</string>
+    <string name="profile_error_locked">Profile locked after repeated wrong PIN attempts. Try again later.</string>
+    <string name="profile_error_username_exists">This username is already registered on this device.</string>
+    <string name="profile_error_invalid_input">Enter a valid name, username (3+ chars), and 4–6 digit PIN.</string>
+    <string name="profile_no_aadhaar_note">No Aadhaar required.</string>
 </resources>
