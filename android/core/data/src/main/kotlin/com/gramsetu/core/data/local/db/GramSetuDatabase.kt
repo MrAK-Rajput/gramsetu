@@ -13,8 +13,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         GrievanceLocalEntity::class,
         SyncCursorEntity::class,
         CachedNoticeEntity::class,
+        CachedDirectoryEntity::class,
+        CachedWorkEntity::class,
+        CachedFeedEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class GramSetuDatabase : RoomDatabase() {
@@ -25,6 +28,8 @@ abstract class GramSetuDatabase : RoomDatabase() {
     abstract fun outboxDao(): OutboxDao
 
     abstract fun deltaSyncDao(): DeltaSyncDao
+
+    abstract fun hubDao(): HubDao
 
     companion object {
         val MIGRATION_1_2: Migration =
@@ -150,7 +155,69 @@ abstract class GramSetuDatabase : RoomDatabase() {
                 }
             }
 
+        val MIGRATION_4_5: Migration =
+            object : Migration(4, 5) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE `cached_notice` ADD COLUMN `expires_at_epoch_ms` INTEGER")
+                    db.execSQL("ALTER TABLE `cached_notice` ADD COLUMN `local_audio_path` TEXT")
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `cached_directory` (
+                            `id` TEXT NOT NULL,
+                            `tenant_id` TEXT NOT NULL,
+                            `name` TEXT NOT NULL,
+                            `role_type` TEXT NOT NULL,
+                            `contact` TEXT NOT NULL,
+                            `latitude` REAL,
+                            `longitude` REAL,
+                            `updated_at_iso` TEXT NOT NULL,
+                            `fetched_at_epoch_ms` INTEGER NOT NULL,
+                            PRIMARY KEY(`id`)
+                        )
+                        """.trimIndent(),
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_cached_directory_tenant_id_role_type_name` " +
+                            "ON `cached_directory` (`tenant_id`, `role_type`, `name`)",
+                    )
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `cached_work` (
+                            `id` TEXT NOT NULL,
+                            `tenant_id` TEXT NOT NULL,
+                            `title` TEXT NOT NULL,
+                            `status` TEXT NOT NULL,
+                            `budget_text` TEXT NOT NULL,
+                            `latitude` REAL,
+                            `longitude` REAL,
+                            `updated_at_iso` TEXT NOT NULL,
+                            `fetched_at_epoch_ms` INTEGER NOT NULL,
+                            PRIMARY KEY(`id`)
+                        )
+                        """.trimIndent(),
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_cached_work_tenant_id_updated_at_iso` " +
+                            "ON `cached_work` (`tenant_id`, `updated_at_iso`)",
+                    )
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `cached_feed` (
+                            `tenant_id` TEXT NOT NULL,
+                            `source_type` TEXT NOT NULL,
+                            `payload_json` TEXT NOT NULL,
+                            `fetched_at_iso` TEXT NOT NULL,
+                            `expires_at_iso` TEXT,
+                            `stale` INTEGER NOT NULL,
+                            `fetched_at_epoch_ms` INTEGER NOT NULL,
+                            PRIMARY KEY(`tenant_id`, `source_type`)
+                        )
+                        """.trimIndent(),
+                    )
+                }
+            }
+
         fun <T : RoomDatabase> RoomDatabase.Builder<T>.addAllMigrations(): RoomDatabase.Builder<T> =
-            addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+            addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
     }
 }

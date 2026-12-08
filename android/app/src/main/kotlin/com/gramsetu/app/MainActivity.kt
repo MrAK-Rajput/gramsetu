@@ -1,5 +1,7 @@
 package com.gramsetu.app
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
@@ -21,6 +23,7 @@ import com.gramsetu.core.domain.repository.OutboxRepository
 import com.gramsetu.core.domain.repository.OutboxScheduler
 import com.gramsetu.core.domain.repository.SessionRepository
 import com.gramsetu.core.ui.theme.GramSetuTheme
+import com.gramsetu.feature.hub.PanchayatHubRoute
 import com.gramsetu.feature.onboarding.LanguageOnboardingRoute
 import com.gramsetu.feature.onboarding.OnboardingShellActions
 import com.gramsetu.feature.onboarding.OnboardingShellRoute
@@ -92,6 +95,13 @@ class MainActivity : AppCompatActivity() {
                             navController = navController,
                         )
                     }
+                    composable("hub") {
+                        PanchayatHubRoute(
+                            onBack = { navController.popBackStack() },
+                            onSessionEnded = { navController.navigate("profile_switcher") },
+                            onOpenPortalUrl = { url -> openExternalPortal(url) },
+                        )
+                    }
                 }
             }
         }
@@ -142,7 +152,7 @@ class MainActivity : AppCompatActivity() {
                         }
                         navController.navigate("profile_switcher")
                     },
-                    onContinue = {},
+                    onContinue = { navController.navigate("hub") },
                     onRefreshSync = {
                         lifecycleScope.launch {
                             outboxScheduler.scheduleImmediateOrWhenOnline()
@@ -151,6 +161,12 @@ class MainActivity : AppCompatActivity() {
                     },
                 ),
         )
+    }
+
+    private fun openExternalPortal(url: String) {
+        runCatching {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }
     }
 
     private companion object {

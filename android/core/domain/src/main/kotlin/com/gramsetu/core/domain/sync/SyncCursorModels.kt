@@ -19,6 +19,8 @@ data class CachedNotice(
     val expiresAtIso: String?,
     val updatedAtIso: String,
     val fetchedAtEpochMs: Long,
+    val expiresAtEpochMs: Long? = null,
+    val localAudioPath: String? = null,
 )
 
 data class DeltaSyncOutcome(

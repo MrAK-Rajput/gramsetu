@@ -63,6 +63,10 @@ data class CachedNoticeEntity(
     val tombstoned: Int,
     @ColumnInfo(name = "fetched_at_epoch_ms")
     val fetchedAtEpochMs: Long,
+    @ColumnInfo(name = "expires_at_epoch_ms")
+    val expiresAtEpochMs: Long? = null,
+    @ColumnInfo(name = "local_audio_path")
+    val localAudioPath: String? = null,
 ) {
     fun toDomain(): CachedNotice =
         CachedNotice(
@@ -76,5 +80,7 @@ data class CachedNoticeEntity(
             expiresAtIso = expiresAtIso,
             updatedAtIso = updatedAtIso,
             fetchedAtEpochMs = fetchedAtEpochMs,
+            expiresAtEpochMs = expiresAtEpochMs,
+            localAudioPath = localAudioPath,
         )
 }

@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.gramsetu.core.data.local.db.ConsentDao
 import com.gramsetu.core.data.local.db.DeltaSyncDao
 import com.gramsetu.core.data.local.db.GramSetuDatabase
+import com.gramsetu.core.data.local.db.HubDao
 import com.gramsetu.core.data.local.db.OutboxDao
 import com.gramsetu.core.data.local.db.ProfileDao
 import com.gramsetu.core.data.security.DatabaseKeyManager
@@ -50,4 +51,7 @@ object DatabaseModule {
 
     @Provides
     fun provideDeltaSyncDao(database: GramSetuDatabase): DeltaSyncDao = database.deltaSyncDao()
+
+    @Provides
+    fun provideHubDao(database: GramSetuDatabase): HubDao = database.hubDao()
 }

@@ -4,12 +4,14 @@ import com.gramsetu.core.data.local.DataStoreOnboardingRepository
 import com.gramsetu.core.data.local.DataStoreSessionRepository
 import com.gramsetu.core.data.local.RoomConsentRepository
 import com.gramsetu.core.data.local.RoomDeltaSyncRepository
+import com.gramsetu.core.data.local.RoomHubRepository
 import com.gramsetu.core.data.local.RoomOutboxRepository
 import com.gramsetu.core.data.local.RoomProfileRepository
 import com.gramsetu.core.data.sync.RetrofitOutboxTransport
 import com.gramsetu.core.data.sync.WorkManagerOutboxScheduler
 import com.gramsetu.core.domain.repository.ConsentRepository
 import com.gramsetu.core.domain.repository.DeltaSyncRepository
+import com.gramsetu.core.domain.repository.HubRepository
 import com.gramsetu.core.domain.repository.OnboardingRepository
 import com.gramsetu.core.domain.repository.OutboxRepository
 import com.gramsetu.core.domain.repository.OutboxScheduler
@@ -56,4 +58,8 @@ abstract class DataModule {
     @Binds
     @Singleton
     abstract fun bindDeltaSyncRepository(impl: RoomDeltaSyncRepository): DeltaSyncRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindHubRepository(impl: RoomHubRepository): HubRepository
 }

@@ -26,7 +26,7 @@ Statuses: TODO · IN PROGRESS · BLOCKED · REVIEW · DONE. Take the top unblock
 
 ## Phase 4 — Panchayat hub (US-3.x)
 - [x] T-040 Notices/directory/charter/works + IMD weather/Agmarknet/portal adapters backend + expiry + server TTS hook — DONE
-- [ ] T-041 Android notice board + audio notices/TTS read-aloud + weather/mandi/portal cards — TODO
+- [x] T-041 Android notice board + audio notices/TTS read-aloud + weather/mandi/portal cards — DONE
 - [ ] T-042 Seed data (2 synthetic Gram Panchayats, Hindi + English) in `data/seed/` — TODO
 
 ## Phase 5 — Grievance system (US-4.x)

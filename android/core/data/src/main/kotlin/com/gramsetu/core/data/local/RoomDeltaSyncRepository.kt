@@ -19,6 +19,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromJsonElement
 import java.io.IOException
+import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -165,6 +166,10 @@ class RoomDeltaSyncRepository
                             updatedAtIso = item.updatedAt,
                             tombstoned = 0,
                             fetchedAtEpochMs = fetchedAt,
+                            expiresAtEpochMs =
+                                payload.expiresAt?.let {
+                                    runCatching { Instant.parse(it).toEpochMilli() }.getOrNull()
+                                },
                         ),
                     )
                 }
