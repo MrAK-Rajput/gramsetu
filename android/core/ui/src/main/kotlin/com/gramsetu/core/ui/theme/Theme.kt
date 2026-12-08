@@ -6,8 +6,18 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.gramsetu.core.ui.R
+
+val GramSetuFontFamily =
+    FontFamily(
+        Font(resId = R.font.noto_sans_devanagari_subset, weight = FontWeight.Normal),
+        Font(resId = R.font.noto_sans_devanagari_subset, weight = FontWeight.SemiBold),
+        Font(resId = R.font.noto_sans_devanagari_subset, weight = FontWeight.Bold),
+    )
 
 /**
  * High-contrast accessible palette (>= 4.5:1 text contrast) for rural outdoor readability.
@@ -36,24 +46,28 @@ private val GramSetuTypography =
     Typography(
         headlineMedium =
             TextStyle(
+                fontFamily = GramSetuFontFamily,
                 fontSize = 24.sp,
                 lineHeight = 32.sp,
                 fontWeight = FontWeight.Bold,
             ),
         titleLarge =
             TextStyle(
+                fontFamily = GramSetuFontFamily,
                 fontSize = 20.sp,
                 lineHeight = 28.sp,
                 fontWeight = FontWeight.SemiBold,
             ),
         bodyLarge =
             TextStyle(
+                fontFamily = GramSetuFontFamily,
                 fontSize = 16.sp,
                 lineHeight = 24.sp,
                 fontWeight = FontWeight.Normal,
             ),
         labelLarge =
             TextStyle(
+                fontFamily = GramSetuFontFamily,
                 fontSize = 16.sp,
                 lineHeight = 22.sp,
                 fontWeight = FontWeight.SemiBold,

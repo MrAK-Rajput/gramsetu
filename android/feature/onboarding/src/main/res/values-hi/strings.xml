@@ -1,5 +1,16 @@
 <resources>
     <string name="onboarding_title">ग्रामसेतु</string>
     <string name="onboarding_subtitle">ऑफ़लाइन-प्रथम ग्राम सेवा एवं शिकायत सहायक</string>
-    <string name="onboarding_get_started">शुरू करें</string>
+    <string name="onboarding_get_started">आगे बढ़ें</string>
+    <string name="language_selection_heading">अपनी भाषा चुनें</string>
+    <string name="language_selection_subheading">Choose your language · बोलने और पढ़ने की भाषा चुनें</string>
+    <string name="language_hindi_title">हिन्दी</string>
+    <string name="language_hindi_subtitle">Hindi — बोलें और पढ़ें</string>
+    <string name="language_english_title">English</string>
+    <string name="language_english_subtitle">अंग्रेज़ी — Read and speak</string>
+    <string name="language_listen_prompt">%1$s में सुनें</string>
+    <string name="language_hindi_spoken_prompt">हिन्दी चुनी गई। आगे बढ़ने के लिए बटन दबाएँ।</string>
+    <string name="language_english_spoken_prompt">English selected. Tap continue to proceed.</string>
+    <string name="language_selected_badge">चयनित भाषा: %1$s</string>
+    <string name="onboarding_change_language">भाषा बदलें</string>
 </resources>

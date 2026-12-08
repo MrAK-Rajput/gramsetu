@@ -9,6 +9,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Tenant-scoped OAuth2/JWT auth (`username + PIN` with Argon2id, PIN lockout, refresh rotation, browse-only `/v1/auth/guest`, `/v1/tenants`, `/v1/me`, 7-role RBAC, cross-tenant denial) (`T-012`).
 - Core 18-table PostgreSQL + PostGIS + `pgvector` SQLAlchemy schema, Alembic migration `0001_core_schema`, PostgreSQL auth repositories, and real-DB integration tests (`T-013`).
 - Multi-module Android scaffold (`:app`, `:core:domain`, `:core:ui`, `:core:data`, `:feature:onboarding`) with Compose, Hilt, `kotlinx-serialization`, ktlint, detekt, `<30 MB` APK size check, and Android CI job (`T-020`).
+- Language-first Android onboarding with `DataStore` persistence, Hindi/English localisation, Android TTS audio cues, and 178 KB subsetted Devanagari font (`T-021`).
 
 ### Changed
 - Reconciled product, architecture, dev, testing, and task docs against project synopsis and confirmed *(proposed)* defaults (`T-001`).

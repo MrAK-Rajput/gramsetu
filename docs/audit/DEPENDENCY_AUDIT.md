@@ -25,3 +25,7 @@
 | com.squareup.okhttp3:okhttp | android | 4.12.0 | Apache-2.0 | HTTP client | T-020 | @anujp125 (Phase 2 goal) | 2026-12-09 |
 | org.jlleitschuh.gradle.ktlint | android (dev) | 12.1.2 | MIT | Kotlin formatting/linting | T-020 | @anujp125 (Phase 2 goal) | 2026-12-09 |
 | io.gitlab.arturbosch.detekt | android (dev) | 1.23.7 | Apache-2.0 | Kotlin static analysis | T-020 | @anujp125 (Phase 2 goal) | 2026-12-09 |
+| androidx.datastore:datastore-preferences | android | 1.1.1 | Apache-2.0 | Language & onboarding preference persistence | T-021 | @anujp125 (Phase 2 goal) | 2026-12-09 |
+| org.robolectric:robolectric | android (test) | 4.13 | MIT | Local Android framework & Compose UI test runner | T-021 | @anujp125 (Phase 2 goal) | 2026-12-09 |
+| androidx.test:core-ktx | android (test) | 1.6.1 | Apache-2.0 | Test ApplicationProvider utilities | T-021 | @anujp125 (Phase 2 goal) | 2026-12-09 |
+| Noto Sans Devanagari (subset) | android (asset) | 2.004 | SIL OFL 1.1 | 178 KB Devanagari+Latin subsetted font | T-021 | @anujp125 (Phase 2 goal) | 2026-12-09 |

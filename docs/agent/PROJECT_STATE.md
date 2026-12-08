@@ -1,9 +1,9 @@
 # Project State
-_Last updated: 2026-12-09 by Antigravity (T-020 complete)_
+_Last updated: 2026-12-09 by Antigravity (T-021 complete)_
 
 **Phase:** 2 — Android foundation
-**Code status:** `infra/`, `backend/` (`T-010`–`T-013`) and `android/` scaffold (`T-020`, 10.64 MB debug APK) implemented; `ai-service/`, `web-admin/` remain README placeholders.
-**Docs status:** v0.2 reconciled (`T-001`), `D-001`…`D-013` & `ADR-0007`…`ADR-0010` (`T-002`), Phase 1 (`T-010`–`T-013`) and Android scaffold (`T-020`) documented.
+**Code status:** `infra/`, `backend/` (`T-010`–`T-013`) and `android/` scaffold + language onboarding (`T-020`–`T-021`, 11.23 MB debug APK) implemented; `ai-service/`, `web-admin/` remain README placeholders.
+**Docs status:** v0.2 reconciled (`T-001`), `D-001`…`D-013` & `ADR-0007`…`ADR-0010` (`T-002`), Phase 1 (`T-010`–`T-013`) and `T-020`–`T-021` documented.
 
 ## Done
 - T-000 Repository bootstrap (docs, rules, workflows, skills, templates)
@@ -14,12 +14,13 @@ _Last updated: 2026-12-09 by Antigravity (T-020 complete)_
 - T-012 Auth (`username + PIN` Argon2id, OAuth2/JWT, `/auth/guest`, `/tenants`, `/me`, 7-role RBAC, tenant isolation + tests)
 - T-013 Core SQLAlchemy schema (18 tables), Alembic migration `0001_core_schema`, SQLAlchemy auth repos, and real Postgres/PostGIS/pgvector integration tests
 - T-020 Android multi-module scaffold (`:app`, `:core:domain`, `:core:ui`, `:core:data`, `:feature:onboarding`), ktlint/detekt, `<30 MB` APK size check (`10.64 MB`), and Android CI job
+- T-021 Language-first onboarding (`DataStore`, Hindi + English localisation, Android TTS audio cues, 178 KB subsetted `NotoSansDevanagari` font, Robolectric UI & DataStore tests)
 
 ## In progress
 - (none)
 
 ## Next up
-- T-021 Language-first onboarding + localisation + font subsetting
+- T-022 Encrypted Room + DataStore + multi-profile PIN switching
 
 ## Blockers
 - `ADR-0007`…`ADR-0010` await human PR `Accepted` sign-off; `T-020` requires CI gate + Android dependency approval.

@@ -1,5 +1,16 @@
 <resources>
     <string name="onboarding_title">GramSetu</string>
     <string name="onboarding_subtitle">Offline-first village service &amp; grievance assistant</string>
-    <string name="onboarding_get_started">Get Started</string>
+    <string name="onboarding_get_started">Continue</string>
+    <string name="language_selection_heading">Choose your language</string>
+    <string name="language_selection_subheading">अपनी भाषा चुनें · Pick the language you prefer</string>
+    <string name="language_hindi_title">हिन्दी</string>
+    <string name="language_hindi_subtitle">Hindi — बोलें और पढ़ें</string>
+    <string name="language_english_title">English</string>
+    <string name="language_english_subtitle">अंग्रेज़ी — Read and speak</string>
+    <string name="language_listen_prompt">Listen in %1$s</string>
+    <string name="language_hindi_spoken_prompt">हिन्दी चुनी गई। आगे बढ़ने के लिए बटन दबाएँ।</string>
+    <string name="language_english_spoken_prompt">English selected. Tap continue to proceed.</string>
+    <string name="language_selected_badge">Selected: %1$s</string>
+    <string name="onboarding_change_language">Change language</string>
 </resources>

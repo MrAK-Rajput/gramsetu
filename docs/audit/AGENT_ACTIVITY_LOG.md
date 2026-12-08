@@ -9,3 +9,4 @@
 | 2026-12-09 | Antigravity | T-012 | feature/T-012-auth-rbac-tenant | Implemented OAuth2/JWT auth, username+PIN Argon2id, guest token, 7-role RBAC, tenant isolation dependencies and 14 auth/RBAC tests | pending PR review |
 | 2026-12-09 | Antigravity | T-013 | feature/T-013-core-schema-migrations | Added 18-table SQLAlchemy schema, Alembic 0001_core_schema migration, Postgres auth repos, and 20 real-Postgres integration tests | pending PR review |
 | 2026-12-09 | Antigravity | T-020 | feature/T-020-android-scaffold | Scaffolded multi-module Kotlin/Compose/Hilt/kotlinx-serialization Android app with ktlint, detekt, 10.64 MB APK budget check, and CI job | pending PR review |
+| 2026-12-09 | Antigravity | T-021 | feature/T-021-language-onboarding | Added DataStore onboarding persistence, language-first screen with TTS audio cues, Hindi/English localisation, 178 KB subsetted Devanagari font, and Robolectric tests | pending PR review |
