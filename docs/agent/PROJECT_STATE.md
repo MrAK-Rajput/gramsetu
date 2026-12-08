@@ -1,9 +1,9 @@
 # Project State
-_Last updated: 2026-12-09 by Antigravity (T-013 / Phase 1 complete)_
+_Last updated: 2026-12-09 by Antigravity (T-020 complete)_
 
-**Phase:** 1 — Backend foundation (complete; ready for Phase 2 `T-020`)
-**Code status:** `infra/` and `backend/` implemented (`T-010`–`T-013`) with 18-table Postgres+PostGIS+pgvector schema, Alembic migrations, auth/RBAC/tenant isolation, and health endpoints; `ai-service/`, `android/`, `web-admin/` remain README placeholders.
-**Docs status:** v0.2 reconciled (`T-001`), `D-001`…`D-013` & `ADR-0007`…`ADR-0010` (`T-002`), Phase 1 infra/backend/auth/schema documented (`T-010`–`T-013`).
+**Phase:** 2 — Android foundation
+**Code status:** `infra/`, `backend/` (`T-010`–`T-013`) and `android/` scaffold (`T-020`, 10.64 MB debug APK) implemented; `ai-service/`, `web-admin/` remain README placeholders.
+**Docs status:** v0.2 reconciled (`T-001`), `D-001`…`D-013` & `ADR-0007`…`ADR-0010` (`T-002`), Phase 1 (`T-010`–`T-013`) and Android scaffold (`T-020`) documented.
 
 ## Done
 - T-000 Repository bootstrap (docs, rules, workflows, skills, templates)
@@ -13,12 +13,13 @@ _Last updated: 2026-12-09 by Antigravity (T-013 / Phase 1 complete)_
 - T-011 Backend scaffold (`backend/`, `uv`, `ruff`, `mypy`, `pytest`, `/v1/healthz`, `/v1/readyz`, backend CI job)
 - T-012 Auth (`username + PIN` Argon2id, OAuth2/JWT, `/auth/guest`, `/tenants`, `/me`, 7-role RBAC, tenant isolation + tests)
 - T-013 Core SQLAlchemy schema (18 tables), Alembic migration `0001_core_schema`, SQLAlchemy auth repos, and real Postgres/PostGIS/pgvector integration tests
+- T-020 Android multi-module scaffold (`:app`, `:core:domain`, `:core:ui`, `:core:data`, `:feature:onboarding`), ktlint/detekt, `<30 MB` APK size check (`10.64 MB`), and Android CI job
 
 ## In progress
 - (none)
 
 ## Next up
-- Human PR review / merge of Phase 0–1 branches to `main` (marking `ADR-0007`…`ADR-0010` `Accepted`), then Phase 2 `T-020` (Android scaffold + CI job)
+- T-021 Language-first onboarding + localisation + font subsetting
 
 ## Blockers
 - `ADR-0007`…`ADR-0010` await human PR `Accepted` sign-off; `T-020` requires CI gate + Android dependency approval.

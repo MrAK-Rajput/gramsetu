@@ -16,3 +16,12 @@
 | alembic | backend | 1.20.1 | MIT | Database schema migrations | T-013 | @anujp125 (Phase 1 goal) | 2026-12-09 |
 | geoalchemy2 | backend | 0.21.0 | MIT | PostGIS Geography column support | T-013 | @anujp125 (Phase 1 goal) | 2026-12-09 |
 | pgvector | backend | 0.5.1 | MIT | pgvector SQLAlchemy column/cosine support | T-013 | @anujp125 (Phase 1 goal) | 2026-12-09 |
+| com.android.application / library (AGP) | android | 8.7.3 | Apache-2.0 | Android Gradle Plugin | T-020 | @anujp125 (Phase 2 goal) | 2026-12-09 |
+| org.jetbrains.kotlin.* | android | 2.0.21 | Apache-2.0 | Kotlin compiler, Compose & serialization plugins | T-020 | @anujp125 (Phase 2 goal) | 2026-12-09 |
+| androidx.compose:compose-bom | android | 2024.10.01 | Apache-2.0 | Jetpack Compose Material3 BOM | T-020 | @anujp125 (Phase 2 goal) | 2026-12-09 |
+| com.google.dagger:hilt-android | android | 2.52 | Apache-2.0 | Dependency injection (KSP) | T-020 | @anujp125 (Phase 2 goal) | 2026-12-09 |
+| org.jetbrains.kotlinx:kotlinx-serialization-json | android | 1.7.3 | Apache-2.0 | Reflection-free JSON serialization | T-020 | @anujp125 (Phase 2 goal) | 2026-12-09 |
+| com.squareup.retrofit2:retrofit | android | 2.11.0 | Apache-2.0 | REST client + kotlinx-serialization converter | T-020 | @anujp125 (Phase 2 goal) | 2026-12-09 |
+| com.squareup.okhttp3:okhttp | android | 4.12.0 | Apache-2.0 | HTTP client | T-020 | @anujp125 (Phase 2 goal) | 2026-12-09 |
+| org.jlleitschuh.gradle.ktlint | android (dev) | 12.1.2 | MIT | Kotlin formatting/linting | T-020 | @anujp125 (Phase 2 goal) | 2026-12-09 |
+| io.gitlab.arturbosch.detekt | android (dev) | 1.23.7 | Apache-2.0 | Kotlin static analysis | T-020 | @anujp125 (Phase 2 goal) | 2026-12-09 |

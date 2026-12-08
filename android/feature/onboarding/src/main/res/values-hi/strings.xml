@@ -1,0 +1,5 @@
+<resources>
+    <string name="onboarding_title">ग्रामसेतु</string>
+    <string name="onboarding_subtitle">ऑफ़लाइन-प्रथम ग्राम सेवा एवं शिकायत सहायक</string>
+    <string name="onboarding_get_started">शुरू करें</string>
+</resources>

@@ -8,6 +8,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - FastAPI backend scaffold (`backend/`) with `uv`, `ruff`, `mypy`, `pytest`, `/v1/healthz`, `/v1/readyz`, RFC 9457 problem-detail error handling, and backend CI job (`T-011`).
 - Tenant-scoped OAuth2/JWT auth (`username + PIN` with Argon2id, PIN lockout, refresh rotation, browse-only `/v1/auth/guest`, `/v1/tenants`, `/v1/me`, 7-role RBAC, cross-tenant denial) (`T-012`).
 - Core 18-table PostgreSQL + PostGIS + `pgvector` SQLAlchemy schema, Alembic migration `0001_core_schema`, PostgreSQL auth repositories, and real-DB integration tests (`T-013`).
+- Multi-module Android scaffold (`:app`, `:core:domain`, `:core:ui`, `:core:data`, `:feature:onboarding`) with Compose, Hilt, `kotlinx-serialization`, ktlint, detekt, `<30 MB` APK size check, and Android CI job (`T-020`).
 
 ### Changed
 - Reconciled product, architecture, dev, testing, and task docs against project synopsis and confirmed *(proposed)* defaults (`T-001`).

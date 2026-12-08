@@ -1,0 +1,7 @@
+<resources>
+    <string name="sync_status_draft">Draft</string>
+    <string name="sync_status_saved_on_device">Saved on Device (Waiting to Sync)</string>
+    <string name="sync_status_syncing">Syncing</string>
+    <string name="sync_status_server_acknowledged">Server Acknowledged</string>
+    <string name="sync_status_failed_retry">Needs attention (retry)</string>
+</resources>

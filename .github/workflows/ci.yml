@@ -45,5 +45,17 @@ jobs:
         run: |
           uv run alembic upgrade head
           uv run pytest -v
-  # TODO(T-020, T-060, T-070): add per-module jobs (ai-service, android, web-admin)
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Lint, test, and verify APK size budget (< 30 MB)
+        working-directory: android
+        run: ./gradlew ktlintCheck detekt testDebugUnitTest checkDebugApkSize --no-daemon
+  # TODO(T-060, T-070): add per-module jobs (ai-service, web-admin)
   # as each module is scaffolded. Do not add jobs for modules that do not exist yet.

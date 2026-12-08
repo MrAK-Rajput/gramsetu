@@ -13,7 +13,7 @@ Statuses: TODO · IN PROGRESS · BLOCKED · REVIEW · DONE. Take the top unblock
 - [x] T-013 Core schema + Alembic migrations (tenant, user, notice, grievance, audit, sync_receipt) — DONE
 
 ## Phase 2 — Android foundation (US-1.x)
-- [ ] T-020 Android scaffold (Compose, MVVM/Clean, Hilt, `kotlinx-serialization`, ktlint/detekt), size budget check; add CI job — TODO (needs approval: CI gate)
+- [x] T-020 Android scaffold (Compose, MVVM/Clean, Hilt, `kotlinx-serialization`, ktlint/detekt), size budget check; add CI job — DONE (debug APK 10.64 MB < 30 MB)
 - [ ] T-021 Language-first onboarding + localisation + font subsetting — TODO
 - [ ] T-022 Encrypted Room + DataStore + multi-profile PIN switching — TODO
 - [ ] T-023 Guest and Sahayak assisted mode + consent capture/log — TODO
