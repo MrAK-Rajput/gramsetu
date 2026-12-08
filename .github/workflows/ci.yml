@@ -1,0 +1,27 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  docs-structure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Required docs exist
+        run: |
+          for f in AGENTS.md README.md CONTRIBUTING.md SECURITY.md CHANGELOG.md \
+            docs/product/PRD.md docs/product/SCOPE.md docs/architecture/OVERVIEW.md \
+            docs/agent/PROJECT_STATE.md docs/agent/TASKS.md docs/testing/DEFINITION_OF_DONE.md; do
+            test -f "$f" || { echo "Missing $f"; exit 1; }
+          done
+  secrets-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Block committed env files
+        run: |
+          if git ls-files | grep -E '(^|/)\.env($|\.)' | grep -v '\.env\.example'; then echo "env file committed"; exit 1; fi
+  # TODO(T-011, T-020, T-060, T-070): add per-module jobs (backend, ai-service, android, web-admin)
+  # as each module is scaffolded. Do not add jobs for modules that do not exist yet.

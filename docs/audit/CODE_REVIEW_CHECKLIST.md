@@ -1,0 +1,12 @@
+# Code Review Checklist (use especially for AI-authored changes)
+- [ ] Matches the task, acceptance criteria and `SCOPE.md`; no unrelated changes
+- [ ] No hallucinated APIs/libraries/endpoints (verify against official docs/lockfiles)
+- [ ] No new/unapproved dependencies; versions pinned
+- [ ] Tenant filter and RBAC on every backend path; no auth bypass
+- [ ] Idempotency on creates; offline/outbox behaviour correct
+- [ ] Error handling present; no swallowed exceptions; no PII in logs
+- [ ] Tests meaningful (assert behaviour, not just run); edge cases and failure paths covered; no weakened tests
+- [ ] Performance: no main-thread blocking, no needless background work, memory/APK impact considered
+- [ ] AI: grounding, citations, refusal/escalation intact; PII scrubbing in place
+- [ ] Docs, CHANGELOG, state files updated
+- [ ] No secrets, model weights or large binaries committed

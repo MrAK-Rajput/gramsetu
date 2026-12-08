@@ -1,0 +1,9 @@
+# Replace @your-handle with real GitHub usernames. Risky paths always need human review.
+*                         @your-handle
+/docs/architecture/       @your-handle
+/backend/app/auth/        @your-handle
+/backend/migrations/      @your-handle
+/android/**/sync/         @your-handle
+/.github/                 @your-handle
+/.agents/                 @your-handle
+/ai-service/              @your-handle

@@ -1,0 +1,6 @@
+# Changelog
+All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: see `docs/git/VERSIONING.md`.
+
+## [Unreleased]
+### Added
+- Initial repository bootstrap: planning docs, agent rules, workflows, skills, templates.

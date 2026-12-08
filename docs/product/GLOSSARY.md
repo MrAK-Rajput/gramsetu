@@ -1,0 +1,16 @@
+# Glossary
+- **Gram Panchayat (GP):** village-level local self-government body; the tenant unit in the system.
+- **Gram Sabha:** village assembly of voters; agendas/resolutions published in the notice hub.
+- **Sahayak:** village volunteer / CSC operator using Assisted Mode to help residents.
+- **CSC:** Common Service Centre.
+- **Grievance:** citizen complaint tracked through a lifecycle with a tracking ID.
+- **Outbox:** append-only local queue of records waiting to sync to the server.
+- **Idempotency key:** client-generated UUIDv7 that makes retries safe (no duplicates).
+- **Delta sync:** fetching only changes since a given sync cursor/timestamp.
+- **RAG:** retrieval-augmented generation; answers built from retrieved verified documents with citations.
+- **Golden set:** curated evaluation data (Q&A, complaints) with known-correct outputs.
+- **ASR / TTS / NMT:** speech recognition / text-to-speech / neural machine translation.
+- **BHASHINI:** Government of India language-technology platform offering ASR/TTS/NMT APIs.
+- **DPDP Act 2023:** India's Digital Personal Data Protection Act.
+- **eGramSwaraj, Meri Panchayat, UMANG, DigiLocker, eSanjeevani, Agmarknet:** existing government portals/apps we link to, not replace.
+- **MVP core (M1–M6) / Future scope (M7):** see SCOPE.md.
