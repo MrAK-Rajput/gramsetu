@@ -22,7 +22,7 @@ Statuses: TODO · IN PROGRESS · BLOCKED · REVIEW · DONE. Take the top unblock
 - [x] T-030 Outbox entity + WorkManager worker with exponential backoff — DONE
 - [x] T-031 Server idempotent create + `sync_receipt`; replay tests — DONE
 - [x] T-032 Delta sync + freshness timestamps + sync badges UI — DONE
-- [ ] T-033 Media compression + presigned upload flow — TODO
+- [x] T-033 Media compression + presigned upload flow — DONE
 
 ## Phase 4 — Panchayat hub (US-3.x)
 - [ ] T-040 Notices/directory/charter/works + IMD weather/Agmarknet/portal adapters backend + expiry + server TTS hook — TODO

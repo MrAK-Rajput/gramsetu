@@ -47,6 +47,16 @@ interface OutboxDao {
     )
 
     @Query(
+        "UPDATE grievance_local SET media_asset_ids_json = :mediaAssetIdsJson, " +
+            "updated_at_epoch_ms = :updatedAt WHERE client_uuid = :clientUuid",
+    )
+    suspend fun updateGrievanceMediaAssetIds(
+        clientUuid: String,
+        mediaAssetIdsJson: String,
+        updatedAt: Long,
+    )
+
+    @Query(
         "UPDATE grievance_local SET sync_status = 'SERVER_ACKNOWLEDGED', " +
             "server_tracking_id = :trackingId, updated_at_epoch_ms = :updatedAt WHERE client_uuid = :clientUuid",
     )

@@ -15,11 +15,13 @@ from app.repositories.auth_repo import (
     AuthUserRepository,
     TenantRepository,
 )
+from app.repositories.media_repo import SqlAlchemyMediaRepository
 from app.repositories.sql_auth_repo import (
     SqlAlchemyAuthUserRepository,
     SqlAlchemyTenantRepository,
 )
 from app.repositories.sync_repo import SqlAlchemySyncRepository
+from app.services.storage_service import ObjectStorageService
 
 
 def create_app(
@@ -28,6 +30,8 @@ def create_app(
     tenant_repo: TenantRepository | None = None,
     user_repo: AuthUserRepository | None = None,
     sync_repo: SqlAlchemySyncRepository | None = None,
+    media_repo: SqlAlchemyMediaRepository | None = None,
+    storage_service: ObjectStorageService | None = None,
 ) -> FastAPI:
     """Create and configure the GramSetu FastAPI application."""
     resolved_settings = settings or get_settings()
@@ -36,6 +40,8 @@ def create_app(
     resolved_tenant_repo = tenant_repo or SqlAlchemyTenantRepository(db_manager.session_factory)
     resolved_user_repo = user_repo or SqlAlchemyAuthUserRepository(db_manager.session_factory)
     resolved_sync_repo = sync_repo or SqlAlchemySyncRepository(db_manager.session_factory)
+    resolved_media_repo = media_repo or SqlAlchemyMediaRepository(db_manager.session_factory)
+    resolved_storage = storage_service or ObjectStorageService(resolved_settings)
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
@@ -44,6 +50,8 @@ def create_app(
         application.state.tenant_repo = resolved_tenant_repo
         application.state.user_repo = resolved_user_repo
         application.state.sync_repo = resolved_sync_repo
+        application.state.media_repo = resolved_media_repo
+        application.state.storage_service = resolved_storage
         try:
             yield
         finally:
@@ -59,6 +67,8 @@ def create_app(
     application.state.tenant_repo = resolved_tenant_repo
     application.state.user_repo = resolved_user_repo
     application.state.sync_repo = resolved_sync_repo
+    application.state.media_repo = resolved_media_repo
+    application.state.storage_service = resolved_storage
 
     application.add_middleware(
         CORSMiddleware,

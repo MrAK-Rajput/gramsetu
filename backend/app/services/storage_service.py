@@ -1,0 +1,112 @@
+"""S3-compatible AWS Signature V4 presigned URL service using Python standard library."""
+
+import hashlib
+import hmac
+from datetime import UTC, datetime
+from urllib.parse import quote, urlsplit
+
+from app.core.config import Settings
+
+
+def _sign(key: bytes, message: str) -> bytes:
+    return hmac.new(key, message.encode("utf-8"), hashlib.sha256).digest()
+
+
+def _signing_key(secret_key: str, date_stamp: str, region: str) -> bytes:
+    k_date = _sign(("AWS4" + secret_key).encode("utf-8"), date_stamp)
+    k_region = _sign(k_date, region)
+    k_service = _sign(k_region, "s3")
+    return _sign(k_service, "aws4_request")
+
+
+class ObjectStorageService:
+    """Generates S3/MinIO Signature V4 presigned PUT/GET URLs without external SDK overhead."""
+
+    def __init__(self, settings: Settings) -> None:
+        self._public_base = settings.object_storage_public_url.rstrip("/")
+        self._bucket = settings.object_storage_bucket
+        self._access_key = settings.object_storage_access_key
+        self._secret_key = settings.object_storage_secret_key
+        self._region = settings.object_storage_region
+        self._default_ttl = settings.media_presign_ttl_seconds
+
+    def presign_put(
+        self,
+        *,
+        object_key: str,
+        content_type: str,
+        expires_in_seconds: int | None = None,
+    ) -> str:
+        """Create a SigV4 presigned PUT URL binding Content-Type and Host headers."""
+        return self._presign(
+            method="PUT",
+            object_key=object_key,
+            content_type=content_type,
+            expires_in=expires_in_seconds or self._default_ttl,
+        )
+
+    def presign_get(
+        self,
+        *,
+        object_key: str,
+        expires_in_seconds: int | None = None,
+    ) -> str:
+        """Create a SigV4 presigned GET URL to fetch/verify uploaded objects."""
+        return self._presign(
+            method="GET",
+            object_key=object_key,
+            content_type=None,
+            expires_in=expires_in_seconds or self._default_ttl,
+        )
+
+    def _presign(
+        self,
+        *,
+        method: str,
+        object_key: str,
+        content_type: str | None,
+        expires_in: int,
+    ) -> str:
+        now = datetime.now(UTC)
+        amz_date = now.strftime("%Y%m%dT%H%M%SZ")
+        date_stamp = now.strftime("%Y%m%d")
+        scope = f"{date_stamp}/{self._region}/s3/aws4_request"
+
+        parsed = urlsplit(self._public_base)
+        host_header = parsed.netloc
+        canonical_uri = f"/{self._bucket}/{quote(object_key.lstrip('/'), safe='/')}"
+
+        if content_type is not None:
+            signed_headers = "content-type;host"
+            canonical_headers = f"content-type:{content_type}\nhost:{host_header}\n"
+        else:
+            signed_headers = "host"
+            canonical_headers = f"host:{host_header}\n"
+
+        params = {
+            "X-Amz-Algorithm": "AWS4-HMAC-SHA256",
+            "X-Amz-Credential": f"{self._access_key}/{scope}",
+            "X-Amz-Date": amz_date,
+            "X-Amz-Expires": str(expires_in),
+            "X-Amz-SignedHeaders": signed_headers,
+        }
+        canonical_query = "&".join(
+            f"{quote(k, safe='')}={quote(v, safe='')}" for k, v in sorted(params.items())
+        )
+        canonical_request = "\n".join(
+            [
+                method,
+                canonical_uri,
+                canonical_query,
+                canonical_headers,
+                signed_headers,
+                "UNSIGNED-PAYLOAD",
+            ]
+        )
+        canonical_hash = hashlib.sha256(canonical_request.encode("utf-8")).hexdigest()
+        string_to_sign = "\n".join(["AWS4-HMAC-SHA256", amz_date, scope, canonical_hash])
+        signing_key = _signing_key(self._secret_key, date_stamp, self._region)
+        signature = hmac.new(
+            signing_key, string_to_sign.encode("utf-8"), hashlib.sha256
+        ).hexdigest()
+        return f"{self._public_base}{canonical_uri}?{canonical_query}&X-Amz-Signature={signature}"

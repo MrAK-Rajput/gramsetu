@@ -15,6 +15,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Offline Android outbox queue (`outbox` & `grievance_local`, Room v2→v3 migration), `UuidV7` generator, `BackoffCalculator`, and Hilt-managed `OutboxSyncWorker` with exponential backoff (`T-030`).
 - Idempotent `POST /v1/grievances` and `POST /v1/sync/batch` backed by transactional `sync_receipt`, real-Postgres replay integration tests, and Android `RetrofitOutboxTransport` (`T-031`).
 - Cursor-based delta sync (`GET /v1/sync/changes`), Room v3→v4 cache/cursor migration, offline-preserving `RoomDeltaSyncRepository`, localized `FreshnessTimestampLabel`, and sync status badges UI (`T-032`).
+- S3/MinIO presigned media upload flow (`POST /v1/media/upload-url`), Android image/audio compression (`AndroidMediaCompressor`), Room `media_asset_id` persistence & Wi-Fi deferral (`MediaUploadManager`) (`T-033`).
 
 ### Changed
 - Reconciled product, architecture, dev, testing, and task docs against project synopsis and confirmed *(proposed)* defaults (`T-001`).

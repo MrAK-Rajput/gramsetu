@@ -6,7 +6,10 @@ import androidx.test.core.app.ApplicationProvider
 import com.gramsetu.core.data.local.QueuedGrievancePayload
 import com.gramsetu.core.data.local.db.GramSetuDatabase
 import com.gramsetu.core.data.local.db.ProfileEntity
+import com.gramsetu.core.data.media.AndroidMediaCompressor
+import com.gramsetu.core.data.media.MediaUploadManager
 import com.gramsetu.core.data.remote.GrievanceSyncApi
+import com.gramsetu.core.data.remote.MediaUploadApi
 import com.gramsetu.core.data.security.EncryptedTokenStore
 import com.gramsetu.core.domain.model.SyncStatus
 import com.gramsetu.core.domain.sync.OutboxDispatchResult
@@ -165,14 +168,24 @@ class RetrofitOutboxTransportTest {
 
     private fun buildTransport(interceptor: Interceptor): RetrofitOutboxTransport {
         val client = OkHttpClient.Builder().addInterceptor(interceptor).build()
-        val api =
+        val retrofit =
             Retrofit.Builder()
                 .baseUrl("https://api.gramsetu.local/")
                 .client(client)
                 .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
                 .build()
-                .create(GrievanceSyncApi::class.java)
-        return RetrofitOutboxTransport(api, database.profileDao(), tokenStore, json)
+        val api = retrofit.create(GrievanceSyncApi::class.java)
+        val mediaApi = retrofit.create(MediaUploadApi::class.java)
+        val mediaUploadManager =
+            MediaUploadManager(
+                compressor = AndroidMediaCompressor(),
+                mediaUploadApi = mediaApi,
+                okHttpClient = client,
+                database = database,
+                tokenStore = tokenStore,
+                json = json,
+            )
+        return RetrofitOutboxTransport(api, database.profileDao(), tokenStore, mediaUploadManager, json)
     }
 
     private fun sampleOutboxItem(

@@ -33,6 +33,15 @@ class Settings(BaseSettings):
     pin_max_failed_attempts: int = 5
     pin_lockout_seconds: int = 300
 
+    object_storage_endpoint: str = "http://localhost:9000"
+    object_storage_public_url: str = "http://localhost:9000"
+    object_storage_bucket: str = "gramsetu-media"
+    object_storage_access_key: str = "change-me"
+    object_storage_secret_key: str = "change-me"
+    object_storage_region: str = "us-east-1"
+    max_upload_size_mb: int = 5
+    media_presign_ttl_seconds: int = 900
+
     @model_validator(mode="after")
     def validate_non_dev_secret(self) -> "Settings":
         """Reject placeholder or short JWT secrets outside development."""

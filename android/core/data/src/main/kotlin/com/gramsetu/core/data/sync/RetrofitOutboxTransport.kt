@@ -2,12 +2,14 @@ package com.gramsetu.core.data.sync
 
 import com.gramsetu.core.data.local.QueuedGrievancePayload
 import com.gramsetu.core.data.local.db.ProfileDao
+import com.gramsetu.core.data.media.MediaUploadManager
 import com.gramsetu.core.data.remote.GrievanceCreateDto
 import com.gramsetu.core.data.remote.GrievanceResponseDto
 import com.gramsetu.core.data.remote.GrievanceSyncApi
 import com.gramsetu.core.data.remote.SyncBatchItemDto
 import com.gramsetu.core.data.remote.SyncBatchRequestDto
 import com.gramsetu.core.data.security.EncryptedTokenStore
+import com.gramsetu.core.domain.media.MediaUploadResult
 import com.gramsetu.core.domain.sync.OutboxDispatchResult
 import com.gramsetu.core.domain.sync.OutboxEntityType
 import com.gramsetu.core.domain.sync.OutboxItem
@@ -30,6 +32,7 @@ class RetrofitOutboxTransport
         private val syncApi: GrievanceSyncApi,
         private val profileDao: ProfileDao,
         private val tokenStore: EncryptedTokenStore,
+        private val mediaUploadManager: MediaUploadManager,
         private val json: Json,
     ) : OutboxTransport {
         override suspend fun dispatch(item: OutboxItem): OutboxDispatchResult {
@@ -55,25 +58,41 @@ class RetrofitOutboxTransport
         ): OutboxDispatchResult {
             return try {
                 val payload = json.decodeFromString<QueuedGrievancePayload>(item.payloadJson)
-                val body =
-                    GrievanceCreateDto(
-                        clientUuid = payload.clientUuid,
-                        channel = payload.channel,
-                        category = payload.category,
-                        description = payload.description,
-                        operatorId = payload.operatorId,
-                        consentLogId = payload.consentLogId,
-                        audioAssetId = payload.mediaAssetIds.firstOrNull(),
-                        latitude = payload.latitude,
-                        longitude = payload.longitude,
-                    )
-                val response =
-                    syncApi.createGrievance(
-                        bearerToken = bearer,
-                        idempotencyKey = item.entityUuid,
-                        body = body,
-                    )
-                mapGrievanceResponse(response)
+                val mediaResult = mediaUploadManager.ensureUploadedForGrievance(payload.clientUuid)
+                val earlyFailure: OutboxDispatchResult? =
+                    when (mediaResult) {
+                        is MediaUploadResult.DeferredForWifi ->
+                            OutboxDispatchResult.TransientFailure(mediaResult.reason)
+                        is MediaUploadResult.Failed ->
+                            OutboxDispatchResult.TransientFailure(mediaResult.reason)
+                        is MediaUploadResult.Uploaded, null -> null
+                    }
+                if (earlyFailure != null) {
+                    earlyFailure
+                } else {
+                    val uploadedAssetId =
+                        (mediaResult as? MediaUploadResult.Uploaded)?.mediaAssetId
+                            ?: payload.mediaAssetIds.firstOrNull()
+                    val body =
+                        GrievanceCreateDto(
+                            clientUuid = payload.clientUuid,
+                            channel = payload.channel,
+                            category = payload.category,
+                            description = payload.description,
+                            operatorId = payload.operatorId,
+                            consentLogId = payload.consentLogId,
+                            audioAssetId = uploadedAssetId,
+                            latitude = payload.latitude,
+                            longitude = payload.longitude,
+                        )
+                    val response =
+                        syncApi.createGrievance(
+                            bearerToken = bearer,
+                            idempotencyKey = item.entityUuid,
+                            body = body,
+                        )
+                    mapGrievanceResponse(response)
+                }
             } catch (e: SerializationException) {
                 OutboxDispatchResult.PermanentFailure("Malformed queued payload: ${e.message}")
             } catch (e: IOException) {

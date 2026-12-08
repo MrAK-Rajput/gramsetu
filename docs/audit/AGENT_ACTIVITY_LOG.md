@@ -15,3 +15,4 @@
 | 2026-12-09 | Antigravity | T-030 | feature/T-030-android-outbox-worker | Added Android Room v3 outbox & grievance_local schema (MIGRATION_2_3), UuidV7, BackoffCalculator, RoomOutboxRepository, and Hilt OutboxSyncWorker with tests | pending PR review |
 | 2026-12-09 | Antigravity | T-031 | feature/T-031-server-idempotency | Implemented idempotent POST /v1/grievances & /v1/sync/batch with sync_receipt, real-Postgres replay tests, and Android RetrofitOutboxTransport | pending PR review |
 | 2026-12-09 | Antigravity | T-032 | feature/T-032-delta-sync-badges | Implemented GET /v1/sync/changes cursor delta sync, Room v4 sync_cursor & cached_notice (MIGRATION_3_4), FreshnessTimestampLabel, and sync badge UI + tests | pending PR review |
+| 2026-12-09 | Antigravity | T-033 | feature/T-033-media-upload | Added stdlib S3v4 presigned PUT media API with real MinIO tests, AndroidMediaCompressor (<=512KB/1280px), and MediaUploadManager with Wi-Fi deferral | pending PR review |

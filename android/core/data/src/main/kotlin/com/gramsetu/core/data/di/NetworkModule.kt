@@ -3,6 +3,7 @@ package com.gramsetu.core.data.di
 import com.gramsetu.core.data.remote.DeltaSyncApi
 import com.gramsetu.core.data.remote.GramSetuPublicApi
 import com.gramsetu.core.data.remote.GrievanceSyncApi
+import com.gramsetu.core.data.remote.MediaUploadApi
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -62,4 +63,8 @@ object NetworkModule {
     @Provides
     @Singleton
     fun provideDeltaSyncApi(retrofit: Retrofit): DeltaSyncApi = retrofit.create(DeltaSyncApi::class.java)
+
+    @Provides
+    @Singleton
+    fun provideMediaUploadApi(retrofit: Retrofit): MediaUploadApi = retrofit.create(MediaUploadApi::class.java)
 }
