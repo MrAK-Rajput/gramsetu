@@ -21,7 +21,7 @@ Statuses: TODO · IN PROGRESS · BLOCKED · REVIEW · DONE. Take the top unblock
 ## Phase 3 — Sync and outbox (US-2.x)
 - [x] T-030 Outbox entity + WorkManager worker with exponential backoff — DONE
 - [x] T-031 Server idempotent create + `sync_receipt`; replay tests — DONE
-- [ ] T-032 Delta sync + freshness timestamps + sync badges UI — TODO
+- [x] T-032 Delta sync + freshness timestamps + sync badges UI — DONE
 - [ ] T-033 Media compression + presigned upload flow — TODO
 
 ## Phase 4 — Panchayat hub (US-3.x)

@@ -11,8 +11,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ConsentLocalEntity::class,
         OutboxEntity::class,
         GrievanceLocalEntity::class,
+        SyncCursorEntity::class,
+        CachedNoticeEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class GramSetuDatabase : RoomDatabase() {
@@ -21,6 +23,8 @@ abstract class GramSetuDatabase : RoomDatabase() {
     abstract fun consentDao(): ConsentDao
 
     abstract fun outboxDao(): OutboxDao
+
+    abstract fun deltaSyncDao(): DeltaSyncDao
 
     companion object {
         val MIGRATION_1_2: Migration =
@@ -106,7 +110,47 @@ abstract class GramSetuDatabase : RoomDatabase() {
                 }
             }
 
+        val MIGRATION_3_4: Migration =
+            object : Migration(3, 4) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `sync_cursor` (
+                            `tenant_id` TEXT NOT NULL,
+                            `resource` TEXT NOT NULL,
+                            `cursor` TEXT,
+                            `last_fetched_at_epoch_ms` INTEGER,
+                            `last_sync_error` TEXT,
+                            PRIMARY KEY(`tenant_id`, `resource`)
+                        )
+                        """.trimIndent(),
+                    )
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `cached_notice` (
+                            `id` TEXT NOT NULL,
+                            `tenant_id` TEXT NOT NULL,
+                            `category` TEXT NOT NULL,
+                            `title` TEXT NOT NULL,
+                            `body` TEXT NOT NULL,
+                            `audio_asset_id` TEXT,
+                            `publish_at_iso` TEXT NOT NULL,
+                            `expires_at_iso` TEXT,
+                            `updated_at_iso` TEXT NOT NULL,
+                            `tombstoned` INTEGER NOT NULL,
+                            `fetched_at_epoch_ms` INTEGER NOT NULL,
+                            PRIMARY KEY(`id`)
+                        )
+                        """.trimIndent(),
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_cached_notice_tenant_id_tombstoned_updated_at_iso` " +
+                            "ON `cached_notice` (`tenant_id`, `tombstoned`, `updated_at_iso`)",
+                    )
+                }
+            }
+
         fun <T : RoomDatabase> RoomDatabase.Builder<T>.addAllMigrations(): RoomDatabase.Builder<T> =
-            addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+            addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
     }
 }

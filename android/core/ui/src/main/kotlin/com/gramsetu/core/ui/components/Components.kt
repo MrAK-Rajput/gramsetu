@@ -27,6 +27,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.gramsetu.core.domain.model.SyncStatus
+import com.gramsetu.core.domain.sync.FreshnessFormatter
+import com.gramsetu.core.domain.sync.FreshnessRelativeTime
 import com.gramsetu.core.ui.R
 
 /**
@@ -155,4 +157,42 @@ fun SahayakSessionBanner(
             }
         }
     }
+}
+
+/**
+ * Displays data freshness timestamp per `UI_GUIDELINES.md` and `SYNC_PROTOCOL.md`.
+ */
+@Composable
+fun FreshnessTimestampLabel(
+    lastFetchedAtEpochMs: Long?,
+    modifier: Modifier = Modifier,
+    isOfflineFallback: Boolean = false,
+    nowEpochMs: Long = System.currentTimeMillis(),
+) {
+    val relative = FreshnessFormatter.formatElapsed(lastFetchedAtEpochMs, nowEpochMs)
+    val baseText =
+        when (relative) {
+            FreshnessRelativeTime.NeverSynced ->
+                stringResource(id = R.string.freshness_never_synced)
+            FreshnessRelativeTime.JustNow ->
+                stringResource(id = R.string.freshness_just_now)
+            is FreshnessRelativeTime.MinutesAgo ->
+                stringResource(id = R.string.freshness_minutes_ago, relative.minutes)
+            is FreshnessRelativeTime.HoursAgo ->
+                stringResource(id = R.string.freshness_hours_ago, relative.hours)
+            is FreshnessRelativeTime.DaysAgo ->
+                stringResource(id = R.string.freshness_days_ago, relative.days)
+        }
+    val fullText =
+        if (isOfflineFallback && lastFetchedAtEpochMs != null) {
+            stringResource(id = R.string.freshness_offline_wrapper, baseText)
+        } else {
+            baseText
+        }
+    Text(
+        text = fullText,
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.testTag("freshness_label").semantics { contentDescription = fullText },
+    )
 }

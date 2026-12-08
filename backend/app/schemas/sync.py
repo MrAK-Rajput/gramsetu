@@ -103,3 +103,34 @@ class SyncBatchResponse(BaseModel):
     """Canonical batch sync response stored under the batch Idempotency-Key."""
 
     results: list[SyncBatchResultItem]
+
+
+DeltaResource = Literal[
+    "notices",
+    "directory",
+    "works",
+    "schemes",
+    "feeds",
+    "grievances",
+    "inspection_tasks",
+]
+
+
+class DeltaChangeItem(BaseModel):
+    """Single entity upsert or tombstone returned by delta sync."""
+
+    id: UUID
+    resource: DeltaResource
+    tombstone: bool = False
+    updated_at: datetime
+    payload: dict[str, Any]
+
+
+class DeltaChangesResponse(BaseModel):
+    """Cursor-paginated delta sync response."""
+
+    resource: DeltaResource
+    cursor: str | None
+    has_more: bool
+    server_time: datetime
+    items: list[DeltaChangeItem]

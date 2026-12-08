@@ -95,7 +95,7 @@ class OutboxMigrationAndDaoTest {
 
             val migratedDb =
                 Room.databaseBuilder(context, GramSetuDatabase::class.java, dbName)
-                    .addMigrations(GramSetuDatabase.MIGRATION_1_2, GramSetuDatabase.MIGRATION_2_3)
+                    .let { with(GramSetuDatabase) { it.addAllMigrations() } }
                     .allowMainThreadQueries()
                     .build()
 

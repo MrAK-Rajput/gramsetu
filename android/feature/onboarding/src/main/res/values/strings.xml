@@ -46,4 +46,8 @@
     <string name="sahayak_consent_confirm_checkbox">Beneficiary has given clear consent</string>
     <string name="sahayak_consent_start">Start Assisted Session</string>
     <string name="sahayak_speak_prompt">Read Consent Aloud</string>
+    <string name="sync_hub_section_title">Offline Cache &amp; Sync Status</string>
+    <string name="sync_pending_count">Pending outbox items: %1$d</string>
+    <string name="sync_refresh_button">Refresh</string>
+    <string name="sync_cached_notices_count">Cached notices: %1$d</string>
 </resources>

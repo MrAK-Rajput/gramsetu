@@ -7,4 +7,10 @@
     <string name="sahayak_banner_title">Sahayak Assisted Mode — Assisting: %1$s</string>
     <string name="sahayak_banner_operator">Operator: %1$s</string>
     <string name="sahayak_banner_end">End Assisted</string>
+    <string name="freshness_never_synced">Not synced yet — showing device cache</string>
+    <string name="freshness_just_now">Last synced: Just now</string>
+    <string name="freshness_minutes_ago">Last synced: %1$d min ago</string>
+    <string name="freshness_hours_ago">Last synced: %1$d hr ago</string>
+    <string name="freshness_days_ago">Last synced: %1$d day(s) ago</string>
+    <string name="freshness_offline_wrapper">%1$s (Offline cache)</string>
 </resources>

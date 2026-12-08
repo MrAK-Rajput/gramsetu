@@ -1,8 +1,21 @@
 package com.gramsetu.feature.onboarding
 
+import com.gramsetu.core.domain.sync.CachedNotice
+import com.gramsetu.core.domain.sync.FreshnessRecord
+import com.gramsetu.core.domain.sync.GrievanceDraft
+
+data class OnboardingSyncOverview(
+    val noticesFreshness: FreshnessRecord? = null,
+    val notices: List<CachedNotice> = emptyList(),
+    val grievances: List<GrievanceDraft> = emptyList(),
+    val pendingOutboxCount: Int = 0,
+    val nowEpochMs: Long? = null,
+)
+
 data class OnboardingShellActions(
     val onChangeLanguage: () -> Unit,
     val onSwitchProfile: () -> Unit,
     val onEndAssistedOrGuest: () -> Unit,
     val onContinue: () -> Unit,
+    val onRefreshSync: () -> Unit = {},
 )

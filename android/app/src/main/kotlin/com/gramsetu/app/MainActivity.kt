@@ -4,20 +4,27 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.gramsetu.core.domain.model.LanguageCode
+import com.gramsetu.core.domain.model.SessionMode
+import com.gramsetu.core.domain.repository.DeltaSyncRepository
 import com.gramsetu.core.domain.repository.OnboardingRepository
+import com.gramsetu.core.domain.repository.OutboxRepository
+import com.gramsetu.core.domain.repository.OutboxScheduler
 import com.gramsetu.core.domain.repository.SessionRepository
 import com.gramsetu.core.ui.theme.GramSetuTheme
 import com.gramsetu.feature.onboarding.LanguageOnboardingRoute
 import com.gramsetu.feature.onboarding.OnboardingShellActions
 import com.gramsetu.feature.onboarding.OnboardingShellRoute
+import com.gramsetu.feature.onboarding.OnboardingSyncOverview
 import com.gramsetu.feature.onboarding.ProfileSwitcherRoute
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
@@ -30,6 +37,15 @@ class MainActivity : AppCompatActivity() {
 
     @Inject
     lateinit var sessionRepository: SessionRepository
+
+    @Inject
+    lateinit var outboxRepository: OutboxRepository
+
+    @Inject
+    lateinit var outboxScheduler: OutboxScheduler
+
+    @Inject
+    lateinit var deltaSyncRepository: DeltaSyncRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,26 +86,75 @@ class MainActivity : AppCompatActivity() {
                         )
                     }
                     composable("welcome") {
-                        OnboardingShellRoute(
+                        WelcomeDestination(
                             selectedLanguage = resolvedPrefs.selectedLanguage,
                             sessionMode = sessionMode,
-                            actions =
-                                OnboardingShellActions(
-                                    onChangeLanguage = { navController.navigate("language_onboarding") },
-                                    onSwitchProfile = { navController.navigate("profile_switcher") },
-                                    onEndAssistedOrGuest = {
-                                        lifecycleScope.launch {
-                                            sessionRepository.endAssistedOrGuestSession()
-                                        }
-                                        navController.navigate("profile_switcher")
-                                    },
-                                    onContinue = {},
-                                ),
+                            navController = navController,
                         )
                     }
                 }
             }
         }
+    }
+
+    @Composable
+    private fun WelcomeDestination(
+        selectedLanguage: LanguageCode?,
+        sessionMode: SessionMode?,
+        navController: NavHostController,
+    ) {
+        val activeTenantId =
+            when (sessionMode) {
+                is SessionMode.Guest -> sessionMode.tenantId
+                is SessionMode.Resident -> sessionMode.profile.tenantId
+                is SessionMode.SahayakAssisted -> sessionMode.operatorProfile.tenantId
+                null -> DEFAULT_TENANT_ID
+            }
+        val notices by
+            deltaSyncRepository.observeNotices(activeTenantId)
+                .collectAsStateWithLifecycle(initialValue = emptyList())
+        val freshness by
+            deltaSyncRepository.observeFreshness(activeTenantId, "notices")
+                .collectAsStateWithLifecycle(initialValue = null)
+        val grievances by
+            outboxRepository.observeGrievances(activeTenantId)
+                .collectAsStateWithLifecycle(initialValue = emptyList())
+        val pendingCount by
+            outboxRepository.observePendingCount()
+                .collectAsStateWithLifecycle(initialValue = 0)
+        OnboardingShellRoute(
+            selectedLanguage = selectedLanguage,
+            sessionMode = sessionMode,
+            syncOverview =
+                OnboardingSyncOverview(
+                    noticesFreshness = freshness,
+                    notices = notices,
+                    grievances = grievances,
+                    pendingOutboxCount = pendingCount,
+                ),
+            actions =
+                OnboardingShellActions(
+                    onChangeLanguage = { navController.navigate("language_onboarding") },
+                    onSwitchProfile = { navController.navigate("profile_switcher") },
+                    onEndAssistedOrGuest = {
+                        lifecycleScope.launch {
+                            sessionRepository.endAssistedOrGuestSession()
+                        }
+                        navController.navigate("profile_switcher")
+                    },
+                    onContinue = {},
+                    onRefreshSync = {
+                        lifecycleScope.launch {
+                            outboxScheduler.scheduleImmediateOrWhenOnline()
+                            deltaSyncRepository.syncNotices(activeTenantId)
+                        }
+                    },
+                ),
+        )
+    }
+
+    private companion object {
+        const val DEFAULT_TENANT_ID = "0193a8f0-0000-7000-8000-000000000001"
     }
 
     private fun applyAppLocale(language: LanguageCode) {

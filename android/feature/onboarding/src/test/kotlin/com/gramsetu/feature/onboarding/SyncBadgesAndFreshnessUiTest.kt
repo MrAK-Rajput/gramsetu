@@ -1,0 +1,150 @@
+package com.gramsetu.feature.onboarding
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import com.gramsetu.core.domain.model.LanguageCode
+import com.gramsetu.core.domain.model.SessionMode
+import com.gramsetu.core.domain.model.SyncStatus
+import com.gramsetu.core.domain.sync.CachedNotice
+import com.gramsetu.core.domain.sync.FreshnessRecord
+import com.gramsetu.core.domain.sync.GrievanceDraft
+import com.gramsetu.core.ui.theme.GramSetuTheme
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class SyncBadgesAndFreshnessUiTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun `renders freshness timestamp, pending count, and grievance sync status badges`() {
+        var refreshTapped = false
+        val now = 1_765_000_000_000L
+        val overview = sampleSyncOverview(now)
+
+        composeRule.setContent {
+            GramSetuTheme {
+                OnboardingShellScreen(
+                    selectedLanguage = LanguageCode.ENGLISH,
+                    sessionMode = SessionMode.Guest("gp-1", "Rampur GP"),
+                    syncOverview = overview,
+                    actions =
+                        OnboardingShellActions(
+                            onChangeLanguage = {},
+                            onSwitchProfile = {},
+                            onEndAssistedOrGuest = {},
+                            onContinue = {},
+                            onRefreshSync = { refreshTapped = true },
+                        ),
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("sync_overview_card").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("freshness_label").assertIsDisplayed()
+        composeRule.onNodeWithText("Last synced: 3 min ago").assertIsDisplayed()
+        composeRule.onNodeWithText("Cached notices: 1").assertIsDisplayed()
+        composeRule.onNodeWithText("Pending outbox items: 1").assertIsDisplayed()
+        composeRule.onNodeWithText("Saved on Device (Waiting to Sync)").assertIsDisplayed()
+        composeRule.onNodeWithText("Server Acknowledged").assertIsDisplayed()
+        composeRule.onNodeWithTag("refresh_sync_btn").performClick()
+        assertTrue(refreshTapped)
+    }
+
+    @Test
+    fun `renders offline fallback suffix when cached data sync failed`() {
+        val now = 1_765_000_000_000L
+        composeRule.setContent {
+            GramSetuTheme {
+                OnboardingShellScreen(
+                    selectedLanguage = LanguageCode.ENGLISH,
+                    sessionMode = SessionMode.Guest("gp-1", "Rampur GP"),
+                    syncOverview =
+                        OnboardingSyncOverview(
+                            noticesFreshness =
+                                FreshnessRecord(
+                                    tenantId = "gp-1",
+                                    resource = "notices",
+                                    cursor = "c1",
+                                    lastFetchedAtEpochMs = now - 2 * 3_600_000L,
+                                    lastSyncError = "Airplane mode",
+                                ),
+                            nowEpochMs = now,
+                        ),
+                    actions = OnboardingShellActions({}, {}, {}, {}),
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("freshness_label").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Last synced: 2 hr ago (Offline cache)").assertIsDisplayed()
+    }
+
+    private fun sampleSyncOverview(now: Long): OnboardingSyncOverview {
+        return OnboardingSyncOverview(
+            noticesFreshness =
+                FreshnessRecord(
+                    tenantId = "gp-1",
+                    resource = "notices",
+                    cursor = "c1",
+                    lastFetchedAtEpochMs = now - 3 * 60_000L,
+                    lastSyncError = null,
+                ),
+            notices =
+                listOf(
+                    CachedNotice(
+                        id = "n-1",
+                        tenantId = "gp-1",
+                        category = "water",
+                        title = "Tank Cleaning",
+                        body = "Sunday 8 AM",
+                        audioAssetId = null,
+                        publishAtIso = "2026-12-09T00:00:00Z",
+                        expiresAtIso = null,
+                        updatedAtIso = "2026-12-09T00:00:00Z",
+                        fetchedAtEpochMs = now,
+                    ),
+                ),
+            grievances =
+                listOf(
+                    GrievanceDraft(
+                        clientUuid = "g-1",
+                        tenantId = "gp-1",
+                        reporterId = "u-1",
+                        operatorId = null,
+                        consentLogId = null,
+                        channel = "app",
+                        category = "water",
+                        description = "Broken handpump",
+                        syncStatus = SyncStatus.SAVED_ON_DEVICE,
+                        createdAtEpochMs = now,
+                        updatedAtEpochMs = now,
+                    ),
+                    GrievanceDraft(
+                        clientUuid = "g-2",
+                        tenantId = "gp-1",
+                        reporterId = "u-1",
+                        operatorId = null,
+                        consentLogId = null,
+                        channel = "app",
+                        category = "sanitation",
+                        description = "Blocked drain",
+                        syncStatus = SyncStatus.SERVER_ACKNOWLEDGED,
+                        serverTrackingId = "GS-2026-XYZ",
+                        createdAtEpochMs = now,
+                        updatedAtEpochMs = now,
+                    ),
+                ),
+            pendingOutboxCount = 1,
+            nowEpochMs = now,
+        )
+    }
+}

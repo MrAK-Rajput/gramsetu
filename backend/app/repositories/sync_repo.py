@@ -6,15 +6,31 @@ from uuid import UUID, uuid4
 
 from fastapi import status
 from geoalchemy2.elements import WKTElement
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.auth.roles import Role
 from app.core.errors import ProblemDetailError
-from app.models.core import ConsentLog, Grievance, GrievanceEvent, MediaAsset, SyncReceipt, User
+from app.models.core import (
+    ConsentLog,
+    DirectoryEntry,
+    Grievance,
+    GrievanceEvent,
+    InspectionTask,
+    MediaAsset,
+    Notice,
+    PublicFeedCache,
+    PublicWork,
+    SchemeDocument,
+    SyncReceipt,
+    User,
+)
 from app.schemas.sync import (
     ConsentCreateRequest,
     ConsentCreateResponse,
+    DeltaChangeItem,
+    DeltaResource,
     GrievanceCreateRequest,
     GrievanceCreateResponse,
 )
@@ -307,3 +323,244 @@ class SqlAlchemySyncRepository:
                 detail="Referenced operator_id does not exist in this Gram Panchayat.",
                 error_type="https://gramsetu.local/problems/operator-not-found",
             )
+
+    async def fetch_delta_changes(
+        self,
+        *,
+        tenant_id: UUID,
+        user_id: UUID | None,
+        role: Role,
+        resource: DeltaResource,
+        cursor_ts: datetime | None,
+        cursor_id: UUID | None,
+        limit: int,
+    ) -> tuple[list[DeltaChangeItem], bool, datetime]:
+        """Fetch incremental upserts and tombstones after `(cursor_ts, cursor_id)`."""
+        server_now = datetime.now(UTC)
+        async with self._session_factory() as session:
+            if resource == "notices":
+                rows = await self._fetch_rows(
+                    session,
+                    select(Notice).where(Notice.tenant_id == tenant_id),
+                    Notice.updated_at,
+                    Notice.id,
+                    cursor_ts,
+                    cursor_id,
+                    limit,
+                )
+                items = [
+                    DeltaChangeItem(
+                        id=r.id,
+                        resource="notices",
+                        tombstone=(
+                            r.status != "published"
+                            or (r.expires_at is not None and r.expires_at <= server_now)
+                        ),
+                        updated_at=r.updated_at,
+                        payload={
+                            "tenant_id": str(r.tenant_id),
+                            "category": r.category,
+                            "title": r.title,
+                            "body": r.body,
+                            "audio_asset_id": str(r.audio_asset_id) if r.audio_asset_id else None,
+                            "publish_at": r.publish_at.isoformat(),
+                            "expires_at": r.expires_at.isoformat() if r.expires_at else None,
+                            "status": r.status,
+                        },
+                    )
+                    for r in rows[:limit]
+                ]
+                return items, len(rows) > limit, server_now
+
+            if resource == "directory":
+                rows = await self._fetch_rows(
+                    session,
+                    select(DirectoryEntry).where(DirectoryEntry.tenant_id == tenant_id),
+                    DirectoryEntry.updated_at,
+                    DirectoryEntry.id,
+                    cursor_ts,
+                    cursor_id,
+                    limit,
+                )
+                items = [
+                    DeltaChangeItem(
+                        id=r.id,
+                        resource="directory",
+                        tombstone=False,
+                        updated_at=r.updated_at,
+                        payload={
+                            "tenant_id": str(r.tenant_id),
+                            "name": r.name,
+                            "role_type": r.role_type,
+                            "contact": r.contact,
+                        },
+                    )
+                    for r in rows[:limit]
+                ]
+                return items, len(rows) > limit, server_now
+
+            if resource == "works":
+                rows = await self._fetch_rows(
+                    session,
+                    select(PublicWork).where(PublicWork.tenant_id == tenant_id),
+                    PublicWork.updated_at,
+                    PublicWork.id,
+                    cursor_ts,
+                    cursor_id,
+                    limit,
+                )
+                items = [
+                    DeltaChangeItem(
+                        id=r.id,
+                        resource="works",
+                        tombstone=False,
+                        updated_at=r.updated_at,
+                        payload={
+                            "tenant_id": str(r.tenant_id),
+                            "title": r.title,
+                            "status": r.status,
+                            "budget_text": r.budget_text,
+                        },
+                    )
+                    for r in rows[:limit]
+                ]
+                return items, len(rows) > limit, server_now
+
+            if resource == "schemes":
+                rows = await self._fetch_rows(
+                    session,
+                    select(SchemeDocument),
+                    SchemeDocument.updated_at,
+                    SchemeDocument.id,
+                    cursor_ts,
+                    cursor_id,
+                    limit,
+                )
+                items = [
+                    DeltaChangeItem(
+                        id=r.id,
+                        resource="schemes",
+                        tombstone=(r.status != "approved"),
+                        updated_at=r.updated_at,
+                        payload={
+                            "title": r.title,
+                            "source_url": r.source_url,
+                            "publisher": r.publisher,
+                            "language": r.language,
+                            "sector": r.sector,
+                            "verified_at": r.verified_at.isoformat() if r.verified_at else None,
+                            "status": r.status,
+                        },
+                    )
+                    for r in rows[:limit]
+                ]
+                return items, len(rows) > limit, server_now
+
+            if resource == "feeds":
+                rows = await self._fetch_rows(
+                    session,
+                    select(PublicFeedCache).where(PublicFeedCache.tenant_id == tenant_id),
+                    PublicFeedCache.fetched_at,
+                    PublicFeedCache.id,
+                    cursor_ts,
+                    cursor_id,
+                    limit,
+                )
+                items = [
+                    DeltaChangeItem(
+                        id=r.id,
+                        resource="feeds",
+                        tombstone=(r.expires_at is not None and r.expires_at <= server_now),
+                        updated_at=r.fetched_at,
+                        payload={
+                            "tenant_id": str(r.tenant_id),
+                            "source_type": r.source_type,
+                            "payload_json": r.payload_json,
+                            "fetched_at": r.fetched_at.isoformat(),
+                            "expires_at": r.expires_at.isoformat() if r.expires_at else None,
+                        },
+                    )
+                    for r in rows[:limit]
+                ]
+                return items, len(rows) > limit, server_now
+
+            if resource == "grievances":
+                stmt = select(Grievance).where(Grievance.tenant_id == tenant_id)
+                if role == Role.RESIDENT and user_id is not None:
+                    stmt = stmt.where(Grievance.reporter_id == user_id)
+                elif role == Role.SAHAYAK and user_id is not None:
+                    stmt = stmt.where(
+                        or_(Grievance.reporter_id == user_id, Grievance.operator_id == user_id)
+                    )
+                rows = await self._fetch_rows(
+                    session, stmt, Grievance.updated_at, Grievance.id, cursor_ts, cursor_id, limit
+                )
+                items = [
+                    DeltaChangeItem(
+                        id=r.id,
+                        resource="grievances",
+                        tombstone=False,
+                        updated_at=r.updated_at,
+                        payload={
+                            "client_uuid": str(r.client_uuid),
+                            "tracking_id": r.tracking_id,
+                            "category": r.category,
+                            "status": r.status,
+                            "priority": r.priority,
+                            "transcript_status": r.transcript_status,
+                        },
+                    )
+                    for r in rows[:limit]
+                ]
+                return items, len(rows) > limit, server_now
+
+            stmt_tasks = select(InspectionTask).where(InspectionTask.tenant_id == tenant_id)
+            if role == Role.FIELD_WORKER and user_id is not None:
+                stmt_tasks = stmt_tasks.where(InspectionTask.assignee_id == user_id)
+            rows = await self._fetch_rows(
+                session,
+                stmt_tasks,
+                InspectionTask.updated_at,
+                InspectionTask.id,
+                cursor_ts,
+                cursor_id,
+                limit,
+            )
+            items = [
+                DeltaChangeItem(
+                    id=r.id,
+                    resource="inspection_tasks",
+                    tombstone=False,
+                    updated_at=r.updated_at,
+                    payload={
+                        "tenant_id": str(r.tenant_id),
+                        "assignee_id": str(r.assignee_id),
+                        "title": r.title,
+                        "status": r.status,
+                        "due_at": r.due_at.isoformat() if r.due_at else None,
+                    },
+                )
+                for r in rows[:limit]
+            ]
+            return items, len(rows) > limit, server_now
+
+    async def _fetch_rows(
+        self,
+        session: AsyncSession,
+        base_stmt: Any,
+        ts_col: Any,
+        id_col: Any,
+        cursor_ts: datetime | None,
+        cursor_id: UUID | None,
+        limit: int,
+    ) -> list[Any]:
+        stmt = base_stmt
+        if cursor_ts is not None and cursor_id is not None:
+            stmt = stmt.where(
+                or_(
+                    ts_col > cursor_ts,
+                    and_(ts_col == cursor_ts, id_col > cursor_id),
+                )
+            )
+        stmt = stmt.order_by(ts_col.asc(), id_col.asc()).limit(limit + 1)
+        return list((await session.execute(stmt)).scalars().all())

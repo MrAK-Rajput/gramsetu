@@ -1,22 +1,58 @@
 """Business logic for idempotent grievance submission and batch synchronization."""
 
+import base64
+import binascii
+import json
+from datetime import datetime
 from uuid import UUID
 
 from fastapi import status
 from pydantic import ValidationError
 
-from app.auth.roles import GRIEVANCE_FILER_ROLES, Role
+from app.auth.roles import AUTHENTICATED_ROLES, GRIEVANCE_FILER_ROLES, Role
 from app.auth.schemas import AuthContext
 from app.core.errors import ProblemDetailError
 from app.repositories.sync_repo import SqlAlchemySyncRepository
 from app.schemas.sync import (
     ConsentCreateRequest,
+    DeltaChangesResponse,
+    DeltaResource,
     GrievanceCreateRequest,
     GrievanceCreateResponse,
     SyncBatchRequest,
     SyncBatchResponse,
     SyncBatchResultItem,
 )
+
+PUBLIC_DELTA_RESOURCES: frozenset[str] = frozenset(
+    {"notices", "directory", "works", "schemes", "feeds"}
+)
+FIELD_TASK_ROLES: frozenset[Role] = frozenset({Role.FIELD_WORKER, Role.OFFICIAL, Role.ADMIN})
+
+
+def encode_delta_cursor(updated_at: datetime, entity_id: UUID) -> str:
+    """Encode an opaque base64url cursor from `(updated_at, id)`."""
+    raw = json.dumps({"ts": updated_at.isoformat(), "id": str(entity_id)}).encode("utf-8")
+    return base64.urlsafe_b64encode(raw).decode("ascii")
+
+
+def decode_delta_cursor(cursor: str) -> tuple[datetime, UUID]:
+    """Decode and validate an opaque delta cursor token."""
+    try:
+        decoded = base64.urlsafe_b64decode(cursor.encode("ascii"))
+        obj = json.loads(decoded.decode("utf-8"))
+        ts = datetime.fromisoformat(str(obj["ts"]))
+        entity_id = UUID(str(obj["id"]))
+        if ts.tzinfo is None:
+            raise ValueError("cursor timestamp missing timezone")
+        return ts, entity_id
+    except (binascii.Error, UnicodeDecodeError, json.JSONDecodeError, KeyError, ValueError) as exc:
+        raise ProblemDetailError(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            title="Invalid Sync Cursor",
+            detail="The provided sync cursor token is malformed.",
+            error_type="https://gramsetu.local/problems/invalid-sync-cursor",
+        ) from exc
 
 
 def parse_idempotency_key(raw_header: str | None) -> UUID:
@@ -181,3 +217,53 @@ class SyncService:
                 detail=f"Invalid consent batch item {item_uuid}: {exc.errors()[0]['msg']}",
                 error_type="https://gramsetu.local/problems/invalid-batch-item",
             ) from exc
+
+    async def get_delta_changes(
+        self,
+        *,
+        auth: AuthContext,
+        resource: DeltaResource,
+        cursor: str | None,
+        limit: int,
+    ) -> DeltaChangesResponse:
+        """Authorize resource access and fetch delta changes after `cursor`."""
+        if resource not in PUBLIC_DELTA_RESOURCES:
+            if auth.role not in AUTHENTICATED_ROLES:
+                raise ProblemDetailError(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    title="Forbidden",
+                    detail="Guest accounts can only sync public community resources.",
+                    error_type="https://gramsetu.local/problems/forbidden-role",
+                )
+            if resource == "inspection_tasks" and auth.role not in FIELD_TASK_ROLES:
+                raise ProblemDetailError(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    title="Forbidden",
+                    detail="Only field workers and officials can sync inspection tasks.",
+                    error_type="https://gramsetu.local/problems/forbidden-role",
+                )
+
+        cursor_ts: datetime | None = None
+        cursor_id: UUID | None = None
+        if cursor is not None:
+            cursor_ts, cursor_id = decode_delta_cursor(cursor)
+
+        items, has_more, server_time = await self._sync_repo.fetch_delta_changes(
+            tenant_id=auth.tenant_id,
+            user_id=auth.user_id,
+            role=auth.role,
+            resource=resource,
+            cursor_ts=cursor_ts,
+            cursor_id=cursor_id,
+            limit=limit,
+        )
+        next_cursor = (
+            encode_delta_cursor(items[-1].updated_at, items[-1].id) if items else cursor
+        )
+        return DeltaChangesResponse(
+            resource=resource,
+            cursor=next_cursor,
+            has_more=has_more,
+            server_time=server_time,
+            items=items,
+        )
