@@ -3,7 +3,7 @@ Maps requirements to tests. Fill the "Test IDs" column as tests are written.
 
 | User story | Key scenarios | Level | Test IDs |
 |---|---|---|---|
-| US-1.1–1.5 | Language-first; PIN switch; wrong PIN backoff; assisted consent log | unit/UI | `backend/tests/test_auth_rbac.py` (register/lockout/guest API tests; Android UI in Phase 2) |
+| US-1.1–1.5 | Language-first; PIN switch; wrong PIN backoff; assisted consent log | unit/UI | `backend/tests/test_auth_rbac.py`; `android` (`DataStoreOnboardingRepositoryTest`, `LanguageOnboardingScreenTest`, `ProfileDaoAndRepoTest`, `ProfileSwitcherScreenTest`, `RoomMigrationAndConsentTest`, `GuestAndSahayakUiTest`) |
 | US-2.1 | Browse cached content in airplane mode | instrumented | |
 | US-2.2–2.3 | Offline submit; sync once; replay idempotent; kill mid-sync | instrumented/integration | |
 | US-2.4 | Media compression limits | unit | |

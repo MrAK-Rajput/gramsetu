@@ -4,4 +4,7 @@
     <string name="sync_status_syncing">सिंक हो रहा है</string>
     <string name="sync_status_server_acknowledged">सर्वर द्वारा प्राप्त</string>
     <string name="sync_status_failed_retry">ध्यान दें (पुनः प्रयास)</string>
+    <string name="sahayak_banner_title">सहायक मोड — सहायता प्राप्तकर्ता: %1$s</string>
+    <string name="sahayak_banner_operator">संचालक: %1$s</string>
+    <string name="sahayak_banner_end">सत्र समाप्त करें</string>
 </resources>

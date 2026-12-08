@@ -4,4 +4,7 @@
     <string name="sync_status_syncing">Syncing</string>
     <string name="sync_status_server_acknowledged">Server Acknowledged</string>
     <string name="sync_status_failed_retry">Needs attention (retry)</string>
+    <string name="sahayak_banner_title">Sahayak Assisted Mode — Assisting: %1$s</string>
+    <string name="sahayak_banner_operator">Operator: %1$s</string>
+    <string name="sahayak_banner_end">End Assisted</string>
 </resources>

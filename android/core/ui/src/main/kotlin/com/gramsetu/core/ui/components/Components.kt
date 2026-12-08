@@ -1,6 +1,7 @@
 package com.gramsetu.core.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -14,11 +15,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -110,6 +113,46 @@ fun SyncStatusBadge(
                 color = fgColor,
                 style = MaterialTheme.typography.bodyLarge,
             )
+        }
+    }
+}
+
+/**
+ * Persistent assisted-mode banner indicating operator and beneficiary per `UI_GUIDELINES.md`.
+ */
+@Composable
+fun SahayakSessionBanner(
+    beneficiaryName: String,
+    operatorName: String,
+    onEndSession: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        modifier = modifier.fillMaxWidth().testTag("sahayak_banner"),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(id = R.string.sahayak_banner_title, beneficiaryName),
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                Text(
+                    text = stringResource(id = R.string.sahayak_banner_operator, operatorName),
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+            TextButton(
+                onClick = onEndSession,
+                modifier = Modifier.testTag("end_sahayak_btn"),
+            ) {
+                Text(text = stringResource(id = R.string.sahayak_banner_end))
+            }
         }
     }
 }

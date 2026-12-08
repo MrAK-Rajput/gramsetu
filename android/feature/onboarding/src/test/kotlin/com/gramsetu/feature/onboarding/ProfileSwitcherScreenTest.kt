@@ -42,6 +42,7 @@ class ProfileSwitcherScreenTest {
         var unlockedPin: String? = null
         var loggedOut = false
         var registeredUsername: String? = null
+        var enteredGuest = false
 
         composeRule.setContent {
             GramSetuTheme {
@@ -55,6 +56,9 @@ class ProfileSwitcherScreenTest {
                         ProfileSwitcherActions(
                             onRegisterResident = { username, _, _, _ -> registeredUsername = username },
                             onUnlockProfile = { _, pin -> unlockedPin = pin },
+                            onEnterGuestMode = { enteredGuest = true },
+                            onStartSahayakSession = { _, _ -> },
+                            onSpeakConsentPrompt = {},
                             onLogout = { loggedOut = true },
                             onDismissError = {},
                         ),
@@ -63,6 +67,8 @@ class ProfileSwitcherScreenTest {
         }
 
         composeRule.onNodeWithText("Sita Devi").assertIsDisplayed()
+        composeRule.onNodeWithTag("guest_mode_btn").performScrollTo().performClick()
+        assertTrue(enteredGuest)
         composeRule.onNodeWithTag("logout_btn").performScrollTo().performClick()
         assertTrue(loggedOut)
 

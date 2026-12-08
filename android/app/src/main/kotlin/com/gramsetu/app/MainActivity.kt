@@ -7,18 +7,20 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.runtime.getValue
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.gramsetu.core.domain.model.LanguageCode
 import com.gramsetu.core.domain.repository.OnboardingRepository
-import com.gramsetu.core.domain.repository.ProfileRepository
+import com.gramsetu.core.domain.repository.SessionRepository
 import com.gramsetu.core.ui.theme.GramSetuTheme
 import com.gramsetu.feature.onboarding.LanguageOnboardingRoute
 import com.gramsetu.feature.onboarding.OnboardingShellActions
 import com.gramsetu.feature.onboarding.OnboardingShellRoute
 import com.gramsetu.feature.onboarding.ProfileSwitcherRoute
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -27,20 +29,20 @@ class MainActivity : AppCompatActivity() {
     lateinit var onboardingRepository: OnboardingRepository
 
     @Inject
-    lateinit var profileRepository: ProfileRepository
+    lateinit var sessionRepository: SessionRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             val prefs by onboardingRepository.preferences.collectAsStateWithLifecycle(initialValue = null)
-            val activeProfile by profileRepository.activeProfile.collectAsStateWithLifecycle(initialValue = null)
+            val sessionMode by sessionRepository.sessionMode.collectAsStateWithLifecycle(initialValue = null)
             GramSetuTheme {
                 val resolvedPrefs = prefs ?: return@GramSetuTheme
                 val navController = rememberNavController()
                 val startDestination =
                     when {
                         resolvedPrefs.selectedLanguage == null -> "language_onboarding"
-                        activeProfile == null -> "profile_switcher"
+                        sessionMode == null -> "profile_switcher"
                         else -> "welcome"
                     }
 
@@ -60,7 +62,7 @@ class MainActivity : AppCompatActivity() {
                     }
                     composable("profile_switcher") {
                         ProfileSwitcherRoute(
-                            onProfileActivated = {
+                            onSessionReady = {
                                 navController.navigate("welcome") {
                                     popUpTo("profile_switcher") { inclusive = true }
                                 }
@@ -70,13 +72,15 @@ class MainActivity : AppCompatActivity() {
                     composable("welcome") {
                         OnboardingShellRoute(
                             selectedLanguage = resolvedPrefs.selectedLanguage,
-                            activeProfile = activeProfile,
+                            sessionMode = sessionMode,
                             actions =
                                 OnboardingShellActions(
-                                    onChangeLanguage = {
-                                        navController.navigate("language_onboarding")
-                                    },
-                                    onSwitchProfile = {
+                                    onChangeLanguage = { navController.navigate("language_onboarding") },
+                                    onSwitchProfile = { navController.navigate("profile_switcher") },
+                                    onEndAssistedOrGuest = {
+                                        lifecycleScope.launch {
+                                            sessionRepository.endAssistedOrGuestSession()
+                                        }
                                         navController.navigate("profile_switcher")
                                     },
                                     onContinue = {},

@@ -33,4 +33,17 @@
     <string name="profile_error_username_exists">यह यूज़रनेम पहले से पंजीकृत है।</string>
     <string name="profile_error_invalid_input">मान्य नाम, यूज़रनेम (3+ अक्षर), और 4–6 अंकों का पिन दर्ज करें।</string>
     <string name="profile_no_aadhaar_note">आधार आवश्यक नहीं है।</string>
+    <string name="guest_mode_button">अतिथि के रूप में देखें (बिना पंजीकरण)</string>
+    <string name="guest_mode_badge">अतिथि मोड (%1$s) — केवल पठन (शिकायत दर्ज नहीं कर सकते)</string>
+    <string name="guest_mode_exit">अतिथि मोड से बाहर निकलें</string>
+    <string name="sahayak_mode_button">सहायक (असिस्टेड) मोड</string>
+    <string name="sahayak_consent_title">सहायक मोड सहमति</string>
+    <string name="sahayak_beneficiary_label">लाभार्थी का नाम</string>
+    <string name="sahayak_purpose_text">लाभार्थी की ओर से सेवा/शिकायत दर्ज करना।</string>
+    <string name="sahayak_consent_spoken_prompt">क्या आप अपनी ओर से यह सेवा अनुरोध दर्ज करने की सहमति देते हैं?</string>
+    <string name="sahayak_mode_voice">आवाज़ से सहमति</string>
+    <string name="sahayak_mode_visual">दृश्य / टैप सहमति</string>
+    <string name="sahayak_consent_confirm_checkbox">लाभार्थी ने स्पष्ट सहमति दी है</string>
+    <string name="sahayak_consent_start">सहायक सत्र शुरू करें</string>
+    <string name="sahayak_speak_prompt">सहमति सुनें</string>
 </resources>

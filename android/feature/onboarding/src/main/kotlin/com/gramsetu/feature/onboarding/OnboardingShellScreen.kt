@@ -16,21 +16,23 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.gramsetu.core.domain.model.LanguageCode
-import com.gramsetu.core.domain.model.UserProfile
+import com.gramsetu.core.domain.model.SessionMode
 import com.gramsetu.core.ui.components.LargeActionButton
+import com.gramsetu.core.ui.components.SahayakSessionBanner
 
 @Composable
 fun OnboardingShellRoute(
     selectedLanguage: LanguageCode?,
-    activeProfile: UserProfile?,
+    sessionMode: SessionMode?,
     actions: OnboardingShellActions,
 ) {
     OnboardingShellScreen(
         selectedLanguage = selectedLanguage,
-        activeProfile = activeProfile,
+        sessionMode = sessionMode,
         actions = actions,
     )
 }
@@ -38,11 +40,22 @@ fun OnboardingShellRoute(
 @Composable
 fun OnboardingShellScreen(
     selectedLanguage: LanguageCode?,
-    activeProfile: UserProfile?,
+    sessionMode: SessionMode?,
     actions: OnboardingShellActions,
     modifier: Modifier = Modifier,
 ) {
-    Scaffold(modifier = modifier.fillMaxSize()) { padding ->
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        topBar = {
+            if (sessionMode is SessionMode.SahayakAssisted) {
+                SahayakSessionBanner(
+                    beneficiaryName = sessionMode.beneficiaryName,
+                    operatorName = sessionMode.operatorProfile.displayName,
+                    onEndSession = actions.onEndAssistedOrGuest,
+                )
+            }
+        },
+    ) { padding ->
         Column(
             modifier =
                 Modifier
@@ -72,17 +85,7 @@ fun OnboardingShellScreen(
                     style = MaterialTheme.typography.titleLarge,
                 )
             }
-            if (activeProfile != null) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text =
-                        stringResource(
-                            id = R.string.profile_active_badge,
-                            activeProfile.displayName,
-                        ),
-                    style = MaterialTheme.typography.titleLarge,
-                )
-            }
+            SessionStatusSection(sessionMode = sessionMode, onEndGuest = actions.onEndAssistedOrGuest)
             Spacer(modifier = Modifier.height(24.dp))
             LargeActionButton(
                 text = stringResource(id = R.string.onboarding_get_started),
@@ -98,5 +101,35 @@ fun OnboardingShellScreen(
                 Text(text = stringResource(id = R.string.onboarding_change_language))
             }
         }
+    }
+}
+
+@Composable
+private fun SessionStatusSection(
+    sessionMode: SessionMode?,
+    onEndGuest: () -> Unit,
+) {
+    when (sessionMode) {
+        is SessionMode.Guest -> {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = stringResource(id = R.string.guest_mode_badge, sessionMode.tenantName),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.testTag("guest_badge"),
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            OutlinedButton(onClick = onEndGuest, modifier = Modifier.testTag("exit_guest_btn")) {
+                Text(text = stringResource(id = R.string.guest_mode_exit))
+            }
+        }
+        is SessionMode.Resident -> {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = stringResource(id = R.string.profile_active_badge, sessionMode.profile.displayName),
+                style = MaterialTheme.typography.titleLarge,
+            )
+        }
+        is SessionMode.SahayakAssisted -> Unit
+        null -> Unit
     }
 }

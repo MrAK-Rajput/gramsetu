@@ -33,4 +33,17 @@
     <string name="profile_error_username_exists">This username is already registered on this device.</string>
     <string name="profile_error_invalid_input">Enter a valid name, username (3+ chars), and 4–6 digit PIN.</string>
     <string name="profile_no_aadhaar_note">No Aadhaar required.</string>
+    <string name="guest_mode_button">Browse as Guest (No Registration)</string>
+    <string name="guest_mode_badge">Guest Mode (%1$s) — Read-only (no grievance filing)</string>
+    <string name="guest_mode_exit">Exit Guest Mode</string>
+    <string name="sahayak_mode_button">Sahayak Assisted Mode</string>
+    <string name="sahayak_consent_title">Assisted Mode Consent</string>
+    <string name="sahayak_beneficiary_label">Beneficiary Name</string>
+    <string name="sahayak_purpose_text">Filing/tracking civic services on behalf of the beneficiary.</string>
+    <string name="sahayak_consent_spoken_prompt">What is your consent to file this service request on your behalf?</string>
+    <string name="sahayak_mode_voice">Voice Consent</string>
+    <string name="sahayak_mode_visual">Visual / Tap Consent</string>
+    <string name="sahayak_consent_confirm_checkbox">Beneficiary has given clear consent</string>
+    <string name="sahayak_consent_start">Start Assisted Session</string>
+    <string name="sahayak_speak_prompt">Read Consent Aloud</string>
 </resources>

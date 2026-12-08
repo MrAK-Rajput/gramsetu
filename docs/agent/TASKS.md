@@ -16,7 +16,7 @@ Statuses: TODO · IN PROGRESS · BLOCKED · REVIEW · DONE. Take the top unblock
 - [x] T-020 Android scaffold (Compose, MVVM/Clean, Hilt, `kotlinx-serialization`, ktlint/detekt), size budget check; add CI job — DONE (debug APK 10.64 MB < 30 MB)
 - [x] T-021 Language-first onboarding + localisation + font subsetting — DONE (APK 11.23 MB < 30 MB)
 - [x] T-022 Encrypted Room + DataStore + multi-profile PIN switching — DONE (`arm64-v8a` 16.93 MB < 30 MB)
-- [ ] T-023 Guest and Sahayak assisted mode + consent capture/log — TODO
+- [x] T-023 Guest and Sahayak assisted mode + consent capture/log — DONE (Room v1→v2 migration tested; `arm64-v8a` 17.08 MB < 30 MB)
 
 ## Phase 3 — Sync and outbox (US-2.x)
 - [ ] T-030 Outbox entity + WorkManager worker with exponential backoff — TODO

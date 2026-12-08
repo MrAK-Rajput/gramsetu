@@ -2,6 +2,7 @@ package com.gramsetu.core.data.di
 
 import android.content.Context
 import androidx.room.Room
+import com.gramsetu.core.data.local.db.ConsentDao
 import com.gramsetu.core.data.local.db.GramSetuDatabase
 import com.gramsetu.core.data.local.db.ProfileDao
 import com.gramsetu.core.data.security.DatabaseKeyManager
@@ -32,9 +33,13 @@ object DatabaseModule {
             "gramsetu_encrypted.db",
         )
             .openHelperFactory(factory)
+            .addMigrations(GramSetuDatabase.MIGRATION_1_2)
             .build()
     }
 
     @Provides
     fun provideProfileDao(database: GramSetuDatabase): ProfileDao = database.profileDao()
+
+    @Provides
+    fun provideConsentDao(database: GramSetuDatabase): ConsentDao = database.consentDao()
 }

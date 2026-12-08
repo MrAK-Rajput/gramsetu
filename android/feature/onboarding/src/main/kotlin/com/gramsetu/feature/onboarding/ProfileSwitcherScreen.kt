@@ -19,10 +19,12 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,25 +44,32 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gramsetu.core.domain.model.ConsentMode
 import com.gramsetu.core.domain.model.UserProfile
 import com.gramsetu.core.ui.components.LargeActionButton
 
 @Composable
 fun ProfileSwitcherRoute(
-    onProfileActivated: () -> Unit,
+    onSessionReady: () -> Unit,
     viewModel: ProfileSwitcherViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val purpose = stringResource(id = R.string.sahayak_purpose_text)
     ProfileSwitcherScreen(
         state = state,
         actions =
             ProfileSwitcherActions(
                 onRegisterResident = { username, name, ward, pin ->
-                    viewModel.registerResident(username, name, ward, pin, onProfileActivated)
+                    viewModel.registerResident(username, name, ward, pin, onSessionReady)
                 },
                 onUnlockProfile = { profileId, pin ->
-                    viewModel.unlockProfile(profileId, pin, onProfileActivated)
+                    viewModel.unlockProfile(profileId, pin, onSessionReady)
                 },
+                onEnterGuestMode = { viewModel.enterGuestMode(onSessionReady) },
+                onStartSahayakSession = { beneficiary, mode ->
+                    viewModel.startSahayakSession(beneficiary, mode, purpose, onSessionReady)
+                },
+                onSpeakConsentPrompt = viewModel::speakConsentPrompt,
                 onLogout = viewModel::logout,
                 onDismissError = viewModel::clearError,
             ),
@@ -74,6 +83,7 @@ fun ProfileSwitcherScreen(
     modifier: Modifier = Modifier,
 ) {
     var showRegisterDialog by remember { mutableStateOf(false) }
+    var showSahayakDialog by remember { mutableStateOf(false) }
     var pendingPinProfile by remember { mutableStateOf<UserProfile?>(null) }
 
     Scaffold(modifier = modifier.fillMaxSize()) { padding ->
@@ -109,49 +119,129 @@ fun ProfileSwitcherScreen(
             }
 
             Spacer(modifier = Modifier.height(8.dp))
-            LargeActionButton(
-                text = stringResource(id = R.string.profile_create_button),
-                icon = Icons.Filled.Person,
-                onClick = {
+            ProfileSwitcherActionButtons(
+                hasActiveProfile = state.activeProfile != null,
+                onCreateProfile = {
                     actions.onDismissError()
                     showRegisterDialog = true
                 },
-                modifier = Modifier.testTag("create_profile_btn"),
+                onEnterGuestMode = actions.onEnterGuestMode,
+                onOpenSahayak = { showSahayakDialog = true },
+                onLogout = actions.onLogout,
             )
-
-            if (state.activeProfile != null) {
-                OutlinedButton(
-                    onClick = actions.onLogout,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 48.dp)
-                            .testTag("logout_btn"),
-                ) {
-                    Text(text = stringResource(id = R.string.profile_logout))
-                }
-            }
         }
     }
 
-    if (showRegisterDialog) {
+    ProfileSwitcherDialogs(
+        dialogState =
+            DialogVisibilityState(
+                showRegisterDialog = showRegisterDialog,
+                showSahayakDialog = showSahayakDialog,
+                pendingPinProfile = pendingPinProfile,
+            ),
+        actions = actions,
+        handlers =
+            DialogVisibilityHandlers(
+                onDismissRegister = { showRegisterDialog = false },
+                onDismissSahayak = { showSahayakDialog = false },
+                onDismissPin = { pendingPinProfile = null },
+            ),
+    )
+}
+
+@Composable
+private fun ProfileSwitcherActionButtons(
+    hasActiveProfile: Boolean,
+    onCreateProfile: () -> Unit,
+    onEnterGuestMode: () -> Unit,
+    onOpenSahayak: () -> Unit,
+    onLogout: () -> Unit,
+) {
+    LargeActionButton(
+        text = stringResource(id = R.string.profile_create_button),
+        icon = Icons.Filled.Person,
+        onClick = onCreateProfile,
+        modifier = Modifier.testTag("create_profile_btn"),
+    )
+    OutlinedButton(
+        onClick = onEnterGuestMode,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 48.dp)
+                .testTag("guest_mode_btn"),
+    ) {
+        Text(text = stringResource(id = R.string.guest_mode_button))
+    }
+    if (hasActiveProfile) {
+        OutlinedButton(
+            onClick = onOpenSahayak,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("sahayak_mode_btn"),
+        ) {
+            Text(text = stringResource(id = R.string.sahayak_mode_button))
+        }
+        OutlinedButton(
+            onClick = onLogout,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("logout_btn"),
+        ) {
+            Text(text = stringResource(id = R.string.profile_logout))
+        }
+    }
+}
+
+private data class DialogVisibilityState(
+    val showRegisterDialog: Boolean,
+    val showSahayakDialog: Boolean,
+    val pendingPinProfile: UserProfile?,
+)
+
+private data class DialogVisibilityHandlers(
+    val onDismissRegister: () -> Unit,
+    val onDismissSahayak: () -> Unit,
+    val onDismissPin: () -> Unit,
+)
+
+@Composable
+private fun ProfileSwitcherDialogs(
+    dialogState: DialogVisibilityState,
+    actions: ProfileSwitcherActions,
+    handlers: DialogVisibilityHandlers,
+) {
+    if (dialogState.showRegisterDialog) {
         RegisterResidentDialog(
-            onDismiss = { showRegisterDialog = false },
+            onDismiss = handlers.onDismissRegister,
             onSubmit = { username, name, ward, pin ->
-                showRegisterDialog = false
+                handlers.onDismissRegister()
                 actions.onRegisterResident(username, name, ward, pin)
             },
         )
     }
-
-    val targetProfile = pendingPinProfile
-    if (targetProfile != null) {
+    if (dialogState.showSahayakDialog) {
+        SahayakConsentDialog(
+            onDismiss = handlers.onDismissSahayak,
+            onSpeakPrompt = actions.onSpeakConsentPrompt,
+            onConfirm = { beneficiaryName, mode ->
+                handlers.onDismissSahayak()
+                actions.onStartSahayakSession(beneficiaryName, mode)
+            },
+        )
+    }
+    val pinProfile = dialogState.pendingPinProfile
+    if (pinProfile != null) {
         PinPromptDialog(
-            profileName = targetProfile.displayName,
-            onDismiss = { pendingPinProfile = null },
+            profileName = pinProfile.displayName,
+            onDismiss = handlers.onDismissPin,
             onConfirm = { pin ->
-                pendingPinProfile = null
-                actions.onUnlockProfile(targetProfile.id, pin)
+                handlers.onDismissPin()
+                actions.onUnlockProfile(pinProfile.id, pin)
             },
         )
     }
@@ -208,6 +298,91 @@ private fun ProfileRowCard(
             }
             Icon(imageVector = Icons.Filled.Lock, contentDescription = null)
         }
+    }
+}
+
+@Composable
+private fun SahayakConsentDialog(
+    onDismiss: () -> Unit,
+    onSpeakPrompt: (String) -> Unit,
+    onConfirm: (String, ConsentMode) -> Unit,
+) {
+    var beneficiaryName by remember { mutableStateOf("") }
+    var selectedMode by remember { mutableStateOf(ConsentMode.VOICE) }
+    var consentChecked by remember { mutableStateOf(false) }
+    val spokenPrompt = stringResource(id = R.string.sahayak_consent_spoken_prompt)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = stringResource(id = R.string.sahayak_consent_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(id = R.string.sahayak_purpose_text),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                OutlinedTextField(
+                    value = beneficiaryName,
+                    onValueChange = { beneficiaryName = it },
+                    label = { Text(stringResource(id = R.string.sahayak_beneficiary_label)) },
+                    modifier = Modifier.testTag("sahayak_beneficiary_input"),
+                )
+                TextButton(onClick = { onSpeakPrompt(spokenPrompt) }) {
+                    Text(stringResource(id = R.string.sahayak_speak_prompt))
+                }
+                ConsentModeOption(
+                    label = stringResource(id = R.string.sahayak_mode_voice),
+                    selected = selectedMode == ConsentMode.VOICE,
+                    tag = "consent_mode_voice",
+                    onSelect = { selectedMode = ConsentMode.VOICE },
+                )
+                ConsentModeOption(
+                    label = stringResource(id = R.string.sahayak_mode_visual),
+                    selected = selectedMode == ConsentMode.VISUAL,
+                    tag = "consent_mode_visual",
+                    onSelect = { selectedMode = ConsentMode.VISUAL },
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = consentChecked,
+                        onCheckedChange = { consentChecked = it },
+                        modifier = Modifier.testTag("sahayak_consent_checkbox"),
+                    )
+                    Text(text = stringResource(id = R.string.sahayak_consent_confirm_checkbox))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = beneficiaryName.isNotBlank() && consentChecked,
+                onClick = { onConfirm(beneficiaryName, selectedMode) },
+                modifier = Modifier.testTag("sahayak_consent_submit_btn"),
+            ) {
+                Text(stringResource(id = R.string.sahayak_consent_start))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(id = R.string.profile_cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun ConsentModeOption(
+    label: String,
+    selected: Boolean,
+    tag: String,
+    onSelect: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        RadioButton(
+            selected = selected,
+            onClick = onSelect,
+            modifier = Modifier.testTag(tag),
+        )
+        Text(text = label, style = MaterialTheme.typography.bodyLarge)
     }
 }
 
