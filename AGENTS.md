@@ -49,7 +49,7 @@ GramSetu is an offline-first, multilingual, voice-assisted civic platform for Gr
 | backend | `uv run fastapi dev` | `uv run pytest` | `uv run ruff check . && uv run mypy .` |
 | ai-service | `uv run fastapi dev --port 8001` | `uv run pytest -v` | `uv run ruff check . && uv run mypy .` |
 | android | `./gradlew assembleDebug` | `./gradlew test` | `./gradlew ktlintCheck detekt` |
-| web-admin | `pnpm dev` | `pnpm test` | `pnpm lint` |
+| web-admin | `pnpm dev` | `pnpm test` | `pnpm lint && pnpm build` |
 Update this table when a module's real commands are established.
 
 ## Workflows

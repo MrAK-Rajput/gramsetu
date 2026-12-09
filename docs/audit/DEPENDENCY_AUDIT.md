@@ -37,3 +37,6 @@
 | fastapi / uvicorn / httpx / pydantic-settings | ai-service | 0.166.0 / 0.56.0 / 0.29.0 / 2.16.4 | MIT / BSD-3-Clause | Isolated AI REST API, ASGI server & async provider client | T-060 | @anujp125 (Phase 6 goal) | 2026-12-09 |
 | faiss-cpu / numpy | ai-service | 1.16.1 / 2.5.5 | MIT / BSD-3-Clause | Local FAISS vector store & 768-d embedding math (`TECH_STACK.md`, `ADR-0010`) | T-060 | @anujp125 (Phase 6 goal) | 2026-12-09 |
 | scikit-learn / scipy | ai-service | 1.9.1 / 1.18.1 | BSD-3-Clause | Bilingual TF-IDF + LogisticRegression NLP grievance classifier (`TECH_STACK.md`) | T-060 | @anujp125 (Phase 6 goal) | 2026-12-09 |
+| next / react / react-dom | web-admin | 15.5.29 / 19.3.1 / 19.3.1 | MIT | Panchayat web admin console framework (`TECH_STACK.md`) | T-070 | @anujp125 (Phase 7 goal) | 2026-12-09 |
+| typescript / eslint / eslint-config-next | web-admin (dev) | 5.9.3 / 9.39.5 / 15.5.29 | Apache-2.0 / MIT | Strict TypeScript & Next.js linting (`T-070`) | T-070 | @anujp125 (Phase 7 goal) | 2026-12-09 |
+| vitest / @testing-library/react / jsdom | web-admin (test) | 3.2.7 / 16.3.3 / 26.1.0 | MIT | Component/RBAC test suite (`T-070`) | T-070 | @anujp125 (Phase 7 goal) | 2026-12-09 |

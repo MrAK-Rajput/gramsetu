@@ -19,7 +19,9 @@ Git; Docker + Docker Compose; Python 3.12+ with `uv`; Node.js LTS + pnpm; JDK 17
 4. AI service (`T-060`):
    `cd ai-service && uv sync && uv run fastapi dev --port 8001`
    Checks: `uv run ruff check . && uv run mypy . && uv run pytest -v`.
-5. Web admin: `cd web-admin && pnpm install && pnpm dev` *(once T-070 is scaffolded)*.
+5. Web admin (`T-070`):
+   `cd web-admin && pnpm install && pnpm dev`
+   Checks: `pnpm lint && pnpm test && pnpm build` (copy `web-admin/.env.local.example` -> `.env.local` if backend isn't at `http://localhost:8000`).
 6. Android (`T-020`): open `android/` in Android Studio or run from `android/` (JDK 17/21 + Android SDK):
    `./gradlew ktlintCheck detekt testDebugUnitTest checkDebugApkSize`
 

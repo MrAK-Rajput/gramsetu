@@ -57,5 +57,21 @@ jobs:
       - name: Lint, test, and verify APK size budget (< 30 MB)
         working-directory: android
         run: ./gradlew ktlintCheck detekt testDebugUnitTest checkDebugApkSize --no-daemon
-  # TODO(T-060, T-070): add per-module jobs (ai-service, web-admin)
-  # as each module is scaffolded. Do not add jobs for modules that do not exist yet.
+  web-admin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+          cache-dependency-path: web-admin/pnpm-lock.yaml
+      - name: Install, lint, test, and build web-admin
+        working-directory: web-admin
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm lint
+          pnpm test
+          pnpm build
+  # TODO(T-060): add per-module job for ai-service if requested in a separate CI gate.

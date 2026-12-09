@@ -30,6 +30,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Hardware-tiered Android `:core:ai` speech coordinator routing `>= 3 GB` devices to on-demand local packs and `2 GB` phones to `/v1/assistant/transcribe` recorded-audio cloud fallback without bloating the base APK (`T-065`).
 - Grounded RAG assistant endpoint (`POST /v1/assistant/query` for guest & resident roles) and Android `:feature:assistant` push-to-talk UI with verified citation cards, TTS playback, and human escalation fallback (`T-063`).
 - Bilingual golden evaluation JSONL datasets (`data/golden-sets/`) and automated `pytest`/CLI quality evaluation harness logging 100% accuracy, faithfulness, citation presence, and negative refusal correctness (`T-064`).
+- `web-admin/` Next.js (TypeScript strict) Panchayat console scaffold with multi-tenant staff JWT authentication, RBAC navigation guards, Vitest test suite, and CI job (`T-070`).
 
 ### Changed
 - Reconciled product, architecture, dev, testing, and task docs against project synopsis and confirmed *(proposed)* defaults (`T-001`).

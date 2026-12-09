@@ -45,7 +45,7 @@ Statuses: TODO · IN PROGRESS · BLOCKED · REVIEW · DONE. Take the top unblock
 - [x] T-064 Golden sets + evaluation harness; log results — DONE
 
 ## Phase 7 — Web console and field mode (US-6.x)
-- [ ] T-070 Web admin scaffold + auth; add CI job — TODO (needs approval: CI gate)
+- [x] T-070 Web admin scaffold + auth; add CI job — DONE
 - [ ] T-071 Grievance dashboard, assignment, metrics — TODO
 - [ ] T-072 Notice publishing + corpus verification workflow — TODO
 - [ ] T-073 Field worker offline inspection tasks/evidence — TODO
