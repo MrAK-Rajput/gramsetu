@@ -1,9 +1,9 @@
 # Project State
-_Last updated: 2026-12-09 by Antigravity (T-063 complete)_
+_Last updated: 2026-12-09 by Antigravity (Phase 6 complete: T-064 done)_
 
-**Phase:** 6 — AI service & RAG (in progress: T-060–T-063, T-065 done; next T-064)
-**Code status:** `infra/`, `backend/` (Phases 1–5 + `T-060`–`T-063`: ML/pgvector boundary, `/v1/assistant/{transcribe,query}`), `ai-service/` (`T-060`–`T-062`), `data/rag-corpus/` & `data/seed/`, and `android/` (Phases 2–5 + `T-065` `:core:ai` + `T-063` `:feature:assistant`; `17.79 MB` arm64 APK) implemented; `web-admin/` remains README placeholder.
-**Docs status:** v0.2 reconciled (`T-001`), `D-001`…`D-013` & `ADR-0007`…`ADR-0010` (`T-002`), Phases 1–5, and `T-060`–`T-063`, `T-065` documented.
+**Phase:** 6 — AI service & RAG (complete: T-060–T-065 done; next T-070)
+**Code status:** `infra/`, `backend/` (Phases 1–6: `/v1/assistant/{transcribe,query}`, ML/`pgvector` grievance wiring), `ai-service/` (Phase 6 complete: classifier, 768-d embeddings, PII scrubber, speech adapter, Water & Sanitation FAISS RAG + golden eval harness), `data/{seed,rag-corpus,golden-sets}/`, and `android/` (Phases 2–6: `:core:ai` RAM tiering + `:feature:assistant` UI; `17.79 MB` arm64 APK) implemented; `web-admin/` remains README placeholder.
+**Docs status:** v0.2 reconciled (`T-001`), `D-001`…`D-013` & `ADR-0007`…`ADR-0010` (`T-002`), and Phases 1–6 documented.
 
 ## Done
 - T-000 Repository bootstrap (docs, rules, workflows, skills, templates)
@@ -34,12 +34,13 @@ _Last updated: 2026-12-09 by Antigravity (T-063 complete)_
 - T-062 Curated Water & Sanitation RAG corpus (`data/rag-corpus/water_sanitation_corpus.json`), verified-only `FAISS IndexFlatIP` ingest (`app/rag/ingest.py`), PII-scrubbed Gemini grounded LLM adapter with extractive fallback, and strict citation/refusal pipeline (`6 passed` ai-service)
 - T-065 Android `:core:ai` module: `DeviceTierClassifier` (`>= 2_700 MB` threshold for >=3 GB devices with on-demand pack check vs `< 3 GB` 2 GB recorded-audio cloud `/v1/assistant/transcribe` fallback), `TieredSpeechCoordinator`, and Robolectric memory-tier tests (`17.92 MB` arm64 APK)
 - T-063 Backend `POST /v1/assistant/query` (`ALL_ROLES` incl. guest, safe offline escalation), Android `RemoteAssistantRepository`, and `:feature:assistant` push-to-talk UI with verified citation badges, TTS listen action, and escalation fallback (`17.79 MB` arm64 APK)
+- T-064 Bilingual JSONL golden sets (`data/golden-sets/{complaints_labeled,scheme_qa_golden,pilot_sector_qa_golden}.jsonl`) + automated evaluation harness (`ai-service/app/eval/run_eval.py`, `test_golden_eval.py`: `100%` intent accuracy, `100%` faithfulness, `100%` citations, `100%` refusal correctness logged in `AI_EVALUATION.md`)
 
 ## In progress
 - (none)
 
 ## Next up
-- `T-064`: Golden sets + evaluation harness; log results
+- `T-070`: Web admin scaffold + auth; add CI job (needs approval: CI gate)
 
 ## Blockers
 - `ADR-0007`…`ADR-0010` await human PR `Accepted` sign-off; `T-020` requires CI gate + Android dependency approval.

@@ -18,3 +18,7 @@
 ## Results log
 | Date | Model/config | Dataset | Metric | Result | Notes |
 |---|---|---|---|---|---|
+| 2026-12-09 | `BilingualNlpClassifier` (TF-IDF word+char + LogReg, `ml-tfidf-v1`) | `complaints_labeled.jsonl` (`n=24`, Hindi+English) | Intent accuracy | **100.0% (`24/24`)** | Automated gate (`>= 90%`) in `ai-service/tests/test_golden_eval.py` |
+| 2026-12-09 | `FaissIndexFlatIP` (`local-bilingual-h768` + `extractive_fallback`) | `scheme_qa_golden.jsonl` + `pilot_sector_qa_golden.jsonl` (`n=12` pos) | Factual faithfulness | **100.0% (`12/12`)** | Exact fact + token entailment vs verified passages (`>= 95%` target) |
+| 2026-12-09 | `FaissIndexFlatIP` (`local-bilingual-h768` + `extractive_fallback`) | `scheme_qa_golden.jsonl` + `pilot_sector_qa_golden.jsonl` (`n=12` pos) | Citation presence | **100.0% (`12/12`)** | Every non-refusal carries verified `doc_id`, `verified_at`, `passage_ref` |
+| 2026-12-09 | `check_query_safety` + verified-only RAG (`pending` docs excluded) | `scheme_qa_golden.jsonl` + `pilot_sector_qa_golden.jsonl` (`n=12` neg) | Refusal correctness | **100.0% (`12/12`)** | Medical, pesticide, statutory approval, unverified draft, and out-of-scope all return `answer=null` + `escalation.needed=true` |

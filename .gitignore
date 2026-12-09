@@ -26,6 +26,7 @@ dist/
 coverage/
 # Android
 .gradle/
+.kotlin/
 build/
 captures/
 *.apk

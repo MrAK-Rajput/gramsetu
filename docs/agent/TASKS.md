@@ -42,7 +42,7 @@ Statuses: TODO · IN PROGRESS · BLOCKED · REVIEW · DONE. Take the top unblock
 - [x] T-062 Corpus ingest, Gemini embeddings (TF-IDF/MiniLM fallback), FAISS RAG, Gemini grounded answers with citations (Water & Sanitation) — DONE
 - [x] T-065 Hardware-tiered on-device ASR/TTS (≥3 GB RAM) + recorded-audio cloud fallback for 2 GB — DONE
 - [x] T-063 Assistant endpoint + Android push-to-talk UI + escalation UX (depends T-061, T-062, T-065) — DONE
-- [ ] T-064 Golden sets + evaluation harness; log results — TODO
+- [x] T-064 Golden sets + evaluation harness; log results — DONE
 
 ## Phase 7 — Web console and field mode (US-6.x)
 - [ ] T-070 Web admin scaffold + auth; add CI job — TODO (needs approval: CI gate)
