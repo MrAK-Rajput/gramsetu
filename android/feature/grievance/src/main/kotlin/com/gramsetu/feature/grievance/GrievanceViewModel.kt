@@ -281,6 +281,25 @@ class GrievanceViewModel
             }
         }
 
+        fun verifyResolution(grievanceId: String) {
+            val note = form.value.feedbackCommentInput.trim().ifEmpty { null }
+            viewModelScope.launch {
+                val ok = trackingRepository.verifyResolution(grievanceId, rating = 5, note = note)
+                if (ok) {
+                    val updatedTracked =
+                        form.value.trackedResult?.takeIf { it.id == grievanceId }?.copy(
+                            status = "VERIFIED_CLOSED",
+                        ) ?: form.value.trackedResult
+                    form.value =
+                        form.value.copy(
+                            feedbackCommentInput = "",
+                            trackedResult = updatedTracked,
+                            statusFeedbackBanner = "Resolution verified & closed",
+                        )
+                }
+            }
+        }
+
         fun endAssistedOrGuestSession() {
             audioPromptPlayer.stop()
             viewModelScope.launch {

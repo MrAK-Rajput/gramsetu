@@ -21,6 +21,7 @@ data class PublicTrackingEventDto(
 
 @Serializable
 data class PublicTrackingResponseDto(
+    val id: String? = null,
     @SerialName("tracking_id")
     val trackingId: String,
     @SerialName("tenant_id")
@@ -44,6 +45,12 @@ data class GrievanceReopenRequestDto(
 data class GrievanceFeedbackRequestDto(
     val rating: Int,
     val comment: String? = null,
+)
+
+@Serializable
+data class GrievanceVerifyRequestDto(
+    val rating: Int = 5,
+    val note: String? = null,
 )
 
 @Serializable
@@ -118,4 +125,12 @@ interface GrievanceTrackingApi {
         @Header("Authorization") bearerToken: String,
         @Body body: DuplicateCheckRequestDto,
     ): Response<DuplicateCheckResponseDto>
+
+    @POST("v1/grievances/{grievanceId}/verify")
+    suspend fun verifyResolution(
+        @Header("Authorization") bearerToken: String,
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Path("grievanceId") grievanceId: String,
+        @Body body: GrievanceVerifyRequestDto,
+    ): Response<GrievanceStatusSummaryDto>
 }

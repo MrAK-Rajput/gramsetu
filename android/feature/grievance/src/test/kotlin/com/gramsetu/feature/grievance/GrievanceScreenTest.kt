@@ -89,6 +89,36 @@ class GrievanceScreenTest {
     }
 
     @Test
+    fun `resolved ticket displays verify resolution and reopen actions for resident`() {
+        var verifiedId: String? = null
+        val state =
+            GrievanceUiState(
+                language = LanguageCode.ENGLISH,
+                sessionMode = SessionMode.Resident(sampleProfile()),
+                selectedTab = GrievanceTab.TRACK_COMPLAINTS,
+                trackedResult =
+                    sampleTracked().copy(
+                        id = "g-42",
+                        status = "RESOLVED",
+                    ),
+            )
+        composeRule.setContent {
+            GramSetuTheme {
+                GrievanceScreen(
+                    state = state,
+                    actions =
+                        noopActions().copy(
+                            onVerifyResolution = { verifiedId = it },
+                        ),
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("verify_resolution_btn").performScrollTo().performClick()
+        org.junit.Assert.assertEquals("g-42", verifiedId)
+    }
+
+    @Test
     fun `readback card offline badge and tracking timeline render for resident`() {
         var confirmed = false
         val state =

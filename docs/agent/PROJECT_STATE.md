@@ -1,9 +1,9 @@
 # Project State
-_Last updated: 2026-12-09 by Antigravity (T-053 complete)_
+_Last updated: 2026-12-09 by Antigravity (Phase 5 complete: T-054 done)_
 
-**Phase:** 5 — Grievance system (in progress: T-050–T-053 done; next T-054)
-**Code status:** `infra/`, `backend/` (`T-010`–`T-013`, `T-031`–`T-033`, `T-040`, `T-042`, `T-050`, `T-052`, `T-053`: PostGIS `ST_DWithin` + time-window + text-similarity duplicate check), `data/seed/`, and `android/` (`T-020`–`T-023`, `T-030`–`T-033`, `T-041`, `T-051`, `T-053`: non-blocking duplicate warning banner; `17.77 MB` arm64 APK) implemented; `ai-service/`, `web-admin/` remain README placeholders.
-**Docs status:** v0.2 reconciled (`T-001`), `D-001`…`D-013` & `ADR-0007`…`ADR-0010` (`T-002`), Phases 1–4, and `T-050`–`T-053` documented.
+**Phase:** 5 — Grievance system (complete: T-050–T-054 done; next T-060)
+**Code status:** `infra/`, `backend/` (Phases 1–5 complete: auth/RBAC, 18-table Postgres+PostGIS+pgvector schema, idempotent sync, delta sync, MinIO media upload, Panchayat hub, deterministic classifier + department routing, PostGIS duplicate check, status transition matrix + citizen verification), `data/seed/`, and `android/` (Phases 2–5 complete: onboarding, profiles/consent, outbox/delta/media sync, `:feature:hub`, `:feature:grievance`; `17.77 MB` arm64 APK) implemented; `ai-service/`, `web-admin/` remain README placeholders.
+**Docs status:** v0.2 reconciled (`T-001`), `D-001`…`D-013` & `ADR-0007`…`ADR-0010` (`T-002`), and Phases 1–5 documented.
 
 ## Done
 - T-000 Repository bootstrap (docs, rules, workflows, skills, templates)
@@ -28,12 +28,13 @@ _Last updated: 2026-12-09 by Antigravity (T-053 complete)_
 - T-051 Android `:feature:grievance` module: offline category/channel/media/GPS complaint capture, mandatory audio+text read-back confirmation before Room outbox queuing, guest browse-only guard, Sahayak operator/consent propagation, and public `/track/{tracking_id}` timeline (`17.70 MB` arm64 APK)
 - T-052 Deterministic bilingual Hindi+English rule-based grievance classifier (`classifier_service.py`, >= 90% accuracy on 32 bilingual prompts), `POST /v1/grievances/classify` preview, and automatic tenant `Department` routing (`36 passed`)
 - T-053 Duplicate grievance detection (`POST /v1/grievances/duplicate-check` with PostGIS `ST_DWithin` spatial radius + time window + Unicode token similarity, GPS-omitted `text_only` fallback, real-PostGIS tests `37 passed`, and non-blocking Android warning banner `17.77 MB` arm64 APK)
+- T-054 Status workflow matrix enforcement (`ALLOWED_STATUS_TRANSITIONS` rejecting invalid transitions with RFC 9457 `422`), `GrievanceEvent` + `AuditLog` persistence, idempotent citizen verification `POST /v1/grievances/{id}/verify` (`RESOLVED -> VERIFIED_CLOSED`, `38 passed`), and Android Verify Resolution UI action
 
 ## In progress
 - (none)
 
 ## Next up
-- `T-054`: Status workflow, audit events, citizen verification
+- `T-060`: AI service scaffold + contract with backend; wire Phase 5 ML classifier + `pgvector` embeddings
 
 ## Blockers
 - `ADR-0007`…`ADR-0010` await human PR `Accepted` sign-off; `T-020` requires CI gate + Android dependency approval.

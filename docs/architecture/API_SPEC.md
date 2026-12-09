@@ -19,8 +19,8 @@ Base path `/v1`. JSON over HTTPS. Auth: OAuth2/JWT bearer (including browse-only
 | Schemes | GET `/schemes`, `/schemes/{id}` | any (incl. guest) | Verified metadata + document links |
 | Grievances | POST `/grievances` | resident, sahayak | Idempotent; returns UUID + human-readable `tracking_id`; accepts optional `operator_id` + `consent_log_id` |
 | | GET `/grievances`, `/grievances/{id}`, `/grievances/{id}/events` | owner, sahayak (own assisted), official, admin | Plus public `GET /grievances/track/{tracking_id}` returning status timeline without PII *(for assisted beneficiaries)* |
-| | POST `/grievances/{id}/reopen`, `/feedback` | owner, sahayak (with consent) | Idempotent; returns ticket to active queue on reopen |
-| | POST `/admin/grievances/{id}/assign`, `/status` | official, admin | Audit-logged |
+| | POST `/grievances/{id}/reopen`, `/feedback`, `/verify` | owner, sahayak (with consent) | Idempotent; `reopen` returns ticket to queue; `verify` closes `RESOLVED` → `VERIFIED_CLOSED` |
+| | POST `/admin/grievances/{id}/assign`, `/status` | official, admin | Audit-logged workflow matrix validation (`SUBMITTED → ASSIGNED/IN_PROGRESS → RESOLVED → VERIFIED_CLOSED/REOPENED`) |
 | | POST `/grievances/duplicate-check` | resident, sahayak, official, admin | PostGIS `ST_DWithin` radius + time window + text similarity (`text_only` fallback without GPS; `pgvector` wired in Phase 6) |
 | | POST `/grievances/classify` | resident, sahayak, field_worker, official, admin | Deterministic Phase 5 Hindi/English category & department routing preview |
 | Media | POST `/media/upload-url` | resident, sahayak, field_worker, official, admin | Presigned upload with MIME/size caps; guests denied |

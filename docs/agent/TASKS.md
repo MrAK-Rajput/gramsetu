@@ -34,7 +34,7 @@ Statuses: TODO · IN PROGRESS · BLOCKED · REVIEW · DONE. Take the top unblock
 - [x] T-051 Android grievance flow: voice/text/photo/location, read-back, tracking timeline — DONE
 - [x] T-052 Deterministic rule-based classifier (Phase 5 baseline; ML classifier wired in Phase 6) — DONE
 - [x] T-053 Duplicate detection (Phase 5 PostGIS radius + time window; `pgvector` cosine wired in Phase 6) — DONE
-- [ ] T-054 Status workflow, audit events, citizen verification — TODO
+- [x] T-054 Status workflow, audit events, citizen verification — DONE
 
 ## Phase 6 — AI service and RAG (US-5.x)
 - [ ] T-060 AI service scaffold + contract with backend; wire Phase 5 ML classifier + `pgvector` embeddings — TODO

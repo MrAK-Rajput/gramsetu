@@ -80,6 +80,7 @@ class PublicTrackingEventResponse(BaseModel):
 class PublicGrievanceTrackingResponse(BaseModel):
     """PII-free grievance status timeline exposed on /grievances/track/{tracking_id}."""
 
+    id: UUID
     tracking_id: str
     tenant_id: UUID
     category: str
@@ -194,3 +195,12 @@ class DuplicateCheckResponse(BaseModel):
     radius_meters: int
     window_days: int
     candidates: list[DuplicateCandidateItem]
+
+
+class GrievanceVerifyRequest(BaseModel):
+    """Citizen/Sahayak verification closing a RESOLVED grievance as VERIFIED_CLOSED."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    rating: int | None = Field(default=5, ge=1, le=5)
+    note: str | None = Field(default=None, max_length=1000)

@@ -37,4 +37,5 @@
     <string name="grievance_feedback_btn">प्रतिक्रिया भेजें (5/5)</string>
     <string name="grievance_check_duplicates_btn">पास की समान शिकायतें जाँचें</string>
     <string name="grievance_duplicate_warning_title">पास में मिलती-जुलती शिकायतें मिलीं (%1$d) — फिर भी दर्ज कर सकते हैं</string>
+    <string name="grievance_verify_resolution_btn">समस्या हल होने की पुष्टि करें (बंद करें)</string>
 </resources>

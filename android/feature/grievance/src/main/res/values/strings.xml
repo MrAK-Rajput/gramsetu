@@ -37,4 +37,5 @@
     <string name="grievance_feedback_btn">Submit Feedback (5/5)</string>
     <string name="grievance_check_duplicates_btn">Check Similar Nearby Complaints</string>
     <string name="grievance_duplicate_warning_title">Possible similar complaints nearby (%1$d) — you can still file</string>
+    <string name="grievance_verify_resolution_btn">Confirm Problem Resolved (Close Ticket)</string>
 </resources>

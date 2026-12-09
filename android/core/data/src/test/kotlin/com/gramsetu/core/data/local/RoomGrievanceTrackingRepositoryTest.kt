@@ -85,6 +85,7 @@ class RoomGrievanceTrackingRepositoryTest {
                             path.contains("/track/") ->
                                 """
                                 {
+                                  "id": "g-1",
                                   "tracking_id": "GS-2026-1234",
                                   "tenant_id": "gp-1",
                                   "category": "water",
@@ -100,6 +101,8 @@ class RoomGrievanceTrackingRepositoryTest {
                                 """.trimIndent()
                             path.endsWith("/reopen") ->
                                 """{"id":"g-1","tracking_id":"GS-2026-1234","status":"REOPENED"}"""
+                            path.endsWith("/verify") ->
+                                """{"id":"g-1","tracking_id":"GS-2026-1234","status":"VERIFIED_CLOSED"}"""
                             else ->
                                 """{"id":"evt-1","to_status":"RESOLVED","note":"Good fix"}"""
                         }
@@ -114,12 +117,14 @@ class RoomGrievanceTrackingRepositoryTest {
 
             val tracked = repo.trackByTrackingId("gs-2026-1234")
             assertNotNull(tracked)
+            assertEquals("g-1", tracked?.id)
             assertEquals("GS-2026-1234", tracked?.trackingId)
             assertEquals(2, tracked?.events?.size)
 
+            assertTrue(repo.verifyResolution("g-1", 5, "All working"))
             assertTrue(repo.reopenGrievance("g-1", "Leaking again"))
             assertTrue(repo.submitFeedback("g-1", 5, "Repaired quickly"))
-            assertEquals(2, capturedKeys.size)
+            assertEquals(3, capturedKeys.size)
             assertTrue(capturedKeys.all { !it.isNullOrBlank() })
         }
 

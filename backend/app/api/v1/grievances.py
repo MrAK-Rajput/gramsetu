@@ -21,6 +21,7 @@ from app.schemas.grievance import (
     GrievanceReopenRequest,
     GrievanceStatusUpdateRequest,
     GrievanceSummaryResponse,
+    GrievanceVerifyRequest,
     PublicGrievanceTrackingResponse,
 )
 from app.schemas.sync import GrievanceCreateRequest, GrievanceCreateResponse
@@ -172,6 +173,31 @@ async def submit_grievance_feedback(
     )
     if replayed:
         response.status_code = status.HTTP_200_OK
+        response.headers["X-Idempotent-Replay"] = "true"
+    return result
+
+
+@router.post(
+    "/grievances/{grievance_id}/verify",
+    response_model=GrievanceSummaryResponse,
+)
+async def verify_grievance_resolution(
+    grievance_id: UUID,
+    payload: GrievanceVerifyRequest,
+    response: Response,
+    auth: Annotated[AuthContext, Depends(require_roles(Role.RESIDENT, Role.SAHAYAK))],
+    service: Annotated[GrievanceService, Depends(get_grievance_service)],
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+) -> GrievanceSummaryResponse:
+    """Citizen/Sahayak confirmation closing a RESOLVED ticket as VERIFIED_CLOSED."""
+    parsed_key = parse_idempotency_key(idempotency_key)
+    result, replayed = await service.verify_resolution(
+        auth=auth,
+        grievance_id=grievance_id,
+        idempotency_key=parsed_key,
+        payload=payload,
+    )
+    if replayed:
         response.headers["X-Idempotent-Replay"] = "true"
     return result
 

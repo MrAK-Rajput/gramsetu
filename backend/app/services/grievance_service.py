@@ -21,6 +21,7 @@ from app.schemas.grievance import (
     GrievanceReopenRequest,
     GrievanceStatusUpdateRequest,
     GrievanceSummaryResponse,
+    GrievanceVerifyRequest,
     PublicGrievanceTrackingResponse,
 )
 from app.services.classifier_service import classify_grievance_text
@@ -138,6 +139,25 @@ class GrievanceService:
         """Submit idempotent feedback on a grievance without altering status."""
         actor_id = self._require_filer(auth)
         return await self._repo.feedback_idempotent(
+            tenant_id=auth.tenant_id,
+            actor_id=actor_id,
+            role=auth.role,
+            grievance_id=grievance_id,
+            idempotency_key=idempotency_key,
+            payload=payload,
+        )
+
+    async def verify_resolution(
+        self,
+        *,
+        auth: AuthContext,
+        grievance_id: UUID,
+        idempotency_key: UUID,
+        payload: GrievanceVerifyRequest,
+    ) -> tuple[GrievanceSummaryResponse, bool]:
+        """Citizen/Sahayak confirmation closing a RESOLVED ticket as VERIFIED_CLOSED."""
+        actor_id = self._require_filer(auth)
+        return await self._repo.verify_resolution_idempotent(
             tenant_id=auth.tenant_id,
             actor_id=actor_id,
             role=auth.role,

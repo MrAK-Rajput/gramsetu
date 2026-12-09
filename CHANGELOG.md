@@ -23,6 +23,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Android `:feature:grievance` offline complaint submission flow with audio+text read-back confirmation, media/location attachment, guest filing restriction, `GrievanceTrackingApi` public timeline lookup, and Robolectric unit/UI tests (`T-051`).
 - Deterministic Hindi + English rule-based grievance classifier (`classifier_service.py`), `POST /v1/grievances/classify` preview, and automatic tenant `Department` routing (`T-052`).
 - Duplicate grievance detection (`POST /v1/grievances/duplicate-check`) using PostGIS `ST_DWithin` radius + time window + bilingual token similarity with GPS-omitted `text_only` fallback and non-blocking Android warning banner (`T-053`).
+- Grievance workflow transition matrix validation with `AuditLog`/`GrievanceEvent` recording, idempotent citizen resolution verification (`POST /v1/grievances/{id}/verify`), and Android resolution verification UI (`T-054`).
 
 ### Changed
 - Reconciled product, architecture, dev, testing, and task docs against project synopsis and confirmed *(proposed)* defaults (`T-001`).

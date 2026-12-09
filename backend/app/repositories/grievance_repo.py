@@ -25,9 +25,19 @@ from app.schemas.grievance import (
     GrievanceReopenRequest,
     GrievanceStatusUpdateRequest,
     GrievanceSummaryResponse,
+    GrievanceVerifyRequest,
     PublicGrievanceTrackingResponse,
     PublicTrackingEventResponse,
 )
+
+ALLOWED_STATUS_TRANSITIONS: dict[str, frozenset[str]] = {
+    "SUBMITTED": frozenset({"ASSIGNED", "IN_PROGRESS"}),
+    "ASSIGNED": frozenset({"IN_PROGRESS", "RESOLVED"}),
+    "IN_PROGRESS": frozenset({"RESOLVED"}),
+    "RESOLVED": frozenset({"VERIFIED_CLOSED", "REOPENED"}),
+    "VERIFIED_CLOSED": frozenset({"REOPENED"}),
+    "REOPENED": frozenset({"ASSIGNED", "IN_PROGRESS", "RESOLVED"}),
+}
 
 
 def _snapshot(grievance: Grievance) -> dict[str, Any]:
@@ -373,6 +383,7 @@ class SqlAlchemyGrievanceRepository:
                 .all()
             )
             return PublicGrievanceTrackingResponse(
+                id=grievance.id,
                 tracking_id=grievance.tracking_id,
                 tenant_id=grievance.tenant_id,
                 category=grievance.category,
@@ -615,6 +626,94 @@ class SqlAlchemyGrievanceRepository:
             await session.commit()
             return _to_summary(grievance, lat, lon)
 
+    async def verify_resolution_idempotent(
+        self,
+        *,
+        tenant_id: UUID,
+        actor_id: UUID,
+        role: Role,
+        grievance_id: UUID,
+        idempotency_key: UUID,
+        payload: GrievanceVerifyRequest,
+    ) -> tuple[GrievanceSummaryResponse, bool]:
+        """Verify RESOLVED grievance resolution and transition to VERIFIED_CLOSED."""
+        async with self._session_factory() as session:
+            existing = await self._find_receipt(
+                session, tenant_id=tenant_id, client_uuid=idempotency_key
+            )
+            if existing is not None:
+                return GrievanceSummaryResponse.model_validate(existing.response_json), True
+
+            grievance, lat, lon = await self._load_with_coords(
+                session, tenant_id=tenant_id, grievance_id=grievance_id
+            )
+            self._assert_owner_or_sahayak(grievance, user_id=actor_id, role=role)
+            if grievance.status != "RESOLVED":
+                raise ProblemDetailError(
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    title="Invalid Status Transition",
+                    detail="Only RESOLVED grievances can be verified by the citizen.",
+                    error_type="https://gramsetu.local/problems/invalid-status-transition",
+                )
+
+            before = _snapshot(grievance)
+            now = datetime.now(UTC)
+            grievance.status = "VERIFIED_CLOSED"
+            grievance.updated_at = now
+            note_parts = []
+            if payload.rating is not None:
+                note_parts.append(f"Verified resolved (rating {payload.rating}/5)")
+            else:
+                note_parts.append("Verified resolved")
+            if payload.note and payload.note.strip():
+                note_parts.append(payload.note.strip())
+            summary = _to_summary(grievance, lat, lon)
+            session.add_all(
+                [
+                    GrievanceEvent(
+                        id=uuid4(),
+                        tenant_id=tenant_id,
+                        grievance_id=grievance.id,
+                        from_status="RESOLVED",
+                        to_status="VERIFIED_CLOSED",
+                        actor_id=actor_id,
+                        note="; ".join(note_parts),
+                        created_at=now,
+                    ),
+                    AuditLog(
+                        id=uuid4(),
+                        tenant_id=tenant_id,
+                        actor_id=actor_id,
+                        action="grievance.verify",
+                        entity_type="grievance",
+                        entity_id=grievance.id,
+                        before_json=before,
+                        after_json=_snapshot(grievance),
+                        created_at=now,
+                    ),
+                    SyncReceipt(
+                        id=uuid4(),
+                        tenant_id=tenant_id,
+                        client_uuid=idempotency_key,
+                        entity_type="grievance_verify",
+                        server_id=grievance.id,
+                        response_json=summary.model_dump(mode="json"),
+                        created_at=now,
+                    ),
+                ]
+            )
+            try:
+                await session.commit()
+                return summary, False
+            except IntegrityError:
+                await session.rollback()
+                replay = await self._find_receipt(
+                    session, tenant_id=tenant_id, client_uuid=idempotency_key
+                )
+                if replay is not None:
+                    return GrievanceSummaryResponse.model_validate(replay.response_json), True
+                raise
+
     async def update_status_with_audit(
         self,
         *,
@@ -623,13 +722,23 @@ class SqlAlchemyGrievanceRepository:
         grievance_id: UUID,
         payload: GrievanceStatusUpdateRequest,
     ) -> GrievanceSummaryResponse:
-        """Transition grievance status and record event + audit_log atomically."""
+        """Transition grievance status following the workflow matrix + audit_log."""
         async with self._session_factory() as session:
             grievance, lat, lon = await self._load_with_coords(
                 session, tenant_id=tenant_id, grievance_id=grievance_id
             )
             before = _snapshot(grievance)
             prev_status = grievance.status
+            allowed = ALLOWED_STATUS_TRANSITIONS.get(prev_status, frozenset())
+            if payload.to_status not in allowed:
+                raise ProblemDetailError(
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    title="Invalid Status Transition",
+                    detail=(
+                        f"Transition {prev_status} -> {payload.to_status} is not permitted."
+                    ),
+                    error_type="https://gramsetu.local/problems/invalid-status-transition",
+                )
             now = datetime.now(UTC)
             grievance.status = payload.to_status
             grievance.updated_at = now

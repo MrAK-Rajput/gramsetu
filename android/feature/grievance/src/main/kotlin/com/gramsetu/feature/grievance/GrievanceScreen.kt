@@ -77,6 +77,7 @@ fun GrievanceRoute(
                 onFeedbackCommentChange = viewModel::updateFeedbackComment,
                 onSubmitFeedback = viewModel::submitFeedback,
                 onCheckDuplicates = viewModel::checkSimilarGrievances,
+                onVerifyResolution = viewModel::verifyResolution,
             ),
     )
 }
@@ -409,7 +410,7 @@ private fun TrackComplaintsSection(
     }
     state.trackedResult?.let { tracked ->
         Spacer(modifier = Modifier.height(12.dp))
-        TrackedTimelineCard(tracked = tracked)
+        TrackedTimelineCard(tracked = tracked, state = state, actions = actions)
     }
     Spacer(modifier = Modifier.height(16.dp))
     Text(
@@ -452,7 +453,15 @@ private fun TrackComplaintsSection(
 }
 
 @Composable
-private fun TrackedTimelineCard(tracked: TrackedGrievanceResult) {
+private fun TrackedTimelineCard(
+    tracked: TrackedGrievanceResult,
+    state: GrievanceUiState,
+    actions: GrievanceActions,
+) {
+    val canVerifyOrReopen =
+        tracked.status == "RESOLVED" &&
+            tracked.id != null &&
+            (state.sessionMode is SessionMode.Resident || state.sessionMode is SessionMode.SahayakAssisted)
     Card(modifier = Modifier.fillMaxWidth().testTag("tracked_timeline_card")) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             Text(
@@ -466,6 +475,51 @@ private fun TrackedTimelineCard(tracked: TrackedGrievanceResult) {
                     style = MaterialTheme.typography.bodyLarge,
                 )
             }
+            if (state.statusFeedbackBanner != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = state.statusFeedbackBanner,
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.testTag("status_feedback_banner"),
+                )
+            }
+            if (canVerifyOrReopen) {
+                ResolvedTicketActions(
+                    grievanceId = tracked.id!!,
+                    state = state,
+                    actions = actions,
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun ResolvedTicketActions(
+    grievanceId: String,
+    state: GrievanceUiState,
+    actions: GrievanceActions,
+) {
+    Spacer(modifier = Modifier.height(12.dp))
+    Button(
+        onClick = { actions.onVerifyResolution(grievanceId) },
+        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("verify_resolution_btn"),
+    ) {
+        Text(text = stringResource(id = R.string.grievance_verify_resolution_btn))
+    }
+    Spacer(modifier = Modifier.height(8.dp))
+    OutlinedTextField(
+        value = state.reopenReasonInput,
+        onValueChange = actions.onReopenReasonChange,
+        label = { Text(text = stringResource(id = R.string.grievance_reopen_hint)) },
+        modifier = Modifier.fillMaxWidth().testTag("reopen_reason_input"),
+    )
+    Spacer(modifier = Modifier.height(6.dp))
+    OutlinedButton(
+        onClick = { actions.onSubmitReopen(grievanceId) },
+        enabled = state.reopenReasonInput.trim().length >= 3,
+        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("reopen_ticket_btn"),
+    ) {
+        Text(text = stringResource(id = R.string.grievance_reopen_btn))
     }
 }

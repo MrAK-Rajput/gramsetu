@@ -19,4 +19,10 @@ interface GrievanceTrackingRepository {
     ): Boolean
 
     suspend fun checkDuplicates(input: DuplicateCheckInput): List<DuplicateCandidate> = emptyList()
+
+    suspend fun verifyResolution(
+        grievanceId: String,
+        rating: Int = 5,
+        note: String? = null,
+    ): Boolean = false
 }

@@ -56,4 +56,5 @@ data class GrievanceActions(
     val onFeedbackCommentChange: (String) -> Unit,
     val onSubmitFeedback: (String) -> Unit,
     val onCheckDuplicates: () -> Unit = {},
+    val onVerifyResolution: (String) -> Unit = {},
 )

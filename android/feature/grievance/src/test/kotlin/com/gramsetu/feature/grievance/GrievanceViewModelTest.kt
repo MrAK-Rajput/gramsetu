@@ -150,6 +150,22 @@ class GrievanceViewModelTest {
             assertTrue(guestOutbox.savedInputs.isEmpty())
             assertEquals("GS-2026-00042", guestVm.uiState.value.trackedResult?.trackingId)
             collectGuest.cancel()
+
+            val verifyOutbox = FakeOutboxRepository()
+            val verifyVm =
+                createViewModel(
+                    session = SessionMode.Resident(sampleProfile("res-2", UserRole.RESIDENT)),
+                    outbox = verifyOutbox,
+                )
+            val collectVerify = backgroundScope.launch { verifyVm.uiState.collect() }
+            advanceUntilIdle()
+            verifyVm.lookupTrackingId("GS-2026-00099")
+            advanceUntilIdle()
+            verifyVm.verifyResolution("g-99")
+            advanceUntilIdle()
+            assertEquals("VERIFIED_CLOSED", verifyVm.uiState.value.trackedResult?.status)
+            assertEquals("Resolution verified & closed", verifyVm.uiState.value.statusFeedbackBanner)
+            collectVerify.cancel()
         }
 
     private fun createViewModel(
@@ -264,10 +280,11 @@ private class FakeOutboxRepository : OutboxRepository {
 private class FakeTrackingRepository : GrievanceTrackingRepository {
     override suspend fun trackByTrackingId(trackingId: String): TrackedGrievanceResult {
         return TrackedGrievanceResult(
+            id = "g-99",
             trackingId = trackingId,
             tenantId = "gp-1",
             category = "water",
-            status = "IN_PROGRESS",
+            status = "RESOLVED",
             priority = "normal",
             createdAtIso = "2026-12-09T10:00:00Z",
             updatedAtIso = "2026-12-09T11:00:00Z",
@@ -313,6 +330,12 @@ private class FakeTrackingRepository : GrievanceTrackingRepository {
             ),
         )
     }
+
+    override suspend fun verifyResolution(
+        grievanceId: String,
+        rating: Int,
+        note: String?,
+    ): Boolean = true
 }
 
 private class FakeOnboardingRepository(initialLang: LanguageCode) : OnboardingRepository {

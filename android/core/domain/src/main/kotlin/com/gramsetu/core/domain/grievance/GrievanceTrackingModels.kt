@@ -8,6 +8,7 @@ data class GrievanceTimelineEvent(
 )
 
 data class TrackedGrievanceResult(
+    val id: String? = null,
     val trackingId: String,
     val tenantId: String,
     val category: String,

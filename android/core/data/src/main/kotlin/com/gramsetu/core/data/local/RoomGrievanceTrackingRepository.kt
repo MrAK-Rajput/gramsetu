@@ -5,6 +5,7 @@ import com.gramsetu.core.data.remote.DuplicateCheckRequestDto
 import com.gramsetu.core.data.remote.GrievanceFeedbackRequestDto
 import com.gramsetu.core.data.remote.GrievanceReopenRequestDto
 import com.gramsetu.core.data.remote.GrievanceTrackingApi
+import com.gramsetu.core.data.remote.GrievanceVerifyRequestDto
 import com.gramsetu.core.data.security.EncryptedTokenStore
 import com.gramsetu.core.domain.grievance.DuplicateCandidate
 import com.gramsetu.core.domain.grievance.DuplicateCheckInput
@@ -29,6 +30,7 @@ class RoomGrievanceTrackingRepository
                 val resp = trackingApi.trackPublic(trackingId.trim().uppercase())
                 resp.body()?.takeIf { resp.isSuccessful }?.let { dto ->
                     TrackedGrievanceResult(
+                        id = dto.id,
                         trackingId = dto.trackingId,
                         tenantId = dto.tenantId,
                         category = dto.category,
@@ -116,6 +118,26 @@ class RoomGrievanceTrackingRepository
                     )
                 } ?: emptyList()
             }.getOrDefault(emptyList())
+        }
+
+        override suspend fun verifyResolution(
+            grievanceId: String,
+            rating: Int,
+            note: String?,
+        ): Boolean {
+            val bearer = resolveActiveBearer() ?: return false
+            return try {
+                val resp =
+                    trackingApi.verifyResolution(
+                        bearerToken = bearer,
+                        idempotencyKey = UuidV7.generate(),
+                        grievanceId = grievanceId,
+                        body = GrievanceVerifyRequestDto(rating = rating, note = note?.trim()),
+                    )
+                resp.isSuccessful
+            } catch (_: IOException) {
+                false
+            }
         }
 
         private suspend fun resolveActiveBearer(): String? {
