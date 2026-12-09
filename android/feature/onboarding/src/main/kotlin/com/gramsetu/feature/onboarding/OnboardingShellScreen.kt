@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.gramsetu.core.domain.model.LanguageCode
 import com.gramsetu.core.domain.model.SessionMode
+import com.gramsetu.core.domain.model.UserRole
 import com.gramsetu.core.ui.components.FreshnessTimestampLabel
 import com.gramsetu.core.ui.components.LargeActionButton
 import com.gramsetu.core.ui.components.SahayakSessionBanner
@@ -104,13 +105,19 @@ fun OnboardingShellScreen(
                 )
             }
             Spacer(modifier = Modifier.height(24.dp))
-            OnboardingActionButtons(actions = actions)
+            val showFieldMode =
+                sessionMode is SessionMode.Resident &&
+                    sessionMode.profile.role in setOf(UserRole.FIELD_WORKER, UserRole.OFFICIAL, UserRole.ADMIN)
+            OnboardingActionButtons(actions = actions, showFieldMode = showFieldMode)
         }
     }
 }
 
 @Composable
-private fun OnboardingActionButtons(actions: OnboardingShellActions) {
+private fun OnboardingActionButtons(
+    actions: OnboardingShellActions,
+    showFieldMode: Boolean,
+) {
     LargeActionButton(
         text = stringResource(id = R.string.onboarding_get_started),
         icon = Icons.AutoMirrored.Filled.ArrowForward,
@@ -129,6 +136,15 @@ private fun OnboardingActionButtons(actions: OnboardingShellActions) {
         modifier = Modifier.testTag("open_assistant_btn"),
     ) {
         Text(text = stringResource(id = R.string.onboarding_open_assistant))
+    }
+    if (showFieldMode) {
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = actions.onOpenFieldMode,
+            modifier = Modifier.testTag("open_field_mode_btn"),
+        ) {
+            Text(text = stringResource(id = R.string.onboarding_open_field_mode))
+        }
     }
     Spacer(modifier = Modifier.height(8.dp))
     OutlinedButton(onClick = actions.onSwitchProfile) {

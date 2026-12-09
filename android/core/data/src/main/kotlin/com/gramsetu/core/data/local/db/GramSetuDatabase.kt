@@ -16,8 +16,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CachedDirectoryEntity::class,
         CachedWorkEntity::class,
         CachedFeedEntity::class,
+        InspectionTaskLocalEntity::class,
+        InspectionReportLocalEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class GramSetuDatabase : RoomDatabase() {
@@ -30,6 +32,8 @@ abstract class GramSetuDatabase : RoomDatabase() {
     abstract fun deltaSyncDao(): DeltaSyncDao
 
     abstract fun hubDao(): HubDao
+
+    abstract fun inspectionDao(): InspectionDao
 
     companion object {
         val MIGRATION_1_2: Migration =
@@ -217,7 +221,61 @@ abstract class GramSetuDatabase : RoomDatabase() {
                 }
             }
 
+        val MIGRATION_5_6: Migration =
+            object : Migration(5, 6) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `inspection_task_local` (
+                            `id` TEXT NOT NULL,
+                            `tenant_id` TEXT NOT NULL,
+                            `assignee_id` TEXT NOT NULL,
+                            `title` TEXT NOT NULL,
+                            `checklist_json` TEXT NOT NULL,
+                            `completed_checklist_json` TEXT NOT NULL,
+                            `latitude` REAL,
+                            `longitude` REAL,
+                            `status` TEXT NOT NULL,
+                            `due_at_iso` TEXT,
+                            `updated_at_iso` TEXT NOT NULL,
+                            `fetched_at_epoch_ms` INTEGER NOT NULL,
+                            PRIMARY KEY(`id`)
+                        )
+                        """.trimIndent(),
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS " +
+                            "`index_inspection_task_local_tenant_id_assignee_id_updated_at_iso` " +
+                            "ON `inspection_task_local` (`tenant_id`, `assignee_id`, `updated_at_iso`)",
+                    )
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `inspection_report_local` (
+                            `client_uuid` TEXT NOT NULL,
+                            `task_id` TEXT NOT NULL,
+                            `tenant_id` TEXT NOT NULL,
+                            `author_id` TEXT NOT NULL,
+                            `notes` TEXT NOT NULL,
+                            `local_evidence_paths_json` TEXT NOT NULL,
+                            `evidence_asset_ids_json` TEXT NOT NULL,
+                            `checklist_completed_json` TEXT NOT NULL,
+                            `latitude` REAL,
+                            `longitude` REAL,
+                            `mark_completed` INTEGER NOT NULL,
+                            `sync_status` TEXT NOT NULL,
+                            `created_at_epoch_ms` INTEGER NOT NULL,
+                            PRIMARY KEY(`client_uuid`)
+                        )
+                        """.trimIndent(),
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_inspection_report_local_task_id_created_at_epoch_ms` " +
+                            "ON `inspection_report_local` (`task_id`, `created_at_epoch_ms`)",
+                    )
+                }
+            }
+
         fun <T : RoomDatabase> RoomDatabase.Builder<T>.addAllMigrations(): RoomDatabase.Builder<T> =
-            addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+            addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
     }
 }

@@ -1,0 +1,18 @@
+<resources>
+    <string name="field_title">Field Inspections</string>
+    <string name="field_sync_refresh">Sync Tasks</string>
+    <string name="field_restricted_notice">Field mode requires an active Field Worker or Official account.</string>
+    <string name="field_no_tasks">No inspection tasks cached on this device. Tap Sync Tasks when connected.</string>
+    <string name="field_back">Back</string>
+    <string name="field_select_task">Select Task</string>
+    <string name="field_checklist_title">Checklist</string>
+    <string name="field_notes_label">Inspection Notes</string>
+    <string name="field_attach_photo">Attach Photo Evidence</string>
+    <string name="field_attached_count">Attached photo paths: %1$d</string>
+    <string name="field_include_gps">Attach Field GPS Coordinates</string>
+    <string name="field_lat_label">Latitude</string>
+    <string name="field_lon_label">Longitude</string>
+    <string name="field_mark_completed">Mark Task Completed</string>
+    <string name="field_submit_offline">Save Offline Inspection</string>
+    <string name="field_recent_reports">Local Inspection Reports (%1$d)</string>
+</resources>

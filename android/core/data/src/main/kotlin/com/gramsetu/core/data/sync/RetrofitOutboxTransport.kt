@@ -1,6 +1,7 @@
 package com.gramsetu.core.data.sync
 
 import com.gramsetu.core.data.local.QueuedGrievancePayload
+import com.gramsetu.core.data.local.QueuedInspectionReportPayload
 import com.gramsetu.core.data.local.db.ProfileDao
 import com.gramsetu.core.data.media.MediaUploadManager
 import com.gramsetu.core.data.remote.GrievanceCreateDto
@@ -15,6 +16,7 @@ import com.gramsetu.core.domain.sync.OutboxEntityType
 import com.gramsetu.core.domain.sync.OutboxItem
 import com.gramsetu.core.domain.sync.OutboxTransport
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import retrofit2.Response
@@ -45,8 +47,8 @@ class RetrofitOutboxTransport
                     val bearer = "Bearer ${tokens.accessToken}"
                     when (item.entityType) {
                         OutboxEntityType.GRIEVANCE -> dispatchGrievance(bearer, item)
-                        OutboxEntityType.CONSENT, OutboxEntityType.INSPECTION_REPORT ->
-                            dispatchBatchItem(bearer, item)
+                        OutboxEntityType.CONSENT -> dispatchBatchItem(bearer, item, item.payloadJson)
+                        OutboxEntityType.INSPECTION_REPORT -> dispatchInspectionReport(bearer, item)
                     }
                 }
             return result
@@ -100,12 +102,46 @@ class RetrofitOutboxTransport
             }
         }
 
-        private suspend fun dispatchBatchItem(
+        private suspend fun dispatchInspectionReport(
             bearer: String,
             item: OutboxItem,
         ): OutboxDispatchResult {
             return try {
-                val payloadObj = json.parseToJsonElement(item.payloadJson).jsonObject
+                val payload = json.decodeFromString<QueuedInspectionReportPayload>(item.payloadJson)
+                val mediaResult = mediaUploadManager.ensureUploadedForInspectionReport(item.entityUuid)
+                val earlyFailure: OutboxDispatchResult? =
+                    when (mediaResult) {
+                        is MediaUploadResult.DeferredForWifi ->
+                            OutboxDispatchResult.TransientFailure(mediaResult.reason)
+                        is MediaUploadResult.Failed ->
+                            OutboxDispatchResult.TransientFailure(mediaResult.reason)
+                        is MediaUploadResult.Uploaded, null -> null
+                    }
+                if (earlyFailure != null) {
+                    earlyFailure
+                } else {
+                    val uploadedAssetId = (mediaResult as? MediaUploadResult.Uploaded)?.mediaAssetId
+                    val mergedEvidence =
+                        if (uploadedAssetId != null && uploadedAssetId !in payload.evidenceAssetIds) {
+                            payload.evidenceAssetIds + uploadedAssetId
+                        } else {
+                            payload.evidenceAssetIds
+                        }
+                    val enrichedJson = json.encodeToString(payload.copy(evidenceAssetIds = mergedEvidence))
+                    dispatchBatchItem(bearer, item, enrichedJson)
+                }
+            } catch (e: SerializationException) {
+                OutboxDispatchResult.PermanentFailure("Malformed queued payload: ${e.message}")
+            }
+        }
+
+        private suspend fun dispatchBatchItem(
+            bearer: String,
+            item: OutboxItem,
+            payloadJsonOverride: String = item.payloadJson,
+        ): OutboxDispatchResult {
+            return try {
+                val payloadObj = json.parseToJsonElement(payloadJsonOverride).jsonObject
                 val request =
                     SyncBatchRequestDto(
                         items =

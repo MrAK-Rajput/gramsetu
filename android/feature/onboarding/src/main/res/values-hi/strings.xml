@@ -52,4 +52,5 @@
     <string name="sync_cached_notices_count">कैश सूचनाएँ: %1$d</string>
     <string name="onboarding_open_grievance">शिकायत दर्ज / ट्रैक करें</string>
     <string name="onboarding_open_assistant">सहायक AI से पूछें</string>
+    <string name="onboarding_open_field_mode">फील्ड निरीक्षण</string>
 </resources>

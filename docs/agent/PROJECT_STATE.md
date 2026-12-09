@@ -1,9 +1,9 @@
 # Project State
-_Last updated: 2026-12-09 by Antigravity (T-072 complete)_
+_Last updated: 2026-12-09 by Antigravity (Phase 7 complete: T-070–T-073 done)_
 
-**Phase:** 7 — Web console & field mode (in progress: T-070–T-072 done; next T-073)
-**Code status:** `infra/`, `backend/` (Phases 1–6), `ai-service/` (Phase 6), `data/{seed,rag-corpus,golden-sets}/`, `android/` (Phases 2–6; `17.79 MB` arm64 APK), and `web-admin/` (`T-070`: Next.js TypeScript strict scaffold, multi-tenant staff JWT auth + RBAC shell, `web-admin` CI job) implemented.
-**Docs status:** v0.2 reconciled (`T-001`), `D-001`…`D-013` & `ADR-0007`…`ADR-0010` (`T-002`), Phases 1–6, and `T-070` documented.
+**Phase:** 7 — Web console & field mode complete (next Phase 8: `T-080`)
+**Code status:** `infra/`, `backend/` (Phases 1–7; `44 passed`), `ai-service/` (Phase 6; `7 passed`), `data/{seed,rag-corpus,golden-sets}/`, `android/` (Phases 2–7 incl. `:feature:field` & Room v6; `17.74 MB` arm64 APK), and `web-admin/` (Phase 7: auth, metrics, grievances, notices, verifier corpus console; `5 passed`) implemented.
+**Docs status:** v0.2 reconciled (`T-001`), `D-001`…`D-013` & `ADR-0007`…`ADR-0010` (`T-002`), and Phases 1–7 documented.
 
 ## Done
 - T-000 Repository bootstrap (docs, rules, workflows, skills, templates)
@@ -38,12 +38,13 @@ _Last updated: 2026-12-09 by Antigravity (T-072 complete)_
 - T-070 `web-admin/` Next.js (TypeScript strict) scaffold with multi-tenant `username + PIN` JWT login, `official`/`verifier`/`admin` RBAC tab guards, Vitest unit tests (`2 passed`), production build, and `web-admin` GitHub Actions CI job
 - T-071 Backend `GET /v1/admin/metrics` analytics endpoint (`42 passed`) + Web admin KPI Overview bar charts, filterable Grievance Dashboard, event timeline modal, Department/Priority assignment, and status workflow transitions (`3 passed` Vitest)
 - T-072 Backend scheme metadata & RAG corpus moderation API (`GET /v1/schemes`, `/v1/schemes/{id}`, `GET/POST /v1/admin/documents`, verifier-only `/v1/admin/documents/{id}/verify`, `43 passed` pytest) + Web admin Notice publishing/expiry console and Verifier-only Corpus approval UI (`5 passed` Vitest)
+- T-073 Backend field inspection endpoints (`GET /v1/inspections/tasks`, `POST /v1/admin/inspection-tasks`, idempotent `POST /v1/inspections/reports`, plus `POST /v1/sync/batch` `inspection_report` support; `44 passed` pytest), Room v6 `MIGRATION_5_6` (`inspection_task_local`, `inspection_report_local`), `MediaUploadManager` + `RetrofitOutboxTransport` evidence/sync pipeline, and Android `:feature:field` offline inspection UI (`17.74 MB` arm64 APK)
 
 ## In progress
 - (none)
 
 ## Next up
-- `T-073`: Field worker offline inspection tasks/evidence
+- `T-080`: Performance on 2 GB device (APK, cold start, memory/battery)
 
 ## Blockers
 - `ADR-0007`…`ADR-0010` await human PR `Accepted` sign-off; `T-020` requires CI gate + Android dependency approval.

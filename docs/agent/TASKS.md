@@ -48,7 +48,7 @@ Statuses: TODO · IN PROGRESS · BLOCKED · REVIEW · DONE. Take the top unblock
 - [x] T-070 Web admin scaffold + auth; add CI job — DONE
 - [x] T-071 Grievance dashboard, assignment, metrics — DONE
 - [x] T-072 Notice publishing + corpus verification workflow — DONE
-- [ ] T-073 Field worker offline inspection tasks/evidence — TODO
+- [x] T-073 Field worker offline inspection tasks/evidence — DONE
 
 ## Phase 8 — Evaluation and hardening
 - [ ] T-080 Performance on 2 GB device (APK, cold start, memory/battery) — TODO

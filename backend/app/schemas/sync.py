@@ -78,7 +78,7 @@ class ConsentCreateResponse(BaseModel):
 class SyncBatchItem(BaseModel):
     """One offline outbox item inside a batch sync call."""
 
-    entity_type: Literal["grievance", "consent"]
+    entity_type: Literal["grievance", "consent", "inspection_report"]
     client_uuid: UUID
     payload: dict[str, Any]
 

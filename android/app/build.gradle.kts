@@ -64,6 +64,7 @@ dependencies {
     implementation(project(":feature:hub"))
     implementation(project(":feature:grievance"))
     implementation(project(":feature:assistant"))
+    implementation(project(":feature:field"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

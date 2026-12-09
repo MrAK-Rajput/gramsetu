@@ -12,7 +12,9 @@ from pydantic import ValidationError
 from app.auth.roles import AUTHENTICATED_ROLES, GRIEVANCE_FILER_ROLES, Role
 from app.auth.schemas import AuthContext
 from app.core.errors import ProblemDetailError
+from app.repositories.inspection_repo import SqlAlchemyInspectionRepository
 from app.repositories.sync_repo import SqlAlchemySyncRepository
+from app.schemas.inspection import InspectionReportCreateRequest
 from app.schemas.sync import (
     ConsentCreateRequest,
     DeltaChangesResponse,
@@ -83,9 +85,11 @@ class SyncService:
         self,
         sync_repo: SqlAlchemySyncRepository,
         ai_client: AiServiceClient | None = None,
+        inspection_repo: SqlAlchemyInspectionRepository | None = None,
     ) -> None:
         self._sync_repo = sync_repo
         self._ai_client = ai_client
+        self._inspection_repo = inspection_repo
 
     async def _enrich_with_ai(
         self, payload: GrievanceCreateRequest
@@ -185,6 +189,31 @@ class SyncService:
                         created_at=created.created_at,
                     )
                 )
+            elif item.entity_type == "inspection_report":
+                if auth.role not in FIELD_TASK_ROLES or self._inspection_repo is None:
+                    raise ProblemDetailError(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        title="Forbidden",
+                        detail="Only field workers and officials can sync inspection reports.",
+                        error_type="https://gramsetu.local/problems/forbidden-role",
+                    )
+                report_req = self._parse_inspection_report_item(item.client_uuid, item.payload)
+                report_res, replayed = await self._inspection_repo.submit_report_idempotent(
+                    tenant_id=auth.tenant_id,
+                    author_id=auth.user_id,
+                    role=auth.role,
+                    payload=report_req,
+                )
+                results.append(
+                    SyncBatchResultItem(
+                        client_uuid=report_res.client_uuid,
+                        entity_type="inspection_report",
+                        server_id=report_res.id,
+                        replayed=replayed,
+                        server_tracking_id=report_res.task_status,
+                        created_at=report_res.created_at,
+                    )
+                )
             else:
                 consent_req = self._parse_consent_item(item.client_uuid, item.payload)
                 consent_res, replayed = await self._sync_repo.create_consent_idempotent(
@@ -240,6 +269,24 @@ class SyncService:
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 title="Invalid Batch Item",
                 detail=f"Invalid consent batch item {item_uuid}: {exc.errors()[0]['msg']}",
+                error_type="https://gramsetu.local/problems/invalid-batch-item",
+            ) from exc
+
+    def _parse_inspection_report_item(
+        self,
+        item_uuid: UUID,
+        raw_payload: dict[str, object],
+    ) -> InspectionReportCreateRequest:
+        merged = {**raw_payload, "client_uuid": str(item_uuid)}
+        try:
+            return InspectionReportCreateRequest.model_validate(merged)
+        except ValidationError as exc:
+            raise ProblemDetailError(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                title="Invalid Batch Item",
+                detail=(
+                    f"Invalid inspection_report batch item {item_uuid}: {exc.errors()[0]['msg']}"
+                ),
                 error_type="https://gramsetu.local/problems/invalid-batch-item",
             ) from exc
 

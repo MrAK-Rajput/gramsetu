@@ -52,4 +52,5 @@
     <string name="sync_cached_notices_count">Cached notices: %1$d</string>
     <string name="onboarding_open_grievance">File / Track Complaint</string>
     <string name="onboarding_open_assistant">Ask Sahayak AI</string>
+    <string name="onboarding_open_field_mode">Field Inspections</string>
 </resources>

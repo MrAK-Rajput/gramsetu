@@ -20,4 +20,5 @@ data class OnboardingShellActions(
     val onRefreshSync: () -> Unit = {},
     val onOpenGrievance: () -> Unit = {},
     val onOpenAssistant: () -> Unit = {},
+    val onOpenFieldMode: () -> Unit = {},
 )

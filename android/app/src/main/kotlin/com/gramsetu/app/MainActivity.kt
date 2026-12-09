@@ -24,6 +24,7 @@ import com.gramsetu.core.domain.repository.OutboxScheduler
 import com.gramsetu.core.domain.repository.SessionRepository
 import com.gramsetu.core.ui.theme.GramSetuTheme
 import com.gramsetu.feature.assistant.AssistantRoute
+import com.gramsetu.feature.field.FieldRoute
 import com.gramsetu.feature.grievance.GrievanceRoute
 import com.gramsetu.feature.hub.PanchayatHubRoute
 import com.gramsetu.feature.onboarding.LanguageOnboardingRoute
@@ -134,6 +135,9 @@ class MainActivity : AppCompatActivity() {
                     onOpenGrievance = { navController.navigate("grievance") },
                 )
             }
+            composable("field") {
+                FieldRoute(onBack = { navController.popBackStack() })
+            }
         }
     }
 
@@ -185,6 +189,7 @@ class MainActivity : AppCompatActivity() {
                     onContinue = { navController.navigate("hub") },
                     onOpenGrievance = { navController.navigate("grievance") },
                     onOpenAssistant = { navController.navigate("assistant") },
+                    onOpenFieldMode = { navController.navigate("field") },
                     onRefreshSync = {
                         lifecycleScope.launch {
                             outboxScheduler.scheduleImmediateOrWhenOnline()

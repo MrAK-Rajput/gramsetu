@@ -83,6 +83,12 @@ interface OutboxDao {
         assetIdsJson: String,
     )
 
+    @Query("UPDATE inspection_report_local SET sync_status = :syncStatus WHERE client_uuid = :clientUuid")
+    suspend fun updateInspectionReportSyncStatus(
+        clientUuid: String,
+        syncStatus: String,
+    )
+
     @Transaction
     suspend fun insertGrievanceWithOutbox(
         grievance: GrievanceLocalEntity,
@@ -100,6 +106,7 @@ interface OutboxDao {
     ) {
         updateOutboxState(outboxId, "SYNCING")
         updateGrievanceSyncStatus(entityUuid, "SYNCING", nowEpochMs)
+        updateInspectionReportSyncStatus(entityUuid, "SYNCING")
     }
 
     @Transaction
@@ -111,12 +118,14 @@ interface OutboxDao {
     ) {
         updateOutboxState(outboxId, "SERVER_ACKNOWLEDGED")
         markGrievanceAcknowledged(entityUuid, trackingId, nowEpochMs)
+        updateInspectionReportSyncStatus(entityUuid, "SERVER_ACKNOWLEDGED")
     }
 
     @Transaction
     suspend fun markRetry(update: OutboxRetryUpdate) {
         markOutboxRetry(update.outboxId, update.attempts, update.nextRetryAt, update.error)
         updateGrievanceSyncStatus(update.entityUuid, "FAILED_RETRY", update.nowEpochMs)
+        updateInspectionReportSyncStatus(update.entityUuid, "FAILED_RETRY")
     }
 }
 

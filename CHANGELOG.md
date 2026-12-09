@@ -33,6 +33,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - `web-admin/` Next.js (TypeScript strict) Panchayat console scaffold with multi-tenant staff JWT authentication, RBAC navigation guards, Vitest test suite, and CI job (`T-070`).
 - Tenant-isolated `GET /v1/admin/metrics` analytics API and `web-admin` Grievance Dashboard with filterable queue, event timeline modal, department/priority assignment, workflow status transitions, and KPI charts (`T-071`).
 - Scheme corpus moderation API (`GET /v1/schemes`, `GET/POST /v1/admin/documents`, verifier-only `/v1/admin/documents/{id}/verify`) and `web-admin` Notice publishing/expiry + Corpus Verification console (`T-072`).
+- Field worker offline inspection mode across backend (`/v1/inspections/tasks`, `/v1/inspections/reports`, `/v1/admin/inspection-tasks`, `POST /v1/sync/batch` `inspection_report` support), Room v6 migration (`MIGRATION_5_6`), outbox/media evidence pipeline, and Android `:feature:field` (`17.74 MB` arm64 APK) (`T-073`).
 
 ### Changed
 - Reconciled product, architecture, dev, testing, and task docs against project synopsis and confirmed *(proposed)* defaults (`T-001`).

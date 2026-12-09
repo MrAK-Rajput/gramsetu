@@ -4,6 +4,7 @@ import com.gramsetu.core.data.local.DataStoreOnboardingRepository
 import com.gramsetu.core.data.local.DataStoreSessionRepository
 import com.gramsetu.core.data.local.RoomConsentRepository
 import com.gramsetu.core.data.local.RoomDeltaSyncRepository
+import com.gramsetu.core.data.local.RoomFieldInspectionRepository
 import com.gramsetu.core.data.local.RoomGrievanceTrackingRepository
 import com.gramsetu.core.data.local.RoomHubRepository
 import com.gramsetu.core.data.local.RoomOutboxRepository
@@ -14,6 +15,7 @@ import com.gramsetu.core.data.sync.WorkManagerOutboxScheduler
 import com.gramsetu.core.domain.repository.ActiveBearerTokenProvider
 import com.gramsetu.core.domain.repository.ConsentRepository
 import com.gramsetu.core.domain.repository.DeltaSyncRepository
+import com.gramsetu.core.domain.repository.FieldInspectionRepository
 import com.gramsetu.core.domain.repository.GrievanceTrackingRepository
 import com.gramsetu.core.domain.repository.HubRepository
 import com.gramsetu.core.domain.repository.OnboardingRepository
@@ -74,4 +76,8 @@ abstract class DataModule {
     @Binds
     @Singleton
     abstract fun bindActiveBearerTokenProvider(impl: RoomActiveBearerTokenProvider): ActiveBearerTokenProvider
+
+    @Binds
+    @Singleton
+    abstract fun bindFieldInspectionRepository(impl: RoomFieldInspectionRepository): FieldInspectionRepository
 }

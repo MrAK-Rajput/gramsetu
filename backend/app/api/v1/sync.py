@@ -23,6 +23,7 @@ def get_sync_service(request: Request) -> SyncService:
     return SyncService(
         sync_repo=request.app.state.sync_repo,
         ai_client=getattr(request.app.state, "ai_client", None),
+        inspection_repo=getattr(request.app.state, "inspection_repo", None),
     )
 
 

@@ -56,23 +56,56 @@ class MediaUploadManager
             isWifiConnected: Boolean = true,
         ): MediaUploadResult? {
             val row = database.outboxDao().getGrievance(clientUuid)?.toDomain(json)
-            val persisted = row?.mediaAssetIds.orEmpty()
-            val localPaths = row?.localMediaPaths.orEmpty()
+            return ensureUploadedMedia(
+                clientUuid = clientUuid,
+                persistedIds = row?.mediaAssetIds.orEmpty(),
+                localPaths = row?.localMediaPaths.orEmpty(),
+                isGrievance = true,
+                isWifiConnected = isWifiConnected,
+            )
+        }
+
+        suspend fun ensureUploadedForInspectionReport(
+            clientUuid: String,
+            isWifiConnected: Boolean = true,
+        ): MediaUploadResult? {
+            val row = database.inspectionDao().getReport(clientUuid)?.toDomain(json)
+            return ensureUploadedMedia(
+                clientUuid = clientUuid,
+                persistedIds = row?.evidenceAssetIds.orEmpty(),
+                localPaths = row?.localEvidencePaths.orEmpty(),
+                isGrievance = false,
+                isWifiConnected = isWifiConnected,
+            )
+        }
+
+        private suspend fun ensureUploadedMedia(
+            clientUuid: String,
+            persistedIds: List<String>,
+            localPaths: List<String>,
+            isGrievance: Boolean,
+            isWifiConnected: Boolean,
+        ): MediaUploadResult? {
             val result: MediaUploadResult? =
                 when {
-                    persisted.isNotEmpty() -> MediaUploadResult.Uploaded(persisted.first(), "persisted")
+                    persistedIds.isNotEmpty() -> MediaUploadResult.Uploaded(persistedIds.first(), "persisted")
                     localPaths.isEmpty() -> null
                     else -> {
                         val firstPath = localPaths.first()
-                        val isImage = firstPath.endsWith(".jpg") || firstPath.endsWith(".jpeg")
+                        val isImage =
+                            firstPath.endsWith(".jpg", ignoreCase = true) ||
+                                firstPath.endsWith(".jpeg", ignoreCase = true)
                         val mime = if (isImage) "image/jpeg" else "audio/aac"
-                        uploadMediaForGrievance(
-                            MediaUploadRequest(
-                                clientUuid = clientUuid,
-                                localFilePath = firstPath,
-                                mimeType = mime,
-                                isWifiConnected = isWifiConnected,
-                            ),
+                        performUpload(
+                            request =
+                                MediaUploadRequest(
+                                    clientUuid = clientUuid,
+                                    localFilePath = firstPath,
+                                    mimeType = mime,
+                                    isWifiConnected = isWifiConnected,
+                                ),
+                            existingIds = persistedIds,
+                            isGrievance = isGrievance,
                         )
                     }
                 }
@@ -82,6 +115,7 @@ class MediaUploadManager
         private suspend fun performUpload(
             request: MediaUploadRequest,
             existingIds: List<String>,
+            isGrievance: Boolean = true,
         ): MediaUploadResult {
             val media = prepareMedia(File(request.localFilePath), request.mimeType)
             val result: MediaUploadResult =
@@ -94,7 +128,7 @@ class MediaUploadManager
                 ) {
                     MediaUploadResult.DeferredForWifi("Large media (> 1 MB) deferred until Wi-Fi")
                 } else {
-                    presignAndPut(request.clientUuid, media, existingIds)
+                    presignAndPut(request.clientUuid, media, existingIds, isGrievance)
                 }
             return result
         }
@@ -116,6 +150,7 @@ class MediaUploadManager
             clientUuid: String,
             media: CompressedMedia,
             existingIds: List<String>,
+            isGrievance: Boolean = true,
         ): MediaUploadResult {
             val activeProfile = database.profileDao().getActive()
             val tokens = activeProfile?.let { tokenStore.getTokens(it.id) }
@@ -123,7 +158,7 @@ class MediaUploadManager
                 if (tokens == null) {
                     MediaUploadResult.Failed("Missing active profile authentication token")
                 } else {
-                    executePresignedUpload(clientUuid, "Bearer ${tokens.accessToken}", media, existingIds)
+                    executePresignedUpload(clientUuid, "Bearer ${tokens.accessToken}", media, existingIds, isGrievance)
                 }
             return outcome
         }
@@ -133,6 +168,7 @@ class MediaUploadManager
             bearer: String,
             media: CompressedMedia,
             existingIds: List<String>,
+            isGrievance: Boolean,
         ): MediaUploadResult {
             return try {
                 val presignResp =
@@ -150,7 +186,7 @@ class MediaUploadManager
                 if (!presignResp.isSuccessful || body == null) {
                     MediaUploadResult.Failed("Presign failed: HTTP ${presignResp.code()}")
                 } else {
-                    putToObjectStorage(clientUuid, body, media, existingIds)
+                    putToObjectStorage(clientUuid, body, media, existingIds, isGrievance)
                 }
             } catch (e: IOException) {
                 MediaUploadResult.Failed("Network error: ${e.message ?: "I/O failure"}")
@@ -162,6 +198,7 @@ class MediaUploadManager
             target: MediaUploadUrlResponseDto,
             media: CompressedMedia,
             existingIds: List<String>,
+            isGrievance: Boolean,
         ): MediaUploadResult {
             val putRequest =
                 Request.Builder()
@@ -176,11 +213,19 @@ class MediaUploadManager
             val result: MediaUploadResult =
                 if (putCode in HTTP_SUCCESS_RANGE) {
                     val updatedIds = existingIds + target.mediaAssetId
-                    database.outboxDao().updateGrievanceMediaAssetIds(
-                        clientUuid = clientUuid,
-                        mediaAssetIdsJson = GrievanceLocalEntity.encodeList(updatedIds, json),
-                        updatedAt = System.currentTimeMillis(),
-                    )
+                    val encodedIds = GrievanceLocalEntity.encodeList(updatedIds, json)
+                    if (isGrievance) {
+                        database.outboxDao().updateGrievanceMediaAssetIds(
+                            clientUuid = clientUuid,
+                            mediaAssetIdsJson = encodedIds,
+                            updatedAt = System.currentTimeMillis(),
+                        )
+                    } else {
+                        database.inspectionDao().updateReportEvidenceAssets(
+                            clientUuid = clientUuid,
+                            assetIdsJson = encodedIds,
+                        )
+                    }
                     MediaUploadResult.Uploaded(
                         mediaAssetId = target.mediaAssetId,
                         objectKey = target.objectKey,
