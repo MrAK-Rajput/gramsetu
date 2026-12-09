@@ -19,10 +19,14 @@ from app.models.core import (
     Grievance,
     GrievanceEmbedding,
     GrievanceEvent,
+    Notice,
+    SchemeDocument,
     SyncReceipt,
     User,
 )
 from app.schemas.grievance import (
+    AdminMetricsResponse,
+    DepartmentSummaryItem,
     DuplicateCandidateItem,
     DuplicateCheckRequest,
     DuplicateCheckResponse,
@@ -160,6 +164,83 @@ class SqlAlchemyGrievanceRepository:
                     Department.tenant_id == tenant_id,
                     Department.name == department_name,
                 )
+            )
+
+    async def get_admin_metrics(self, *, tenant_id: UUID) -> AdminMetricsResponse:
+        """Compute tenant-scoped grievance counts, resolution time, notices, and departments."""
+        now = datetime.now(UTC)
+        async with self._session_factory() as session:
+            grievances = (
+                await session.scalars(
+                    select(Grievance).where(Grievance.tenant_id == tenant_id)
+                )
+            ).all()
+            by_status: dict[str, int] = {}
+            by_category: dict[str, int] = {}
+            resolution_hours: list[float] = []
+            resolved_count = 0
+            verified_closed_count = 0
+
+            for g in grievances:
+                by_status[g.status] = by_status.get(g.status, 0) + 1
+                by_category[g.category] = by_category.get(g.category, 0) + 1
+                if g.status == "RESOLVED":
+                    resolved_count += 1
+                elif g.status == "VERIFIED_CLOSED":
+                    verified_closed_count += 1
+                if g.status in {"RESOLVED", "VERIFIED_CLOSED"}:
+                    delta_hours = max(0.0, (g.updated_at - g.created_at).total_seconds() / 3600.0)
+                    resolution_hours.append(delta_hours)
+
+            total = len(grievances)
+            open_count = total - resolved_count - verified_closed_count
+            avg_hours = (
+                round(sum(resolution_hours) / len(resolution_hours), 2)
+                if resolution_hours
+                else None
+            )
+
+            active_notices = (
+                await session.scalar(
+                    select(func.count(Notice.id)).where(
+                        Notice.tenant_id == tenant_id,
+                        Notice.status == "published",
+                        Notice.publish_at <= now,
+                        or_(Notice.expires_at.is_(None), Notice.expires_at > now),
+                    )
+                )
+                or 0
+            )
+            pending_docs = (
+                await session.scalar(
+                    select(func.count(SchemeDocument.id)).where(
+                        SchemeDocument.status == "pending"
+                    )
+                )
+                or 0
+            )
+            depts = (
+                await session.scalars(
+                    select(Department)
+                    .where(Department.tenant_id == tenant_id)
+                    .order_by(Department.name.asc())
+                )
+            ).all()
+            return AdminMetricsResponse(
+                tenant_id=tenant_id,
+                total_grievances=total,
+                open_grievances=open_count,
+                resolved_grievances=resolved_count,
+                verified_closed_grievances=verified_closed_count,
+                avg_resolution_hours=avg_hours,
+                by_status=by_status,
+                by_category=by_category,
+                active_notices=int(active_notices),
+                pending_corpus_documents=int(pending_docs),
+                departments=[
+                    DepartmentSummaryItem(id=d.id, name=d.name, contact=d.contact) for d in depts
+                ],
+                server_time=now,
             )
 
     async def find_duplicate_candidates(

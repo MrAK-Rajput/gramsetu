@@ -205,3 +205,28 @@ class GrievanceVerifyRequest(BaseModel):
 
     rating: int | None = Field(default=5, ge=1, le=5)
     note: str | None = Field(default=None, max_length=1000)
+
+
+class DepartmentSummaryItem(BaseModel):
+    """Panchayat department entry returned inside admin analytics/routing payloads."""
+
+    id: UUID
+    name: str
+    contact: str
+
+
+class AdminMetricsResponse(BaseModel):
+    """Tenant-scoped Panchayat analytics summary for the web admin console."""
+
+    tenant_id: UUID
+    total_grievances: int
+    open_grievances: int
+    resolved_grievances: int
+    verified_closed_grievances: int
+    avg_resolution_hours: float | None = None
+    by_status: dict[str, int]
+    by_category: dict[str, int]
+    active_notices: int
+    pending_corpus_documents: int
+    departments: list[DepartmentSummaryItem]
+    server_time: datetime

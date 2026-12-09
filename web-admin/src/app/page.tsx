@@ -2,7 +2,9 @@
 
 import React, { useState } from "react";
 import { ConsoleShell, type ConsoleTab } from "@/components/ConsoleShell";
+import { GrievanceDashboard } from "@/components/GrievanceDashboard";
 import { LoginPanel } from "@/components/LoginPanel";
+import { MetricsOverview } from "@/components/MetricsOverview";
 import { useAdminAuth } from "@/lib/auth-context";
 
 export default function AdminHomePage() {
@@ -23,13 +25,8 @@ export default function AdminHomePage() {
 
   return (
     <ConsoleShell activeTab={activeTab} onSelectTab={setActiveTab}>
-      <section className="card">
-        <h2>Welcome, {session.profile.display_name}</h2>
-        <p className="muted">
-          Tenant ID: <code>{session.tenantId}</code> · Role: <strong>{session.role}</strong>
-        </p>
-        <p>Use the navigation tabs above to manage grievances, notices, and verified RAG sources.</p>
-      </section>
+      {activeTab === "overview" && <MetricsOverview />}
+      {activeTab === "grievances" && <GrievanceDashboard />}
     </ConsoleShell>
   );
 }

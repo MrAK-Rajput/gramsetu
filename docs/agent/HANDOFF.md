@@ -1,12 +1,12 @@
 # Handoff (overwrite at the end of every session)
 - **Date:** 2026-12-09
 - **Agent/tool:** Antigravity
-- **Task:** T-070 (Web admin scaffold, multi-tenant staff JWT auth, RBAC shell & CI job)
-- **Branch:** feature/T-070-web-admin-scaffold (stacked on feature/T-064-golden-sets-eval)
-- **Done:** Scaffolded `web-admin/` (Next.js 15, React 19, TypeScript strict, ESLint, Vitest + Testing Library), implemented tenant-scoped `/v1/auth/login` + `/v1/me` staff RBAC guard (`official`, `verifier`, `admin`), and added `web-admin` job to `.github/workflows/ci.yml`.
-- **Files changed:** `web-admin/**`, `.github/workflows/ci.yml`, `AGENTS.md`, `docs/**`, `CHANGELOG.md`.
-- **Tests run:** `cd web-admin; pnpm test; pnpm lint; pnpm build` (`2 passed in 2.14s`, 0 lint/ts errors, Next.js production build succeeded).
-- **Next:** Start `T-071` (`feature/T-071-web-grievance-metrics`): Backend `GET /v1/admin/metrics` + Web admin grievance table, filters, timeline modal, assignment, status transition, and analytics bar charts.
+- **Task:** T-071 (Grievance dashboard, assignment, workflow transitions & admin metrics)
+- **Branch:** feature/T-071-web-grievance-metrics (stacked on feature/T-070-web-admin-scaffold)
+- **Done:** Implemented tenant-scoped `GET /v1/admin/metrics` (`official`/`verifier`/`admin`), added `MetricsOverview` KPI cards and distribution bars plus `GrievanceDashboard` (status/category filters, event timeline drawer, department/priority assignment, and status workflow transitions) in `web-admin/`.
+- **Files changed:** `.gitignore`, `backend/app/{api/v1/grievances,repositories/grievance_repo,schemas/grievance,services/grievance_service}.py`, `backend/tests/test_admin_metrics.py`, `web-admin/src/{app/page,components/{MetricsOverview,GrievanceDashboard},lib/{types,api-client},test/grievance-dashboard.test}.ts*`, `docs/**`, `CHANGELOG.md`.
+- **Tests run:** `cd backend; uv run ruff check .; uv run mypy .; uv run pytest -v` (`42 passed in 94.55s`); `cd web-admin; pnpm test; pnpm lint; pnpm build` (`3 passed in 1.87s`, 0 lint/ts errors, Next.js production build succeeded).
+- **Next:** Start `T-072` (`feature/T-072-notices-and-corpus-verification`): Backend scheme corpus workflow (`/v1/schemes`, `/v1/admin/documents`, `verifier`-only `/v1/admin/documents/{id}/verify`) + Web admin Notice publishing & Corpus verification UI.
 - **Open questions:** Confirm PR merges for completed branches.
 - **Known issues:** None.
 ## Template for next handoff

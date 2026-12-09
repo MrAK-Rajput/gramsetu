@@ -47,3 +47,61 @@ export interface ProblemDetail {
   detail?: string;
   status?: number;
 }
+
+export interface DepartmentSummaryItem {
+  id: string;
+  name: string;
+  contact: string;
+}
+
+export interface AdminMetrics {
+  tenant_id: string;
+  total_grievances: number;
+  open_grievances: number;
+  resolved_grievances: number;
+  verified_closed_grievances: number;
+  avg_resolution_hours: number | null;
+  by_status: Record<string, number>;
+  by_category: Record<string, number>;
+  active_notices: number;
+  pending_corpus_documents: number;
+  departments: DepartmentSummaryItem[];
+  server_time: string;
+}
+
+export interface GrievanceSummary {
+  id: string;
+  tracking_id: string;
+  client_uuid: string;
+  tenant_id: string;
+  reporter_id: string;
+  channel: string;
+  category: string;
+  department_id: string | null;
+  description: string;
+  status: string;
+  priority: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface GrievanceListResponse {
+  items: GrievanceSummary[];
+  server_time: string;
+}
+
+export interface GrievanceEventItem {
+  id: string;
+  grievance_id: string;
+  from_status: string | null;
+  to_status: string;
+  actor_id: string;
+  note: string | null;
+  created_at: string;
+}
+
+export interface GrievanceEventListResponse {
+  grievance_id: string;
+  tracking_id: string;
+  events: GrievanceEventItem[];
+}

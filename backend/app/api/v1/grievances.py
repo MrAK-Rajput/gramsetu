@@ -9,6 +9,7 @@ from app.auth.dependencies import require_roles
 from app.auth.roles import OFFICIAL_ROLES, Role
 from app.auth.schemas import AuthContext
 from app.schemas.grievance import (
+    AdminMetricsResponse,
     DuplicateCheckRequest,
     DuplicateCheckResponse,
     GrievanceAssignRequest,
@@ -232,3 +233,12 @@ async def update_grievance_status(
     return await service.update_status(
         auth=auth, grievance_id=grievance_id, payload=payload
     )
+
+
+@router.get("/admin/metrics", response_model=AdminMetricsResponse)
+async def get_admin_metrics(
+    auth: Annotated[AuthContext, Depends(require_roles(*OFFICIAL_ROLES, Role.VERIFIER))],
+    service: Annotated[GrievanceService, Depends(get_grievance_service)],
+) -> AdminMetricsResponse:
+    """Return tenant-scoped grievance counts, resolution time, notices, and departments."""
+    return await service.get_metrics(auth=auth)

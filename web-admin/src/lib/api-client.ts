@@ -1,4 +1,13 @@
-import type { MeProfile, ProblemDetail, TenantSummary, TokenResponse } from "./types";
+import type {
+  AdminMetrics,
+  GrievanceEventListResponse,
+  GrievanceListResponse,
+  GrievanceSummary,
+  MeProfile,
+  ProblemDetail,
+  TenantSummary,
+  TokenResponse,
+} from "./types";
 
 const DEFAULT_API_BASE = "http://localhost:8000";
 
@@ -73,4 +82,54 @@ export async function loginWithPin(payload: {
 
 export async function fetchMe(token: string): Promise<MeProfile> {
   return apiRequest<MeProfile>("/v1/me", { token });
+}
+
+export async function fetchAdminMetrics(token: string): Promise<AdminMetrics> {
+  return apiRequest<AdminMetrics>("/v1/admin/metrics", { token });
+}
+
+export async function fetchGrievances(
+  token: string,
+  filters: { status?: string; category?: string } = {},
+): Promise<GrievanceListResponse> {
+  const params = new URLSearchParams();
+  if (filters.status) {
+    params.set("status_filter", filters.status);
+  }
+  if (filters.category) {
+    params.set("category", filters.category);
+  }
+  const qs = params.toString();
+  return apiRequest<GrievanceListResponse>(qs ? `/v1/grievances?${qs}` : "/v1/grievances", { token });
+}
+
+export async function fetchGrievanceEvents(
+  token: string,
+  grievanceId: string,
+): Promise<GrievanceEventListResponse> {
+  return apiRequest<GrievanceEventListResponse>(`/v1/grievances/${grievanceId}/events`, { token });
+}
+
+export async function assignGrievance(
+  token: string,
+  grievanceId: string,
+  payload: { department_id?: string | null; priority?: string | null; note?: string | null },
+): Promise<GrievanceSummary> {
+  return apiRequest<GrievanceSummary>(`/v1/admin/grievances/${grievanceId}/assign`, {
+    method: "POST",
+    token,
+    body: payload,
+  });
+}
+
+export async function updateGrievanceStatus(
+  token: string,
+  grievanceId: string,
+  payload: { to_status: string; note?: string | null },
+): Promise<GrievanceSummary> {
+  return apiRequest<GrievanceSummary>(`/v1/admin/grievances/${grievanceId}/status`, {
+    method: "POST",
+    token,
+    body: payload,
+  });
 }

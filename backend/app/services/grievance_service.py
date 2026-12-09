@@ -5,11 +5,12 @@ from uuid import UUID
 
 from fastapi import status
 
-from app.auth.roles import GRIEVANCE_FILER_ROLES, OFFICIAL_ROLES
+from app.auth.roles import GRIEVANCE_FILER_ROLES, OFFICIAL_ROLES, Role
 from app.auth.schemas import AuthContext
 from app.core.errors import ProblemDetailError
 from app.repositories.grievance_repo import SqlAlchemyGrievanceRepository
 from app.schemas.grievance import (
+    AdminMetricsResponse,
     DuplicateCheckRequest,
     DuplicateCheckResponse,
     GrievanceAssignRequest,
@@ -230,6 +231,17 @@ class GrievanceService:
             grievance_id=grievance_id,
             payload=payload,
         )
+
+    async def get_metrics(self, *, auth: AuthContext) -> AdminMetricsResponse:
+        """Return tenant-scoped analytics metrics for official, verifier, or admin."""
+        if auth.user_id is None or auth.role not in (*OFFICIAL_ROLES, Role.VERIFIER):
+            raise ProblemDetailError(
+                status_code=status.HTTP_403_FORBIDDEN,
+                title="Forbidden",
+                detail="Staff role required to view Gram Panchayat analytics.",
+                error_type="https://gramsetu.local/problems/forbidden-role",
+            )
+        return await self._repo.get_admin_metrics(tenant_id=auth.tenant_id)
 
     def _require_reader(self, auth: AuthContext) -> UUID:
         if auth.user_id is None or auth.role not in GRIEVANCE_READ_ROLES:
