@@ -10,6 +10,8 @@ from app.auth.roles import OFFICIAL_ROLES, Role
 from app.auth.schemas import AuthContext
 from app.schemas.grievance import (
     GrievanceAssignRequest,
+    GrievanceClassifyRequest,
+    GrievanceClassifyResponse,
     GrievanceEventListResponse,
     GrievanceEventResponse,
     GrievanceFeedbackRequest,
@@ -59,6 +61,16 @@ async def create_grievance(
         response.status_code = status.HTTP_200_OK
         response.headers["X-Idempotent-Replay"] = "true"
     return result
+
+
+@router.post("/grievances/classify", response_model=GrievanceClassifyResponse)
+async def classify_grievance_preview(
+    payload: GrievanceClassifyRequest,
+    auth: Annotated[AuthContext, Depends(require_roles(*GRIEVANCE_READ_ROLES))],
+    service: Annotated[GrievanceService, Depends(get_grievance_service)],
+) -> GrievanceClassifyResponse:
+    """Deterministically classify complaint text and resolve tenant department."""
+    return await service.classify_preview(auth=auth, description=payload.description)
 
 
 @router.get("/grievances", response_model=GrievanceListResponse)

@@ -131,3 +131,22 @@ class GrievanceStatusUpdateRequest(BaseModel):
 
     to_status: GrievanceStatus
     note: str | None = Field(default=None, max_length=1000)
+
+
+class GrievanceClassifyRequest(BaseModel):
+    """Input text for deterministic Phase 5 grievance categorization preview."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    description: str = Field(min_length=3, max_length=4000)
+
+
+class GrievanceClassifyResponse(BaseModel):
+    """Deterministic classification result with recommended department mapping."""
+
+    category: str
+    confidence: float
+    department_id: UUID | None = None
+    department_name: str
+    matched_rules: list[str]
+    classifier_version: str

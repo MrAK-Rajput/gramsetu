@@ -22,6 +22,7 @@ Base path `/v1`. JSON over HTTPS. Auth: OAuth2/JWT bearer (including browse-only
 | | POST `/grievances/{id}/reopen`, `/feedback` | owner, sahayak (with consent) | Idempotent; returns ticket to active queue on reopen |
 | | POST `/admin/grievances/{id}/assign`, `/status` | official, admin | Audit-logged |
 | | POST `/grievances/duplicate-check` | resident, sahayak | Returns likely duplicates (PostGIS + cosine; text-only fallback if GPS omitted) |
+| | POST `/grievances/classify` | resident, sahayak, field_worker, official, admin | Deterministic Phase 5 Hindi/English category & department routing preview |
 | Media | POST `/media/upload-url` | resident, sahayak, field_worker, official, admin | Presigned upload with MIME/size caps; guests denied |
 | Sync | POST `/sync/batch`, GET `/sync/changes` | resident+ (GET changes also guest for public resources) | See SYNC_PROTOCOL.md |
 | Inspections | GET `/inspections/tasks`, POST `/inspections/reports` | field_worker | Idempotent report submission |

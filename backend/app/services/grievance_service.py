@@ -11,6 +11,7 @@ from app.core.errors import ProblemDetailError
 from app.repositories.grievance_repo import SqlAlchemyGrievanceRepository
 from app.schemas.grievance import (
     GrievanceAssignRequest,
+    GrievanceClassifyResponse,
     GrievanceEventListResponse,
     GrievanceEventResponse,
     GrievanceFeedbackRequest,
@@ -20,6 +21,7 @@ from app.schemas.grievance import (
     GrievanceSummaryResponse,
     PublicGrievanceTrackingResponse,
 )
+from app.services.classifier_service import classify_grievance_text
 
 GRIEVANCE_READ_ROLES = (*GRIEVANCE_FILER_ROLES, *OFFICIAL_ROLES)
 
@@ -75,6 +77,25 @@ class GrievanceService:
     async def track_public(self, *, tracking_id: str) -> PublicGrievanceTrackingResponse:
         """Return PII-free public status timeline by human-readable tracking_id."""
         return await self._repo.track_public_by_tracking_id(tracking_id=tracking_id)
+
+    async def classify_preview(
+        self, *, auth: AuthContext, description: str
+    ) -> GrievanceClassifyResponse:
+        """Predict grievance category deterministically and resolve target department."""
+        self._require_reader(auth)
+        prediction = classify_grievance_text(description)
+        department_id = await self._repo.find_department_id_by_name(
+            tenant_id=auth.tenant_id,
+            department_name=prediction.department_name,
+        )
+        return GrievanceClassifyResponse(
+            category=prediction.category,
+            confidence=prediction.confidence,
+            department_id=department_id,
+            department_name=prediction.department_name,
+            matched_rules=prediction.matched_rules,
+            classifier_version=prediction.classifier_version,
+        )
 
     async def reopen(
         self,

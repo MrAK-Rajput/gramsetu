@@ -1,12 +1,12 @@
 # Handoff (overwrite at the end of every session)
 - **Date:** 2026-12-09
 - **Agent/tool:** Antigravity
-- **Task:** T-051 (Android grievance flow: voice/text/photo/location, read-back, tracking timeline)
-- **Branch:** feature/T-051-android-grievance-flow (stacked on feature/T-050-grievance-api)
-- **Done:** Implemented `:feature:grievance` Compose UI, `GrievanceViewModel`, `:core:domain` `GrievanceTrackingRepository`, and `:core:data` `GrievanceTrackingApi`/`RoomGrievanceTrackingRepository` with audio+text read-back confirmation before Room outbox queuing, Sahayak operator/consent propagation, Guest browse-only guard, and public tracking timeline lookup.
-- **Files changed:** `android/settings.gradle.kts`, `android/app/{build.gradle.kts,MainActivity.kt}`, `android/core/domain/.../{GrievanceTrackingModels,GrievanceTrackingRepository}.kt`, `android/core/data/.../{GrievanceTrackingApi,RoomGrievanceTrackingRepository,NetworkModule,DataModule}.kt`, `android/feature/onboarding/.../{OnboardingShellActions,OnboardingShellScreen,strings.xml}`, `android/feature/grievance/**`, `docs/architecture/FOLDER_STRUCTURE.md`, `docs/testing/TEST_PLAN.md`, `docs/agent/{TASKS,PROJECT_STATE,HANDOFF}.md`, `docs/audit/AGENT_ACTIVITY_LOG.md`, `CHANGELOG.md`.
-- **Tests run:** `./gradlew.bat ktlintCheck detekt testDebugUnitTest checkDebugApkSize --no-daemon` (`BUILD SUCCESSFUL`; `app-arm64-v8a-debug.apk`: 17.70 MB, `app-armeabi-v7a-debug.apk`: 16.02 MB, `app-x86_64-debug.apk`: 18.25 MB).
-- **Next:** Start `T-052` (`feature/T-052-rule-classifier`): Deterministic rule-based classifier + department auto-routing.
+- **Task:** T-052 (Deterministic rule-based classifier & department auto-routing)
+- **Branch:** feature/T-052-rule-classifier (stacked on feature/T-051-android-grievance-flow)
+- **Done:** Implemented `classifier_service.py` bilingual Hindi+English rule-based classifier (>=90% on 32-case eval set), `POST /v1/grievances/classify`, and automatic tenant `Department.id` routing during `POST /v1/grievances` (`category="auto"` or explicit category).
+- **Files changed:** `backend/app/services/classifier_service.py`, `backend/app/schemas/{sync,grievance}.py`, `backend/app/repositories/{sync_repo,grievance_repo}.py`, `backend/app/services/grievance_service.py`, `backend/app/api/v1/grievances.py`, `backend/tests/test_rule_classifier.py`, `docs/architecture/API_SPEC.md`, `docs/testing/TEST_PLAN.md`, `docs/agent/{TASKS,PROJECT_STATE,HANDOFF}.md`, `docs/audit/AGENT_ACTIVITY_LOG.md`, `CHANGELOG.md`.
+- **Tests run:** `cd backend; uv run ruff check .; uv run mypy .; uv run pytest -v` (`36 passed in 18.95s`, 0 mypy errors in 62 source files).
+- **Next:** Start `T-053` (`feature/T-053-duplicate-detection`): PostGIS radius + time-window + text similarity duplicate detection (`POST /v1/grievances/duplicate-check`).
 - **Open questions:** Confirm PR merges for Phase 0–5 branches as completed.
 - **Known issues:** None.
 ## Template for next handoff

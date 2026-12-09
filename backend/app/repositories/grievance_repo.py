@@ -71,6 +71,21 @@ class SqlAlchemyGrievanceRepository:
     def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
         self._session_factory = session_factory
 
+    async def find_department_id_by_name(
+        self,
+        *,
+        tenant_id: UUID,
+        department_name: str,
+    ) -> UUID | None:
+        """Look up a tenant-scoped department UUID by canonical name."""
+        async with self._session_factory() as session:
+            return await session.scalar(
+                select(Department.id).where(
+                    Department.tenant_id == tenant_id,
+                    Department.name == department_name,
+                )
+            )
+
     async def list_grievances(
         self,
         *,

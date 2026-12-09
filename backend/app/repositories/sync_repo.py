@@ -14,6 +14,7 @@ from app.auth.roles import Role
 from app.core.errors import ProblemDetailError
 from app.models.core import (
     ConsentLog,
+    Department,
     DirectoryEntry,
     Grievance,
     GrievanceEvent,
@@ -33,6 +34,10 @@ from app.schemas.sync import (
     DeltaResource,
     GrievanceCreateRequest,
     GrievanceCreateResponse,
+)
+from app.services.classifier_service import (
+    classify_grievance_text,
+    recommended_department_name,
 )
 
 
@@ -111,6 +116,18 @@ class SqlAlchemySyncRepository:
                 if payload.operator_id is not None
                 else (actor_id if is_sahayak else None)
             )
+            requested_category = payload.category.strip().lower()
+            classified = classify_grievance_text(payload.description)
+            resolved_category = (
+                classified.category if requested_category == "auto" else payload.category.strip()
+            )
+            target_dept_name = recommended_department_name(resolved_category)
+            resolved_department_id = await session.scalar(
+                select(Department.id).where(
+                    Department.tenant_id == tenant_id,
+                    Department.name == target_dept_name,
+                )
+            )
             transcript_status = (
                 "PENDING" if payload.audio_asset_id is not None else "not_applicable"
             )
@@ -129,7 +146,8 @@ class SqlAlchemySyncRepository:
                 operator_id=resolved_operator_id,
                 consent_log_id=payload.consent_log_id,
                 channel=payload.channel,
-                category=payload.category,
+                category=resolved_category,
+                department_id=resolved_department_id,
                 description=payload.description.strip(),
                 audio_asset_id=payload.audio_asset_id,
                 transcript_status=transcript_status,
@@ -139,6 +157,12 @@ class SqlAlchemySyncRepository:
                 created_at=server_now,
                 updated_at=server_now,
             )
+            event_note = (
+                f"Grievance submitted (auto-classified: {resolved_category}, "
+                f"conf={classified.confidence})"
+                if requested_category == "auto"
+                else "Grievance submitted"
+            )
             initial_event = GrievanceEvent(
                 id=uuid4(),
                 tenant_id=tenant_id,
@@ -146,7 +170,7 @@ class SqlAlchemySyncRepository:
                 from_status=None,
                 to_status="SUBMITTED",
                 actor_id=actor_id,
-                note="Grievance submitted",
+                note=event_note,
                 created_at=server_now,
             )
             response_model = GrievanceCreateResponse(
@@ -158,7 +182,8 @@ class SqlAlchemySyncRepository:
                 operator_id=resolved_operator_id,
                 consent_log_id=payload.consent_log_id,
                 channel=payload.channel,
-                category=payload.category,
+                category=resolved_category,
+                department_id=resolved_department_id,
                 description=grievance.description,
                 audio_asset_id=payload.audio_asset_id,
                 transcript_status=transcript_status,

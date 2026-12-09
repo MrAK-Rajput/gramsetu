@@ -40,6 +40,7 @@ class GrievanceCreateResponse(BaseModel):
     consent_log_id: UUID | None = None
     channel: str
     category: str
+    department_id: UUID | None = None
     description: str
     audio_asset_id: UUID | None = None
     transcript_status: str

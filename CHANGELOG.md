@@ -21,6 +21,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Synthetic Hindi + English seed pack (`data/seed/`) for two demo Gram Panchayats (`Rampur GP` and `Kishanpur GP`) with an idempotent PostgreSQL+PostGIS loader (`scripts.seed_dev`) and cross-tenant integration tests (`T-042`).
 - Grievance lifecycle REST API (`GET /v1/grievances`, detail, `/events`, public PII-free `/track/{tracking_id}`, idempotent `/reopen` & `/feedback`, audit-logged `/admin/grievances/{id}/{assign,status}`) (`T-050`).
 - Android `:feature:grievance` offline complaint submission flow with audio+text read-back confirmation, media/location attachment, guest filing restriction, `GrievanceTrackingApi` public timeline lookup, and Robolectric unit/UI tests (`T-051`).
+- Deterministic Hindi + English rule-based grievance classifier (`classifier_service.py`), `POST /v1/grievances/classify` preview, and automatic tenant `Department` routing (`T-052`).
 
 ### Changed
 - Reconciled product, architecture, dev, testing, and task docs against project synopsis and confirmed *(proposed)* defaults (`T-001`).
