@@ -1,0 +1,29 @@
+[
+  {
+    "id": "0193a8f5-0000-7000-8000-000000000001",
+    "tenant_id": "0193a8f0-0000-7000-8000-000000000001",
+    "title": "वार्ड 2 सोलर पंप एवं पाइपलाइन विस्तार / Ward 2 Solar Pump & Piped Water",
+    "status": "in_progress",
+    "budget_text": "INR 3,80,000 (JJM)",
+    "latitude": 27.5705,
+    "longitude": 80.6805
+  },
+  {
+    "id": "0193a8f5-0000-7000-8000-000000000002",
+    "tenant_id": "0193a8f0-0000-7000-8000-000000000001",
+    "title": "प्राथमिक विद्यालय सोखता गड्ढा व नाली / Primary School Soak Pit & Drain",
+    "status": "completed",
+    "budget_text": "INR 1,45,000 (SBM-G)",
+    "latitude": 27.5718,
+    "longitude": 80.6820
+  },
+  {
+    "id": "0193a8f5-0000-7000-8000-000000000011",
+    "tenant_id": "0193a8f0-0000-7000-8000-000000000002",
+    "title": "किशनपुर मुख्य नाली पक्कीकरण / Kishanpur Main Drain Lining",
+    "status": "planned",
+    "budget_text": "INR 2,10,000 (SBM-G)",
+    "latitude": 27.6208,
+    "longitude": 80.7305
+  }
+]

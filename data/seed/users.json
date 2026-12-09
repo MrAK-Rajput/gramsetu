@@ -1,0 +1,82 @@
+[
+  {
+    "id": "0193a8f2-0000-7000-8000-000000000001",
+    "tenant_id": "0193a8f0-0000-7000-8000-000000000001",
+    "username": "sita_devi",
+    "pin": "1234",
+    "role": "resident",
+    "display_name": "सीता देवी (Sita Devi)",
+    "language": "hi",
+    "ward": "Ward 2 (East)"
+  },
+  {
+    "id": "0193a8f2-0000-7000-8000-000000000002",
+    "tenant_id": "0193a8f0-0000-7000-8000-000000000001",
+    "username": "mohan_sahayak",
+    "pin": "2345",
+    "role": "sahayak",
+    "display_name": "मोहन सहायक (Mohan Sahayak)",
+    "language": "hi",
+    "ward": "CSC Centre"
+  },
+  {
+    "id": "0193a8f2-0000-7000-8000-000000000003",
+    "tenant_id": "0193a8f0-0000-7000-8000-000000000001",
+    "username": "sunita_field",
+    "pin": "3456",
+    "role": "field_worker",
+    "display_name": "सुनीता जल सखी (Sunita Jal Sakhi)",
+    "language": "hi",
+    "ward": "Block Water Team"
+  },
+  {
+    "id": "0193a8f2-0000-7000-8000-000000000004",
+    "tenant_id": "0193a8f0-0000-7000-8000-000000000001",
+    "username": "pradhan_rampur",
+    "pin": "4567",
+    "role": "official",
+    "display_name": "राजेश कुमार (Gram Pradhan)",
+    "language": "hi",
+    "ward": "Panchayat Bhawan"
+  },
+  {
+    "id": "0193a8f2-0000-7000-8000-000000000005",
+    "tenant_id": "0193a8f0-0000-7000-8000-000000000001",
+    "username": "verifier_water",
+    "pin": "5678",
+    "role": "verifier",
+    "display_name": "Ananya Verifier",
+    "language": "en",
+    "ward": "District QA"
+  },
+  {
+    "id": "0193a8f2-0000-7000-8000-000000000006",
+    "tenant_id": "0193a8f0-0000-7000-8000-000000000001",
+    "username": "admin_rampur",
+    "pin": "6789",
+    "role": "admin",
+    "display_name": "Rampur GP Admin",
+    "language": "en",
+    "ward": "Panchayat Bhawan"
+  },
+  {
+    "id": "0193a8f2-0000-7000-8000-000000000011",
+    "tenant_id": "0193a8f0-0000-7000-8000-000000000002",
+    "username": "rekha_beta",
+    "pin": "1234",
+    "role": "resident",
+    "display_name": "रेखा यादव (Rekha Yadav)",
+    "language": "hi",
+    "ward": "Ward 1 (North)"
+  },
+  {
+    "id": "0193a8f2-0000-7000-8000-000000000012",
+    "tenant_id": "0193a8f0-0000-7000-8000-000000000002",
+    "username": "admin_kishanpur",
+    "pin": "6789",
+    "role": "admin",
+    "display_name": "Kishanpur GP Admin",
+    "language": "hi",
+    "ward": "Kishanpur Bhawan"
+  }
+]

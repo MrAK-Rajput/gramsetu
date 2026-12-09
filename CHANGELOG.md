@@ -18,6 +18,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - S3/MinIO presigned media upload flow (`POST /v1/media/upload-url`), Android image/audio compression (`AndroidMediaCompressor`), Room `media_asset_id` persistence & Wi-Fi deferral (`MediaUploadManager`) (`T-033`).
 - Panchayat hub backend (`GET /v1/notices`, `/directory`, `/works`, `/charter`, `/feeds/{weather,mandi,portals}`), official/admin notice lifecycle & expiry sweep with `AuditLog`, and non-blocking `NoticeTtsSynthesizer` audio synthesis hook (`T-040`).
 - Android `:feature:hub` notice board, Room v4→v5 offline cache & expiry filtering (`cached_directory`, `cached_work`, `cached_feed`), cached audio playback + offline TTS fallback, and IMD weather / Agmarknet mandi / statutory portal deep-link cards (`T-041`).
+- Synthetic Hindi + English seed pack (`data/seed/`) for two demo Gram Panchayats (`Rampur GP` and `Kishanpur GP`) with an idempotent PostgreSQL+PostGIS loader (`scripts.seed_dev`) and cross-tenant integration tests (`T-042`).
 
 ### Changed
 - Reconciled product, architecture, dev, testing, and task docs against project synopsis and confirmed *(proposed)* defaults (`T-001`).

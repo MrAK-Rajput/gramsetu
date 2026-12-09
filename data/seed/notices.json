@@ -1,0 +1,52 @@
+[
+  {
+    "id": "0193a8f3-0000-7000-8000-000000000001",
+    "tenant_id": "0193a8f0-0000-7000-8000-000000000001",
+    "category": "water",
+    "title": "ओवरहेड टैंक क्लोरीनीकरण एवं जल जांच / Overhead Tank Chlorination",
+    "body": "वार्ड 1 से 4 में इस रविवार सुबह 6:30 से 9:00 बजे तक पेयजल टंकी का क्लोरीनीकरण और गुणवत्ता जांच होगी। कृपया पानी पहले से भर लें। Drinking water tank cleaning and residual chlorine testing this Sunday 6:30–9:00 AM.",
+    "publish_offset_hours": -4,
+    "expires_offset_hours": 168,
+    "status": "published"
+  },
+  {
+    "id": "0193a8f3-0000-7000-8000-000000000002",
+    "tenant_id": "0193a8f0-0000-7000-8000-000000000001",
+    "category": "gram_sabha",
+    "title": "ग्राम सभा जल एवं स्वच्छता बैठक / Gram Sabha Water & Sanitation Review",
+    "body": "शुक्रवार सुबह 11 बजे पंचायत भवन में जल जीवन मिशन एवं नाली सफाई की समीक्षा बैठक आयोजित की जाएगी। Friday 11:00 AM at Panchayat Bhawan for Jal Jeevan Mission & SBM-G review.",
+    "publish_offset_hours": -2,
+    "expires_offset_hours": 240,
+    "status": "published"
+  },
+  {
+    "id": "0193a8f3-0000-7000-8000-000000000003",
+    "tenant_id": "0193a8f0-0000-7000-8000-000000000001",
+    "category": "sanitation",
+    "title": "पिछला स्वच्छता अभियान (समाप्त) / Past Fogging Drive (Expired)",
+    "body": "पिछले सप्ताह का मच्छर रोधी छिड़काव कार्यक्रम समाप्त हो चुका है। Completed last week.",
+    "publish_offset_hours": -120,
+    "expires_offset_hours": -24,
+    "status": "published"
+  },
+  {
+    "id": "0193a8f3-0000-7000-8000-000000000011",
+    "tenant_id": "0193a8f0-0000-7000-8000-000000000002",
+    "category": "water",
+    "title": "किशनपुर नल-जल पाइपलाइन मरम्मत / Kishanpur Pipeline Repair",
+    "body": "किशनपुर वार्ड 1 और 2 में मुख्य पेयजल पाइपलाइन की मरम्मत कल दोपहर 1 से 3 बजे तक होगी। Main pipeline maintenance tomorrow 1:00–3:00 PM.",
+    "publish_offset_hours": -3,
+    "expires_offset_hours": 120,
+    "status": "published"
+  },
+  {
+    "id": "0193a8f3-0000-7000-8000-000000000012",
+    "tenant_id": "0193a8f0-0000-7000-8000-000000000002",
+    "category": "sanitation",
+    "title": "कचरा संग्रहण समय-सारणी / Solid Waste Collection Schedule",
+    "body": "प्रतिदिन सुबह 7:30 बजे ई-रिक्शा द्वारा गीला और सूखा कचरा अलग-अलग एकत्र किया जाएगा। Daily segregated waste collection at 7:30 AM.",
+    "publish_offset_hours": -1,
+    "expires_offset_hours": 360,
+    "status": "published"
+  }
+]

@@ -1,9 +1,9 @@
 # Project State
-_Last updated: 2026-12-09 by Antigravity (T-041 complete)_
+_Last updated: 2026-12-09 by Antigravity (T-042 / Phase 4 complete)_
 
-**Phase:** 4 — Panchayat hub (in progress: T-040–T-041 done; next T-042)
-**Code status:** `infra/`, `backend/` (`T-010`–`T-013`, `T-031`–`T-033`, `T-040`: Panchayat hub notices/expiry/TTS hook, directory, charter, works, IMD/Agmarknet/portal feed adapters), and `android/` (`T-020`–`T-023`, `T-030`–`T-033`, `T-041`: Room v5 cache + `:feature:hub` notice board, offline audio/TTS, weather/mandi/directory/works/charter/portal cards; `17.64 MB` arm64 APK) implemented; `ai-service/`, `web-admin/` remain README placeholders.
-**Docs status:** v0.2 reconciled (`T-001`), `D-001`…`D-013` & `ADR-0007`…`ADR-0010` (`T-002`), Phase 1–3, and `T-040`–`T-041` documented.
+**Phase:** 4 — Panchayat hub (complete; ready for Phase 5 `T-050`)
+**Code status:** `infra/`, `backend/` (`T-010`–`T-013`, `T-031`–`T-033`, `T-040`, `T-042`), `data/seed/` (bilingual synthetic Rampur GP & Kishanpur GP fixtures), and `android/` (`T-020`–`T-023`, `T-030`–`T-033`, `T-041`; `17.64 MB` arm64 APK) implemented; `ai-service/`, `web-admin/` remain README placeholders.
+**Docs status:** v0.2 reconciled (`T-001`), `D-001`…`D-013` & `ADR-0007`…`ADR-0010` (`T-002`), and Phases 1–4 documented.
 
 ## Done
 - T-000 Repository bootstrap (docs, rules, workflows, skills, templates)
@@ -23,12 +23,13 @@ _Last updated: 2026-12-09 by Antigravity (T-041 complete)_
 - T-033 S3/MinIO AWS SigV4 presigned media upload endpoint (`POST /v1/media/upload-url`), MIME/size caps & real-MinIO integration tests (`28 passed`), Android `AndroidMediaCompressor` (<= 512 KB JPEG / <= 5 MB audio, SHA-256) & `MediaUploadManager` with Room `media_asset_id` persistence & Wi-Fi deferral (`17.49 MB` arm64 APK)
 - T-040 Panchayat hub backend: notices CRUD/expiry sweep/archival with `AuditLog`, non-blocking `NoticeTtsSynthesizer` hook into object storage, PostGIS `/directory` & `/works`, `/charter`, and `/feeds/{weather,mandi,portals}` adapters (`31 passed`)
 - T-041 Android `:feature:hub` & Room v5 cache (`MIGRATION_4_5`, `cached_directory`, `cached_work`, `cached_feed`): categorised notice board, automatic offline expiry filtering, cached audio playback + offline TTS fallback, weather/mandi/directory/works/charter & statutory portal deep-link cards (`17.64 MB` arm64 APK)
+- T-042 Synthetic Hindi+English seed pack (`data/seed/`: Rampur GP & Kishanpur GP panchayats, departments, role users, active/expired notices, directory, works, feeds/charter, grievances/tasks) + idempotent `seed_loader.py` / `scripts.seed_dev` + real-Postgres integration test (`32 passed`)
 
 ## In progress
 - (none)
 
 ## Next up
-- `T-042`: Seed data (2 synthetic Gram Panchayats, Hindi + English) in `data/seed/`
+- Phase 5 (`T-050`): Grievance API (create idempotent with `tracking_id`, list, events, assign, reopen, feedback)
 
 ## Blockers
 - `ADR-0007`…`ADR-0010` await human PR `Accepted` sign-off; `T-020` requires CI gate + Android dependency approval.

@@ -1,0 +1,32 @@
+[
+  {
+    "id": "0193a8f1-0000-7000-8000-000000000001",
+    "tenant_id": "0193a8f0-0000-7000-8000-000000000001",
+    "name": "Drinking Water & Sanitation",
+    "contact": "Jal Desk (+91-90000-00101)"
+  },
+  {
+    "id": "0193a8f1-0000-7000-8000-000000000002",
+    "tenant_id": "0193a8f0-0000-7000-8000-000000000001",
+    "name": "Public Works & Drainage",
+    "contact": "Panchayat Bhawan (+91-90000-00102)"
+  },
+  {
+    "id": "0193a8f1-0000-7000-8000-000000000003",
+    "tenant_id": "0193a8f0-0000-7000-8000-000000000001",
+    "name": "Panchayat Secretariat",
+    "contact": "Sachiv Desk (+91-90000-00103)"
+  },
+  {
+    "id": "0193a8f1-0000-7000-8000-000000000011",
+    "tenant_id": "0193a8f0-0000-7000-8000-000000000002",
+    "name": "Drinking Water & Sanitation",
+    "contact": "Kishanpur Jal Desk (+91-90000-00201)"
+  },
+  {
+    "id": "0193a8f1-0000-7000-8000-000000000012",
+    "tenant_id": "0193a8f0-0000-7000-8000-000000000002",
+    "name": "Public Works & Drainage",
+    "contact": "Kishanpur Works Desk (+91-90000-00202)"
+  }
+]

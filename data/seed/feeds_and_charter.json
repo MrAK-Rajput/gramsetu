@@ -1,0 +1,87 @@
+[
+  {
+    "id": "0193a8f6-0000-7000-8000-000000000001",
+    "tenant_id": "0193a8f0-0000-7000-8000-000000000001",
+    "source_type": "weather",
+    "payload_json": {
+      "source": "imd_seed_snapshot",
+      "station": "Rampur GP (Sitapur, Uttar Pradesh)",
+      "temperature_c": 26.4,
+      "humidity_pct": 64,
+      "rainfall_mm": 0.0,
+      "forecast": "Clear morning; gentle north-west breeze",
+      "forecast_hi": "साफ सुबह; हल्की उत्तर-पश्चिमी हवा"
+    }
+  },
+  {
+    "id": "0193a8f6-0000-7000-8000-000000000002",
+    "tenant_id": "0193a8f0-0000-7000-8000-000000000001",
+    "source_type": "mandi",
+    "payload_json": {
+      "source": "agmarknet_seed_snapshot",
+      "market": "Sitapur Krishi Mandi",
+      "state": "Uttar Pradesh",
+      "unit": "INR/Quintal",
+      "commodities": [
+        {"name": "Wheat", "name_hi": "गेहूँ", "modal_price": 2350, "min_price": 2260, "max_price": 2410},
+        {"name": "Paddy", "name_hi": "धान", "modal_price": 2215, "min_price": 2150, "max_price": 2290},
+        {"name": "Mustard", "name_hi": "सरसों", "modal_price": 5650, "min_price": 5420, "max_price": 5820}
+      ]
+    }
+  },
+  {
+    "id": "0193a8f6-0000-7000-8000-000000000003",
+    "tenant_id": "0193a8f0-0000-7000-8000-000000000001",
+    "source_type": "portal",
+    "payload_json": {
+      "source": "statutory_portal_registry",
+      "state": "Uttar Pradesh",
+      "links": [
+        {"id": "egramswaraj", "title": "eGramSwaraj Portal", "title_hi": "ई-ग्रामस्वराज पोर्टल", "url": "https://egramswaraj.gov.in/", "category": "works_and_budget", "read_only": true},
+        {"id": "jjm", "title": "Jal Jeevan Mission Dashboard", "title_hi": "जल जीवन मिशन डैशबोर्ड", "url": "https://ejalshakti.gov.in/jjmreport/JJMIndia.aspx", "category": "water", "read_only": true},
+        {"id": "sbm", "title": "Swachh Bharat Mission (Gramin)", "title_hi": "स्वच्छ भारत मिशन (ग्रामीण)", "url": "https://sbm.gov.in/sbmgdashboard/statesdashboard.aspx", "category": "sanitation", "read_only": true}
+      ]
+    }
+  },
+  {
+    "id": "0193a8f6-0000-7000-8000-000000000004",
+    "tenant_id": "0193a8f0-0000-7000-8000-000000000001",
+    "source_type": "charter",
+    "payload_json": {
+      "services": [
+        {"service_name": "Handpump & Tap Water Repair / हैंडपंप एवं नल मरम्मत", "department": "Drinking Water & Sanitation", "sla_days": 3, "fee_text": "Free / निःशुल्क", "required_docs": ["Ward or Landmark detail"]},
+        {"service_name": "Greywater Drain Cleaning / नाली सफाई", "department": "Public Works & Drainage", "sla_days": 5, "fee_text": "Free / निःशुल्क", "required_docs": ["Photo or Ward location"]},
+        {"service_name": "Birth / Death Certificate / जन्म-मृत्यु प्रमाणपत्र", "department": "Panchayat Secretariat", "sla_days": 7, "fee_text": "INR 20", "required_docs": ["Hospital slip or ANM note"]}
+      ]
+    }
+  },
+  {
+    "id": "0193a8f6-0000-7000-8000-000000000011",
+    "tenant_id": "0193a8f0-0000-7000-8000-000000000002",
+    "source_type": "weather",
+    "payload_json": {
+      "source": "imd_seed_snapshot",
+      "station": "Kishanpur GP (Sitapur, Uttar Pradesh)",
+      "temperature_c": 26.8,
+      "humidity_pct": 61,
+      "rainfall_mm": 0.0,
+      "forecast": "Partly cloudy afternoon",
+      "forecast_hi": "दोपहर में हल्के बादल"
+    }
+  },
+  {
+    "id": "0193a8f6-0000-7000-8000-000000000012",
+    "tenant_id": "0193a8f0-0000-7000-8000-000000000002",
+    "source_type": "mandi",
+    "payload_json": {
+      "source": "agmarknet_seed_snapshot",
+      "market": "Sitapur Krishi Mandi",
+      "state": "Uttar Pradesh",
+      "unit": "INR/Quintal",
+      "commodities": [
+        {"name": "Wheat", "name_hi": "गेहूँ", "modal_price": 2350, "min_price": 2260, "max_price": 2410},
+        {"name": "Potato", "name_hi": "आलू", "modal_price": 1490, "min_price": 1380, "max_price": 1620}
+      ]
+    }
+  }
+]
