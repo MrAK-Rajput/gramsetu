@@ -1,5 +1,6 @@
 package com.gramsetu.feature.grievance
 
+import com.gramsetu.core.domain.grievance.DuplicateCandidate
 import com.gramsetu.core.domain.grievance.TrackedGrievanceResult
 import com.gramsetu.core.domain.model.LanguageCode
 import com.gramsetu.core.domain.model.SessionMode
@@ -29,6 +30,7 @@ data class GrievanceUiState(
     val reopenReasonInput: String = "",
     val feedbackCommentInput: String = "",
     val statusFeedbackBanner: String? = null,
+    val duplicateWarnings: List<DuplicateCandidate> = emptyList(),
 )
 
 data class GrievanceActions(
@@ -53,4 +55,5 @@ data class GrievanceActions(
     val onSubmitReopen: (String) -> Unit,
     val onFeedbackCommentChange: (String) -> Unit,
     val onSubmitFeedback: (String) -> Unit,
+    val onCheckDuplicates: () -> Unit = {},
 )

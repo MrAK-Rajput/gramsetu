@@ -1,10 +1,13 @@
 package com.gramsetu.core.data.local
 
 import com.gramsetu.core.data.local.db.ProfileDao
+import com.gramsetu.core.data.remote.DuplicateCheckRequestDto
 import com.gramsetu.core.data.remote.GrievanceFeedbackRequestDto
 import com.gramsetu.core.data.remote.GrievanceReopenRequestDto
 import com.gramsetu.core.data.remote.GrievanceTrackingApi
 import com.gramsetu.core.data.security.EncryptedTokenStore
+import com.gramsetu.core.domain.grievance.DuplicateCandidate
+import com.gramsetu.core.domain.grievance.DuplicateCheckInput
 import com.gramsetu.core.domain.grievance.GrievanceTimelineEvent
 import com.gramsetu.core.domain.grievance.TrackedGrievanceResult
 import com.gramsetu.core.domain.repository.GrievanceTrackingRepository
@@ -84,6 +87,35 @@ class RoomGrievanceTrackingRepository
             } catch (_: IOException) {
                 false
             }
+        }
+
+        override suspend fun checkDuplicates(input: DuplicateCheckInput): List<DuplicateCandidate> {
+            val bearer = resolveActiveBearer() ?: return emptyList()
+            return runCatching {
+                val resp =
+                    trackingApi.checkDuplicates(
+                        bearerToken = bearer,
+                        body =
+                            DuplicateCheckRequestDto(
+                                description = input.description.trim(),
+                                category = input.category,
+                                latitude = input.latitude,
+                                longitude = input.longitude,
+                            ),
+                    )
+                val body = resp.body()?.takeIf { resp.isSuccessful }
+                body?.candidates?.map { dto ->
+                    DuplicateCandidate(
+                        id = dto.id,
+                        trackingId = dto.trackingId,
+                        category = dto.category,
+                        status = dto.status,
+                        description = dto.description,
+                        distanceMeters = dto.distanceMeters,
+                        textSimilarity = dto.textSimilarity,
+                    )
+                } ?: emptyList()
+            }.getOrDefault(emptyList())
         }
 
         private suspend fun resolveActiveBearer(): String? {

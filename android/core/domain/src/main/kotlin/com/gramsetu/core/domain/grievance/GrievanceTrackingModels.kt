@@ -17,3 +17,20 @@ data class TrackedGrievanceResult(
     val updatedAtIso: String,
     val events: List<GrievanceTimelineEvent>,
 )
+
+data class DuplicateCheckInput(
+    val description: String,
+    val category: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+)
+
+data class DuplicateCandidate(
+    val id: String,
+    val trackingId: String,
+    val category: String,
+    val status: String,
+    val description: String,
+    val distanceMeters: Double? = null,
+    val textSimilarity: Double = 0.0,
+)

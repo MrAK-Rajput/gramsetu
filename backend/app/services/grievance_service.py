@@ -10,6 +10,8 @@ from app.auth.schemas import AuthContext
 from app.core.errors import ProblemDetailError
 from app.repositories.grievance_repo import SqlAlchemyGrievanceRepository
 from app.schemas.grievance import (
+    DuplicateCheckRequest,
+    DuplicateCheckResponse,
     GrievanceAssignRequest,
     GrievanceClassifyResponse,
     GrievanceEventListResponse,
@@ -95,6 +97,15 @@ class GrievanceService:
             department_name=prediction.department_name,
             matched_rules=prediction.matched_rules,
             classifier_version=prediction.classifier_version,
+        )
+
+    async def check_duplicates(
+        self, *, auth: AuthContext, payload: DuplicateCheckRequest
+    ) -> DuplicateCheckResponse:
+        """Find nearby/similar open grievances scoped strictly to caller's tenant."""
+        self._require_reader(auth)
+        return await self._repo.find_duplicate_candidates(
+            tenant_id=auth.tenant_id, payload=payload
         )
 
     async def reopen(

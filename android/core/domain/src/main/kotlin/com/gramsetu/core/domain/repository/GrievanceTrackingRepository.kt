@@ -1,5 +1,7 @@
 package com.gramsetu.core.domain.repository
 
+import com.gramsetu.core.domain.grievance.DuplicateCandidate
+import com.gramsetu.core.domain.grievance.DuplicateCheckInput
 import com.gramsetu.core.domain.grievance.TrackedGrievanceResult
 
 interface GrievanceTrackingRepository {
@@ -15,4 +17,6 @@ interface GrievanceTrackingRepository {
         rating: Int,
         comment: String?,
     ): Boolean
+
+    suspend fun checkDuplicates(input: DuplicateCheckInput): List<DuplicateCandidate> = emptyList()
 }

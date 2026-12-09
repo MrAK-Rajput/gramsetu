@@ -2,6 +2,7 @@ package com.gramsetu.feature.grievance
 
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import com.gramsetu.core.domain.grievance.DuplicateCandidate
 import com.gramsetu.core.domain.grievance.GrievanceTimelineEvent
 import com.gramsetu.core.domain.grievance.TrackedGrievanceResult
 import com.gramsetu.core.domain.model.LanguageCode
@@ -53,6 +55,37 @@ class GrievanceScreenTest {
         composeRule.onNodeWithTag("guest_grievance_block").assertIsDisplayed()
         composeRule.onNodeWithTag("tab_track_grievance").performClick()
         composeRule.onNodeWithTag("tracking_query_input").assertIsDisplayed()
+    }
+
+    @Test
+    fun `duplicate warning banner renders non-blockingly alongside submit button`() {
+        val state =
+            GrievanceUiState(
+                language = LanguageCode.ENGLISH,
+                sessionMode = SessionMode.Resident(sampleProfile()),
+                category = "water",
+                description = "Handpump broken in Ward 2",
+                duplicateWarnings =
+                    listOf(
+                        DuplicateCandidate(
+                            id = "dup-1",
+                            trackingId = "GS-2026-00009",
+                            category = "water",
+                            status = "SUBMITTED",
+                            description = "Ward 2 handpump not pumping",
+                            distanceMeters = 120.0,
+                            textSimilarity = 0.8,
+                        ),
+                    ),
+            )
+        composeRule.setContent {
+            GramSetuTheme {
+                GrievanceScreen(state = state, actions = noopActions())
+            }
+        }
+
+        composeRule.onNodeWithTag("duplicate_warning_card").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("review_readback_btn").performScrollTo().assertIsEnabled()
     }
 
     @Test

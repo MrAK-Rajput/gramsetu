@@ -1,6 +1,7 @@
 """PostgreSQL+PostGIS repository for grievance lifecycle, timelines, and idempotent mutations."""
 
-from datetime import UTC, datetime
+import re
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -14,6 +15,9 @@ from app.auth.roles import OFFICIAL_ROLES, Role
 from app.core.errors import ProblemDetailError
 from app.models.core import AuditLog, Department, Grievance, GrievanceEvent, SyncReceipt, User
 from app.schemas.grievance import (
+    DuplicateCandidateItem,
+    DuplicateCheckRequest,
+    DuplicateCheckResponse,
     GrievanceAssignRequest,
     GrievanceEventListResponse,
     GrievanceEventResponse,
@@ -65,6 +69,60 @@ def _to_summary(
     )
 
 
+_DUP_STOPWORDS: frozenset[str] = frozenset(
+    {
+        "the",
+        "is",
+        "are",
+        "in",
+        "at",
+        "of",
+        "and",
+        "or",
+        "for",
+        "to",
+        "near",
+        "not",
+        "since",
+        "with",
+        "on",
+        "a",
+        "an",
+        "है",
+        "हैं",
+        "का",
+        "की",
+        "के",
+        "में",
+        "से",
+        "को",
+        "नहीं",
+        "और",
+        "पर",
+        "पास",
+    }
+)
+
+
+def _content_tokens(text: str) -> set[str]:
+    raw_tokens = re.findall(r"[a-z0-9\u0900-\u097F]+", text.lower())
+    filtered = {tok for tok in raw_tokens if len(tok) >= 2 and tok not in _DUP_STOPWORDS}
+    return filtered or {tok for tok in raw_tokens if tok}
+
+
+def _text_similarity(query_tokens: set[str], candidate_text: str) -> float:
+    cand_tokens = _content_tokens(candidate_text)
+    if not query_tokens or not cand_tokens:
+        return 0.0
+    overlap = len(query_tokens & cand_tokens)
+    if overlap == 0:
+        return 0.0
+    union = len(query_tokens | cand_tokens)
+    jaccard = overlap / union
+    containment = overlap / min(len(query_tokens), len(cand_tokens))
+    return round(0.6 * jaccard + 0.4 * containment, 2)
+
+
 class SqlAlchemyGrievanceRepository:
     """Async repository managing grievance queries, timelines, assignments, and idempotent ops."""
 
@@ -84,6 +142,105 @@ class SqlAlchemyGrievanceRepository:
                     Department.tenant_id == tenant_id,
                     Department.name == department_name,
                 )
+            )
+
+    async def find_duplicate_candidates(
+        self,
+        *,
+        tenant_id: UUID,
+        payload: DuplicateCheckRequest,
+    ) -> DuplicateCheckResponse:
+        """Find nearby/similar open grievances using PostGIS ST_DWithin + time window or text."""
+        cutoff = datetime.now(UTC) - timedelta(days=payload.window_days)
+        query_tokens = _content_tokens(payload.description)
+        category_filter = (
+            payload.category.strip().lower()
+            if payload.category and payload.category.strip().lower() != "auto"
+            else None
+        )
+        has_gps = payload.latitude is not None and payload.longitude is not None
+
+        async with self._session_factory() as session:
+            if has_gps:
+                center = func.ST_GeogFromText(
+                    f"SRID=4326;POINT({payload.longitude} {payload.latitude})"
+                )
+                dist_expr = func.ST_Distance(Grievance.location, center)
+                stmt = select(Grievance, dist_expr).where(
+                    Grievance.tenant_id == tenant_id,
+                    Grievance.status != "VERIFIED_CLOSED",
+                    Grievance.created_at >= cutoff,
+                    Grievance.location.is_not(None),
+                    func.ST_DWithin(Grievance.location, center, float(payload.radius_meters)),
+                )
+                if category_filter is not None:
+                    stmt = stmt.where(Grievance.category == category_filter)
+                stmt = stmt.order_by(dist_expr.asc()).limit(25)
+                rows = (await session.execute(stmt)).all()
+
+                candidates: list[DuplicateCandidateItem] = []
+                for row in rows:
+                    grievance: Grievance = row[0]
+                    dist = row[1]
+                    sim = _text_similarity(query_tokens, grievance.description)
+                    if sim < 0.20:
+                        continue
+                    candidates.append(
+                        DuplicateCandidateItem(
+                            id=grievance.id,
+                            tracking_id=grievance.tracking_id,
+                            category=grievance.category,
+                            status=grievance.status,
+                            description=grievance.description,
+                            distance_meters=round(float(dist), 1) if dist is not None else None,
+                            text_similarity=sim,
+                            created_at=grievance.created_at,
+                        )
+                    )
+                candidates.sort(
+                    key=lambda item: (-item.text_similarity, item.distance_meters or 0.0)
+                )
+                return DuplicateCheckResponse(
+                    match_mode="spatial_and_text",
+                    radius_meters=payload.radius_meters,
+                    window_days=payload.window_days,
+                    candidates=candidates[:10],
+                )
+
+            text_stmt = select(Grievance).where(
+                Grievance.tenant_id == tenant_id,
+                Grievance.status != "VERIFIED_CLOSED",
+                Grievance.created_at >= cutoff,
+            )
+            if category_filter is not None:
+                text_stmt = text_stmt.where(Grievance.category == category_filter)
+            text_stmt = text_stmt.order_by(Grievance.created_at.desc()).limit(50)
+            grievances = (await session.scalars(text_stmt)).all()
+            text_candidates: list[DuplicateCandidateItem] = []
+            for grievance in grievances:
+                sim = _text_similarity(query_tokens, grievance.description)
+                if sim < 0.25:
+                    continue
+                text_candidates.append(
+                    DuplicateCandidateItem(
+                        id=grievance.id,
+                        tracking_id=grievance.tracking_id,
+                        category=grievance.category,
+                        status=grievance.status,
+                        description=grievance.description,
+                        distance_meters=None,
+                        text_similarity=sim,
+                        created_at=grievance.created_at,
+                    )
+                )
+            text_candidates.sort(
+                key=lambda item: (-item.text_similarity, -item.created_at.timestamp())
+            )
+            return DuplicateCheckResponse(
+                match_mode="text_only",
+                radius_meters=payload.radius_meters,
+                window_days=payload.window_days,
+                candidates=text_candidates[:10],
             )
 
     async def list_grievances(

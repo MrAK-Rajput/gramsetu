@@ -33,7 +33,7 @@ Statuses: TODO · IN PROGRESS · BLOCKED · REVIEW · DONE. Take the top unblock
 - [x] T-050 Grievance API (create idempotent with tracking_id, list, events, assign, reopen, feedback) — DONE
 - [x] T-051 Android grievance flow: voice/text/photo/location, read-back, tracking timeline — DONE
 - [x] T-052 Deterministic rule-based classifier (Phase 5 baseline; ML classifier wired in Phase 6) — DONE
-- [ ] T-053 Duplicate detection (Phase 5 PostGIS radius + time window; `pgvector` cosine wired in Phase 6) — TODO
+- [x] T-053 Duplicate detection (Phase 5 PostGIS radius + time window; `pgvector` cosine wired in Phase 6) — DONE
 - [ ] T-054 Status workflow, audit events, citizen verification — TODO
 
 ## Phase 6 — AI service and RAG (US-5.x)

@@ -150,3 +150,47 @@ class GrievanceClassifyResponse(BaseModel):
     department_name: str
     matched_rules: list[str]
     classifier_version: str
+
+
+DuplicateMatchMode = Literal["spatial_and_text", "text_only"]
+
+
+class DuplicateCheckRequest(BaseModel):
+    """Candidate duplicate query using PostGIS radius + time window or text fallback."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    description: str = Field(min_length=3, max_length=4000)
+    category: str | None = Field(default=None, max_length=64)
+    latitude: float | None = Field(default=None, ge=-90.0, le=90.0)
+    longitude: float | None = Field(default=None, ge=-180.0, le=180.0)
+    radius_meters: int = Field(default=500, ge=50, le=10000)
+    window_days: int = Field(default=30, ge=1, le=365)
+
+    @model_validator(mode="after")
+    def _validate_coordinates(self) -> "DuplicateCheckRequest":
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError("latitude and longitude must both be provided together")
+        return self
+
+
+class DuplicateCandidateItem(BaseModel):
+    """Nearby/similar open grievance returned as a non-blocking duplicate warning."""
+
+    id: UUID
+    tracking_id: str
+    category: str
+    status: str
+    description: str
+    distance_meters: float | None = None
+    text_similarity: float
+    created_at: datetime
+
+
+class DuplicateCheckResponse(BaseModel):
+    """Response from POST /v1/grievances/duplicate-check."""
+
+    match_mode: DuplicateMatchMode
+    radius_meters: int
+    window_days: int
+    candidates: list[DuplicateCandidateItem]

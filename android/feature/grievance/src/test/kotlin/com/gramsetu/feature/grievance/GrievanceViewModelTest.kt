@@ -1,6 +1,8 @@
 package com.gramsetu.feature.grievance
 
 import com.gramsetu.core.domain.audio.AudioPromptPlayer
+import com.gramsetu.core.domain.grievance.DuplicateCandidate
+import com.gramsetu.core.domain.grievance.DuplicateCheckInput
 import com.gramsetu.core.domain.grievance.GrievanceTimelineEvent
 import com.gramsetu.core.domain.grievance.TrackedGrievanceResult
 import com.gramsetu.core.domain.model.LanguageCode
@@ -83,8 +85,14 @@ class GrievanceViewModelTest {
             assertEquals(1, audio.spokenTexts.size)
             assertTrue(outbox.savedInputs.isEmpty())
 
+            vm.checkSimilarGrievances()
+            advanceUntilIdle()
+            assertEquals(1, vm.uiState.value.duplicateWarnings.size)
+            assertEquals("GS-DUP-001", vm.uiState.value.duplicateWarnings.single().trackingId)
+
             vm.confirmAndSaveOffline()
             advanceUntilIdle()
+            assertTrue(vm.uiState.value.duplicateWarnings.isEmpty())
 
             assertEquals(1, outbox.savedInputs.size)
             val savedInput = outbox.savedInputs.single()
@@ -291,6 +299,20 @@ private class FakeTrackingRepository : GrievanceTrackingRepository {
         rating: Int,
         comment: String?,
     ): Boolean = true
+
+    override suspend fun checkDuplicates(input: DuplicateCheckInput): List<DuplicateCandidate> {
+        return listOf(
+            DuplicateCandidate(
+                id = "dup-1",
+                trackingId = "GS-DUP-001",
+                category = input.category ?: "water",
+                status = "SUBMITTED",
+                description = "Main road handpump broken",
+                distanceMeters = 120.0,
+                textSimilarity = 0.85,
+            ),
+        )
+    }
 }
 
 private class FakeOnboardingRepository(initialLang: LanguageCode) : OnboardingRepository {

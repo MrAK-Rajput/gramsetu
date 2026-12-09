@@ -62,6 +62,35 @@ data class GrievanceEventItemDto(
     val note: String? = null,
 )
 
+@Serializable
+data class DuplicateCheckRequestDto(
+    val description: String,
+    val category: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+)
+
+@Serializable
+data class DuplicateCandidateDto(
+    val id: String,
+    @SerialName("tracking_id")
+    val trackingId: String,
+    val category: String,
+    val status: String,
+    val description: String,
+    @SerialName("distance_meters")
+    val distanceMeters: Double? = null,
+    @SerialName("text_similarity")
+    val textSimilarity: Double = 0.0,
+)
+
+@Serializable
+data class DuplicateCheckResponseDto(
+    @SerialName("match_mode")
+    val matchMode: String,
+    val candidates: List<DuplicateCandidateDto> = emptyList(),
+)
+
 interface GrievanceTrackingApi {
     @GET("v1/grievances/track/{trackingId}")
     suspend fun trackPublic(
@@ -83,4 +112,10 @@ interface GrievanceTrackingApi {
         @Path("grievanceId") grievanceId: String,
         @Body body: GrievanceFeedbackRequestDto,
     ): Response<GrievanceEventItemDto>
+
+    @POST("v1/grievances/duplicate-check")
+    suspend fun checkDuplicates(
+        @Header("Authorization") bearerToken: String,
+        @Body body: DuplicateCheckRequestDto,
+    ): Response<DuplicateCheckResponseDto>
 }

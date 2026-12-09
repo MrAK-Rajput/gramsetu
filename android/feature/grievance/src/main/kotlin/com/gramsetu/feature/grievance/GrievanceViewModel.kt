@@ -3,6 +3,8 @@ package com.gramsetu.feature.grievance
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gramsetu.core.domain.audio.AudioPromptPlayer
+import com.gramsetu.core.domain.grievance.DuplicateCandidate
+import com.gramsetu.core.domain.grievance.DuplicateCheckInput
 import com.gramsetu.core.domain.grievance.TrackedGrievanceResult
 import com.gramsetu.core.domain.model.LanguageCode
 import com.gramsetu.core.domain.model.SessionMode
@@ -42,6 +44,7 @@ private data class GrievanceDraftForm(
     val reopenReasonInput: String = "",
     val feedbackCommentInput: String = "",
     val statusFeedbackBanner: String? = null,
+    val duplicateWarnings: List<DuplicateCandidate> = emptyList(),
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -101,6 +104,7 @@ class GrievanceViewModel
                     reopenReasonInput = f.reopenReasonInput,
                     feedbackCommentInput = f.feedbackCommentInput,
                     statusFeedbackBanner = f.statusFeedbackBanner,
+                    duplicateWarnings = f.duplicateWarnings,
                 )
             }.stateIn(
                 scope = viewModelScope,
@@ -140,6 +144,28 @@ class GrievanceViewModel
 
         fun updateLongitude(value: String) {
             form.value = form.value.copy(longitudeInput = value)
+        }
+
+        fun checkSimilarGrievances() {
+            val current = uiState.value
+            val desc = current.description.trim()
+            if (desc.length < 3) {
+                return
+            }
+            val lat = if (current.includeLocation) current.latitudeInput.toDoubleOrNull() else null
+            val lon = if (current.includeLocation) current.longitudeInput.toDoubleOrNull() else null
+            viewModelScope.launch {
+                val matches =
+                    trackingRepository.checkDuplicates(
+                        DuplicateCheckInput(
+                            description = desc,
+                            category = current.category,
+                            latitude = lat,
+                            longitude = lon,
+                        ),
+                    )
+                form.value = form.value.copy(duplicateWarnings = matches)
+            }
         }
 
         fun requestReadBack() {
@@ -196,6 +222,7 @@ class GrievanceViewModel
                         showReadBackConfirm = false,
                         lastSavedDraft = saved,
                         selectedTab = GrievanceTab.TRACK_COMPLAINTS,
+                        duplicateWarnings = emptyList(),
                     )
             }
         }

@@ -21,7 +21,7 @@ Base path `/v1`. JSON over HTTPS. Auth: OAuth2/JWT bearer (including browse-only
 | | GET `/grievances`, `/grievances/{id}`, `/grievances/{id}/events` | owner, sahayak (own assisted), official, admin | Plus public `GET /grievances/track/{tracking_id}` returning status timeline without PII *(for assisted beneficiaries)* |
 | | POST `/grievances/{id}/reopen`, `/feedback` | owner, sahayak (with consent) | Idempotent; returns ticket to active queue on reopen |
 | | POST `/admin/grievances/{id}/assign`, `/status` | official, admin | Audit-logged |
-| | POST `/grievances/duplicate-check` | resident, sahayak | Returns likely duplicates (PostGIS + cosine; text-only fallback if GPS omitted) |
+| | POST `/grievances/duplicate-check` | resident, sahayak, official, admin | PostGIS `ST_DWithin` radius + time window + text similarity (`text_only` fallback without GPS; `pgvector` wired in Phase 6) |
 | | POST `/grievances/classify` | resident, sahayak, field_worker, official, admin | Deterministic Phase 5 Hindi/English category & department routing preview |
 | Media | POST `/media/upload-url` | resident, sahayak, field_worker, official, admin | Presigned upload with MIME/size caps; guests denied |
 | Sync | POST `/sync/batch`, GET `/sync/changes` | resident+ (GET changes also guest for public resources) | See SYNC_PROTOCOL.md |

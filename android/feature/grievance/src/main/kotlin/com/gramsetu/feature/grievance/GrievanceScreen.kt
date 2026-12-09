@@ -76,6 +76,7 @@ fun GrievanceRoute(
                 onSubmitReopen = viewModel::submitReopen,
                 onFeedbackCommentChange = viewModel::updateFeedbackComment,
                 onSubmitFeedback = viewModel::submitFeedback,
+                onCheckDuplicates = viewModel::checkSimilarGrievances,
             ),
     )
 }
@@ -223,6 +224,8 @@ private fun GrievanceDraftFormCard(
     )
     Spacer(modifier = Modifier.height(8.dp))
     GrievanceMediaAndGpsControls(state = state, actions = actions)
+    Spacer(modifier = Modifier.height(10.dp))
+    DuplicateWarningSection(state = state, actions = actions)
     Spacer(modifier = Modifier.height(16.dp))
     LargeActionButton(
         text = stringResource(id = R.string.grievance_review_readback_btn),
@@ -230,6 +233,41 @@ private fun GrievanceDraftFormCard(
         onClick = actions.onRequestReadBack,
         modifier = Modifier.testTag("review_readback_btn"),
     )
+}
+
+@Composable
+private fun DuplicateWarningSection(
+    state: GrievanceUiState,
+    actions: GrievanceActions,
+) {
+    OutlinedButton(
+        onClick = actions.onCheckDuplicates,
+        enabled = state.description.trim().length >= 3,
+        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("check_duplicates_btn"),
+    ) {
+        Text(text = stringResource(id = R.string.grievance_check_duplicates_btn))
+    }
+    if (state.duplicateWarnings.isNotEmpty()) {
+        Spacer(modifier = Modifier.height(8.dp))
+        Card(modifier = Modifier.fillMaxWidth().testTag("duplicate_warning_card")) {
+            Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                Text(
+                    text =
+                        stringResource(
+                            id = R.string.grievance_duplicate_warning_title,
+                            state.duplicateWarnings.size,
+                        ),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                state.duplicateWarnings.take(3).forEach { cand ->
+                    Text(
+                        text = "• ${cand.trackingId} (${cand.status}): ${cand.description}",
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable

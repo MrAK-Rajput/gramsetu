@@ -35,4 +35,6 @@
     <string name="grievance_reopen_btn">Reopen Ticket</string>
     <string name="grievance_feedback_hint">Share feedback comment (optional)</string>
     <string name="grievance_feedback_btn">Submit Feedback (5/5)</string>
+    <string name="grievance_check_duplicates_btn">Check Similar Nearby Complaints</string>
+    <string name="grievance_duplicate_warning_title">Possible similar complaints nearby (%1$d) — you can still file</string>
 </resources>

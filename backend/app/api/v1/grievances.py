@@ -9,6 +9,8 @@ from app.auth.dependencies import require_roles
 from app.auth.roles import OFFICIAL_ROLES, Role
 from app.auth.schemas import AuthContext
 from app.schemas.grievance import (
+    DuplicateCheckRequest,
+    DuplicateCheckResponse,
     GrievanceAssignRequest,
     GrievanceClassifyRequest,
     GrievanceClassifyResponse,
@@ -71,6 +73,16 @@ async def classify_grievance_preview(
 ) -> GrievanceClassifyResponse:
     """Deterministically classify complaint text and resolve tenant department."""
     return await service.classify_preview(auth=auth, description=payload.description)
+
+
+@router.post("/grievances/duplicate-check", response_model=DuplicateCheckResponse)
+async def check_duplicate_grievances(
+    payload: DuplicateCheckRequest,
+    auth: Annotated[AuthContext, Depends(require_roles(*GRIEVANCE_READ_ROLES))],
+    service: Annotated[GrievanceService, Depends(get_grievance_service)],
+) -> DuplicateCheckResponse:
+    """Check nearby open grievances (PostGIS ST_DWithin + window) with text-only fallback."""
+    return await service.check_duplicates(auth=auth, payload=payload)
 
 
 @router.get("/grievances", response_model=GrievanceListResponse)
