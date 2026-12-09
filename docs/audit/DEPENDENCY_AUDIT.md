@@ -34,3 +34,6 @@
 | androidx.sqlite:sqlite-ktx | android | 2.4.0 | Apache-2.0 | SQLite SupportSQLiteOpenHelper API | T-022 | @anujp125 (Phase 2 goal) | 2026-12-09 |
 | androidx.work:work-runtime-ktx | android | 2.9.1 | Apache-2.0 | Background outbox sync with backoff | T-030 | @anujp125 (Phase 3 goal) | 2026-12-09 |
 | androidx.hilt:hilt-work | android | 1.2.0 | Apache-2.0 | Hilt WorkerFactory DI for WorkManager | T-030 | @anujp125 (Phase 3 goal) | 2026-12-09 |
+| fastapi / uvicorn / httpx / pydantic-settings | ai-service | 0.166.0 / 0.56.0 / 0.29.0 / 2.16.4 | MIT / BSD-3-Clause | Isolated AI REST API, ASGI server & async provider client | T-060 | @anujp125 (Phase 6 goal) | 2026-12-09 |
+| faiss-cpu / numpy | ai-service | 1.16.1 / 2.5.5 | MIT / BSD-3-Clause | Local FAISS vector store & 768-d embedding math (`TECH_STACK.md`, `ADR-0010`) | T-060 | @anujp125 (Phase 6 goal) | 2026-12-09 |
+| scikit-learn / scipy | ai-service | 1.9.1 / 1.18.1 | BSD-3-Clause | Bilingual TF-IDF + LogisticRegression NLP grievance classifier (`TECH_STACK.md`) | T-060 | @anujp125 (Phase 6 goal) | 2026-12-09 |

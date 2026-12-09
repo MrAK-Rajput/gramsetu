@@ -23,6 +23,7 @@ from app.schemas.sync import (
     SyncBatchResponse,
     SyncBatchResultItem,
 )
+from app.services.ai_client import AiClassificationPrediction, AiServiceClient
 
 PUBLIC_DELTA_RESOURCES: frozenset[str] = frozenset(
     {"notices", "directory", "works", "schemes", "feeds"}
@@ -78,8 +79,26 @@ def parse_idempotency_key(raw_header: str | None) -> UUID:
 class SyncService:
     """Service coordinating idempotent writes backed by sync_receipt."""
 
-    def __init__(self, sync_repo: SqlAlchemySyncRepository) -> None:
+    def __init__(
+        self,
+        sync_repo: SqlAlchemySyncRepository,
+        ai_client: AiServiceClient | None = None,
+    ) -> None:
         self._sync_repo = sync_repo
+        self._ai_client = ai_client
+
+    async def _enrich_with_ai(
+        self, payload: GrievanceCreateRequest
+    ) -> tuple[AiClassificationPrediction | None, list[float] | None]:
+        if self._ai_client is None:
+            return None, None
+        ml_pred = (
+            await self._ai_client.classify_grievance(payload.description)
+            if payload.category.strip().lower() == "auto"
+            else None
+        )
+        embedding_vec = await self._ai_client.embed_text(payload.description)
+        return ml_pred, embedding_vec
 
     async def submit_grievance(
         self,
@@ -103,11 +122,14 @@ class SyncService:
                 detail="Idempotency-Key header must match payload client_uuid.",
                 error_type="https://gramsetu.local/problems/idempotency-key-mismatch",
             )
+        ml_pred, embedding_vec = await self._enrich_with_ai(payload)
         return await self._sync_repo.create_grievance_idempotent(
             tenant_id=auth.tenant_id,
             actor_id=auth.user_id,
             is_sahayak=auth.role == Role.SAHAYAK,
             payload=payload,
+            ml_prediction=ml_pred,
+            embedding_vector=embedding_vec,
         )
 
     async def process_batch(
@@ -144,11 +166,14 @@ class SyncService:
                         error_type="https://gramsetu.local/problems/forbidden-role",
                     )
                 grievance_req = self._parse_grievance_item(item.client_uuid, item.payload)
+                ml_pred, embedding_vec = await self._enrich_with_ai(grievance_req)
                 created, replayed = await self._sync_repo.create_grievance_idempotent(
                     tenant_id=auth.tenant_id,
                     actor_id=auth.user_id,
                     is_sahayak=auth.role == Role.SAHAYAK,
                     payload=grievance_req,
+                    ml_prediction=ml_pred,
+                    embedding_vector=embedding_vec,
                 )
                 results.append(
                     SyncBatchResultItem(

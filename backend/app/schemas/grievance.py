@@ -185,6 +185,7 @@ class DuplicateCandidateItem(BaseModel):
     description: str
     distance_meters: float | None = None
     text_similarity: float
+    vector_similarity: float | None = None
     created_at: datetime
 
 

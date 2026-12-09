@@ -20,7 +20,10 @@ router = APIRouter(tags=["sync"])
 
 def get_sync_service(request: Request) -> SyncService:
     """Resolve the SyncService wired on FastAPI application state."""
-    return SyncService(sync_repo=request.app.state.sync_repo)
+    return SyncService(
+        sync_repo=request.app.state.sync_repo,
+        ai_client=getattr(request.app.state, "ai_client", None),
+    )
 
 
 @router.post(

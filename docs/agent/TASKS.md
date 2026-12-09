@@ -37,7 +37,7 @@ Statuses: TODO · IN PROGRESS · BLOCKED · REVIEW · DONE. Take the top unblock
 - [x] T-054 Status workflow, audit events, citizen verification — DONE
 
 ## Phase 6 — AI service and RAG (US-5.x)
-- [ ] T-060 AI service scaffold + contract with backend; wire Phase 5 ML classifier + `pgvector` embeddings — TODO
+- [x] T-060 AI service scaffold + contract with backend; wire Phase 5 ML classifier + `pgvector` embeddings — DONE
 - [ ] T-061 Speech adapter (BHASHINI ASR/TTS/NMT + interim open-source fallback) with PII scrubbing — TODO
 - [ ] T-062 Corpus ingest, Gemini embeddings (TF-IDF/MiniLM fallback), FAISS RAG, Gemini grounded answers with citations (Water & Sanitation) — TODO
 - [ ] T-065 Hardware-tiered on-device ASR/TTS (≥3 GB RAM) + recorded-audio cloud fallback for 2 GB — TODO

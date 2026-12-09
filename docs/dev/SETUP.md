@@ -16,7 +16,9 @@ Git; Docker + Docker Compose; Python 3.12+ with `uv`; Node.js LTS + pnpm; JDK 17
    `cd backend && uv sync && uv run alembic upgrade head && uv run python -m scripts.seed_dev && uv run fastapi dev`
    Seed details (`Rampur GP` + `Kishanpur GP`, demo accounts): `data/seed/README.md`.
    Checks: `uv run ruff check . && uv run mypy . && uv run pytest -v` (requires `postgres` from step 2).
-4. AI service: `cd ai-service && uv sync && uv run fastapi dev --port 8001` *(once T-060 is scaffolded)*.
+4. AI service (`T-060`):
+   `cd ai-service && uv sync && uv run fastapi dev --port 8001`
+   Checks: `uv run ruff check . && uv run mypy . && uv run pytest -v`.
 5. Web admin: `cd web-admin && pnpm install && pnpm dev` *(once T-070 is scaffolded)*.
 6. Android (`T-020`): open `android/` in Android Studio or run from `android/` (JDK 17/21 + Android SDK):
    `./gradlew ktlintCheck detekt testDebugUnitTest checkDebugApkSize`

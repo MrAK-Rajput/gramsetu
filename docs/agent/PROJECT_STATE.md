@@ -1,9 +1,9 @@
 # Project State
-_Last updated: 2026-12-09 by Antigravity (Phase 5 complete: T-054 done)_
+_Last updated: 2026-12-09 by Antigravity (T-060 complete)_
 
-**Phase:** 5 — Grievance system (complete: T-050–T-054 done; next T-060)
-**Code status:** `infra/`, `backend/` (Phases 1–5 complete: auth/RBAC, 18-table Postgres+PostGIS+pgvector schema, idempotent sync, delta sync, MinIO media upload, Panchayat hub, deterministic classifier + department routing, PostGIS duplicate check, status transition matrix + citizen verification), `data/seed/`, and `android/` (Phases 2–5 complete: onboarding, profiles/consent, outbox/delta/media sync, `:feature:hub`, `:feature:grievance`; `17.77 MB` arm64 APK) implemented; `ai-service/`, `web-admin/` remain README placeholders.
-**Docs status:** v0.2 reconciled (`T-001`), `D-001`…`D-013` & `ADR-0007`…`ADR-0010` (`T-002`), and Phases 1–5 documented.
+**Phase:** 6 — AI service & RAG (in progress: T-060 done; next T-061)
+**Code status:** `infra/`, `backend/` (Phases 1–5 + `T-060` AI client boundary, ML classify & `pgvector` embedding persistence/duplicate cosine query), `ai-service/` (`T-060`: FastAPI scaffold, `X-API-Key` auth, TF-IDF+LogisticRegression classifier `/v1/classify`, 768-d `/v1/embeddings`), `data/seed/`, and `android/` (Phases 2–5; `17.77 MB` arm64 APK) implemented; `web-admin/` remains README placeholder.
+**Docs status:** v0.2 reconciled (`T-001`), `D-001`…`D-013` & `ADR-0007`…`ADR-0010` (`T-002`), Phases 1–5, and `T-060` documented.
 
 ## Done
 - T-000 Repository bootstrap (docs, rules, workflows, skills, templates)
@@ -29,12 +29,13 @@ _Last updated: 2026-12-09 by Antigravity (Phase 5 complete: T-054 done)_
 - T-052 Deterministic bilingual Hindi+English rule-based grievance classifier (`classifier_service.py`, >= 90% accuracy on 32 bilingual prompts), `POST /v1/grievances/classify` preview, and automatic tenant `Department` routing (`36 passed`)
 - T-053 Duplicate grievance detection (`POST /v1/grievances/duplicate-check` with PostGIS `ST_DWithin` spatial radius + time window + Unicode token similarity, GPS-omitted `text_only` fallback, real-PostGIS tests `37 passed`, and non-blocking Android warning banner `17.77 MB` arm64 APK)
 - T-054 Status workflow matrix enforcement (`ALLOWED_STATUS_TRANSITIONS` rejecting invalid transitions with RFC 9457 `422`), `GrievanceEvent` + `AuditLog` persistence, idempotent citizen verification `POST /v1/grievances/{id}/verify` (`RESOLVED -> VERIFIED_CLOSED`, `38 passed`), and Android Verify Resolution UI action
+- T-060 Isolated `ai-service/` FastAPI scaffold (`uv`, `ruff`, `mypy --strict`), `X-API-Key` internal auth, bilingual TF-IDF+LogisticRegression `/v1/classify`, 768-dim Gemini/local `/v1/embeddings`, backend `AiServiceClient` async boundary with offline failover, transactional `GrievanceEmbedding` storage, and `pgvector` cosine similarity integration in `/v1/grievances/duplicate-check` (`39 passed` backend + `2 passed` ai-service)
 
 ## In progress
 - (none)
 
 ## Next up
-- `T-060`: AI service scaffold + contract with backend; wire Phase 5 ML classifier + `pgvector` embeddings
+- `T-061`: Speech adapter (BHASHINI ASR/TTS/NMT + interim open-source fallback) with PII scrubbing
 
 ## Blockers
 - `ADR-0007`…`ADR-0010` await human PR `Accepted` sign-off; `T-020` requires CI gate + Android dependency approval.

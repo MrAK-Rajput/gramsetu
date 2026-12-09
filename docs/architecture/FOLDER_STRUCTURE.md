@@ -7,7 +7,7 @@ gramsetu/
 ├── .github/            CI, PR/issue templates, CODEOWNERS
 ├── android/            Kotlin/Compose app (app/, core/{domain,ui,data}/, feature/{onboarding,hub,grievance}/ per ADR-0009)
 ├── backend/            FastAPI (pyproject.toml, uv.lock, alembic.ini, app/{api,auth,core,models,repositories,services}, migrations/, tests/)
-├── ai-service/         FastAPI (app/{asr_tts,rag,classifier,pii}, tests/)
+├── ai-service/         FastAPI (pyproject.toml, uv.lock, app/{api,classifier,core,embeddings,schemas}/, tests/)
 ├── web-admin/          Next.js app
 ├── infra/              docker-compose.yml, postgres/ (PostGIS+pgvector Dockerfile & init.sql)
 ├── data/               rag-corpus/ golden-sets/ seed/

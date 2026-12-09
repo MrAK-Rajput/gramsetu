@@ -24,7 +24,8 @@ from app.schemas.grievance import (
     GrievanceVerifyRequest,
     PublicGrievanceTrackingResponse,
 )
-from app.services.classifier_service import classify_grievance_text
+from app.services.ai_client import AiServiceClient
+from app.services.classifier_service import classify_grievance_text, recommended_department_name
 
 GRIEVANCE_READ_ROLES = (*GRIEVANCE_FILER_ROLES, *OFFICIAL_ROLES)
 
@@ -32,8 +33,13 @@ GRIEVANCE_READ_ROLES = (*GRIEVANCE_FILER_ROLES, *OFFICIAL_ROLES)
 class GrievanceService:
     """Service coordinating RBAC-enforced grievance queries and audit-logged updates."""
 
-    def __init__(self, grievance_repo: SqlAlchemyGrievanceRepository) -> None:
+    def __init__(
+        self,
+        grievance_repo: SqlAlchemyGrievanceRepository,
+        ai_client: AiServiceClient | None = None,
+    ) -> None:
         self._repo = grievance_repo
+        self._ai_client = ai_client
 
     async def list_grievances(
         self,
@@ -84,8 +90,28 @@ class GrievanceService:
     async def classify_preview(
         self, *, auth: AuthContext, description: str
     ) -> GrievanceClassifyResponse:
-        """Predict grievance category deterministically and resolve target department."""
+        """Predict grievance category using ai-service ML model or deterministic fallback."""
         self._require_reader(auth)
+        ml_pred = (
+            await self._ai_client.classify_grievance(description)
+            if self._ai_client is not None
+            else None
+        )
+        if ml_pred is not None:
+            dept_name = recommended_department_name(ml_pred.category)
+            department_id = await self._repo.find_department_id_by_name(
+                tenant_id=auth.tenant_id,
+                department_name=dept_name,
+            )
+            return GrievanceClassifyResponse(
+                category=ml_pred.category,
+                confidence=ml_pred.confidence,
+                department_id=department_id,
+                department_name=dept_name,
+                matched_rules=[],
+                classifier_version=ml_pred.classifier_version,
+            )
+
         prediction = classify_grievance_text(description)
         department_id = await self._repo.find_department_id_by_name(
             tenant_id=auth.tenant_id,
@@ -103,10 +129,17 @@ class GrievanceService:
     async def check_duplicates(
         self, *, auth: AuthContext, payload: DuplicateCheckRequest
     ) -> DuplicateCheckResponse:
-        """Find nearby/similar open grievances scoped strictly to caller's tenant."""
+        """Find nearby/similar open grievances using PostGIS + pgvector cosine + token overlap."""
         self._require_reader(auth)
+        query_vector = (
+            await self._ai_client.embed_text(payload.description)
+            if self._ai_client is not None
+            else None
+        )
         return await self._repo.find_duplicate_candidates(
-            tenant_id=auth.tenant_id, payload=payload
+            tenant_id=auth.tenant_id,
+            payload=payload,
+            query_vector=query_vector,
         )
 
     async def reopen(

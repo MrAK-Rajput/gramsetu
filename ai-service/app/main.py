@@ -1,0 +1,42 @@
+"""FastAPI application factory for GramSetu AI Service."""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
+from app.api.v1.router import api_v1_router
+from app.classifier.nlp_classifier import BilingualNlpClassifier
+from app.core.config import AiSettings, get_ai_settings
+from app.core.logging import configure_logging
+from app.embeddings.provider import EmbeddingProvider
+
+
+def create_ai_app(settings: AiSettings | None = None) -> FastAPI:
+    """Construct the isolated AI inference FastAPI application."""
+    resolved_settings = settings or get_ai_settings()
+    configure_logging(resolved_settings.app_env)
+    classifier = BilingualNlpClassifier()
+    embedding_provider = EmbeddingProvider(resolved_settings)
+
+    @asynccontextmanager
+    async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+        application.state.settings = resolved_settings
+        application.state.classifier = classifier
+        application.state.embedding_provider = embedding_provider
+        yield
+
+    application = FastAPI(
+        title=resolved_settings.app_name,
+        version=resolved_settings.app_version,
+        lifespan=lifespan,
+    )
+    application.state.settings = resolved_settings
+    application.state.classifier = classifier
+    application.state.embedding_provider = embedding_provider
+    application.dependency_overrides[get_ai_settings] = lambda: resolved_settings
+    application.include_router(api_v1_router, prefix=resolved_settings.api_v1_prefix)
+    return application
+
+
+app = create_ai_app()

@@ -17,6 +17,7 @@ from app.models.core import (
     Department,
     DirectoryEntry,
     Grievance,
+    GrievanceEmbedding,
     GrievanceEvent,
     InspectionTask,
     MediaAsset,
@@ -35,6 +36,7 @@ from app.schemas.sync import (
     GrievanceCreateRequest,
     GrievanceCreateResponse,
 )
+from app.services.ai_client import AiClassificationPrediction
 from app.services.classifier_service import (
     classify_grievance_text,
     recommended_department_name,
@@ -97,6 +99,8 @@ class SqlAlchemySyncRepository:
         actor_id: UUID,
         is_sahayak: bool,
         payload: GrievanceCreateRequest,
+        ml_prediction: AiClassificationPrediction | None = None,
+        embedding_vector: list[float] | None = None,
     ) -> tuple[GrievanceCreateResponse, bool]:
         """Create grievance + initial event + sync_receipt atomically, or return replay."""
         async with self._session_factory() as session:
@@ -118,9 +122,19 @@ class SqlAlchemySyncRepository:
             )
             requested_category = payload.category.strip().lower()
             classified = classify_grievance_text(payload.description)
-            resolved_category = (
-                classified.category if requested_category == "auto" else payload.category.strip()
-            )
+            if requested_category == "auto":
+                if ml_prediction is not None:
+                    resolved_category = ml_prediction.category
+                    cls_conf = ml_prediction.confidence
+                    cls_tag = ml_prediction.classifier_version
+                else:
+                    resolved_category = classified.category
+                    cls_conf = classified.confidence
+                    cls_tag = "rule-v1"
+            else:
+                resolved_category = payload.category.strip()
+                cls_conf = classified.confidence
+                cls_tag = "explicit"
             target_dept_name = recommended_department_name(resolved_category)
             resolved_department_id = await session.scalar(
                 select(Department.id).where(
@@ -158,8 +172,8 @@ class SqlAlchemySyncRepository:
                 updated_at=server_now,
             )
             event_note = (
-                f"Grievance submitted (auto-classified: {resolved_category}, "
-                f"conf={classified.confidence})"
+                f"Grievance submitted (auto-classified[{cls_tag}]: {resolved_category}, "
+                f"conf={cls_conf})"
                 if requested_category == "auto"
                 else "Grievance submitted"
             )
@@ -202,7 +216,16 @@ class SqlAlchemySyncRepository:
                 created_at=server_now,
             )
 
-            session.add_all([grievance, initial_event, receipt])
+            records_to_add: list[Any] = [grievance, initial_event, receipt]
+            if embedding_vector is not None and len(embedding_vector) == 768:
+                records_to_add.append(
+                    GrievanceEmbedding(
+                        grievance_id=grievance_id,
+                        tenant_id=tenant_id,
+                        vector=embedding_vector,
+                    )
+                )
+            session.add_all(records_to_add)
             try:
                 await session.commit()
                 return response_model, False

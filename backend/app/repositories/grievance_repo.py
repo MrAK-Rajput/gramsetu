@@ -7,13 +7,21 @@ from uuid import UUID, uuid4
 
 from fastapi import status
 from geoalchemy2 import Geometry
-from sqlalchemy import cast, func, or_, select
+from sqlalchemy import cast, func, literal_column, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.auth.roles import OFFICIAL_ROLES, Role
 from app.core.errors import ProblemDetailError
-from app.models.core import AuditLog, Department, Grievance, GrievanceEvent, SyncReceipt, User
+from app.models.core import (
+    AuditLog,
+    Department,
+    Grievance,
+    GrievanceEmbedding,
+    GrievanceEvent,
+    SyncReceipt,
+    User,
+)
 from app.schemas.grievance import (
     DuplicateCandidateItem,
     DuplicateCheckRequest,
@@ -159,8 +167,9 @@ class SqlAlchemyGrievanceRepository:
         *,
         tenant_id: UUID,
         payload: DuplicateCheckRequest,
+        query_vector: list[float] | None = None,
     ) -> DuplicateCheckResponse:
-        """Find nearby/similar open grievances using PostGIS ST_DWithin + time window or text."""
+        """Find nearby/similar open grievances via PostGIS ST_DWithin + pgvector + text."""
         cutoff = datetime.now(UTC) - timedelta(days=payload.window_days)
         query_tokens = _content_tokens(payload.description)
         category_filter = (
@@ -169,6 +178,11 @@ class SqlAlchemyGrievanceRepository:
             else None
         )
         has_gps = payload.latitude is not None and payload.longitude is not None
+        cos_expr: Any = (
+            1.0 - GrievanceEmbedding.vector.cosine_distance(query_vector)
+            if query_vector is not None
+            else literal_column("NULL")
+        )
 
         async with self._session_factory() as session:
             if has_gps:
@@ -176,7 +190,12 @@ class SqlAlchemyGrievanceRepository:
                     f"SRID=4326;POINT({payload.longitude} {payload.latitude})"
                 )
                 dist_expr = func.ST_Distance(Grievance.location, center)
-                stmt = select(Grievance, dist_expr).where(
+                stmt = select(Grievance, dist_expr, cos_expr)
+                if query_vector is not None:
+                    stmt = stmt.outerjoin(
+                        GrievanceEmbedding, GrievanceEmbedding.grievance_id == Grievance.id
+                    )
+                stmt = stmt.where(
                     Grievance.tenant_id == tenant_id,
                     Grievance.status != "VERIFIED_CLOSED",
                     Grievance.created_at >= cutoff,
@@ -192,8 +211,11 @@ class SqlAlchemyGrievanceRepository:
                 for row in rows:
                     grievance: Grievance = row[0]
                     dist = row[1]
+                    raw_cos = row[2]
                     sim = _text_similarity(query_tokens, grievance.description)
-                    if sim < 0.20:
+                    vec_sim = round(max(0.0, float(raw_cos)), 2) if raw_cos is not None else None
+                    effective_sim = max(sim, vec_sim) if vec_sim is not None else sim
+                    if effective_sim < 0.20:
                         continue
                     candidates.append(
                         DuplicateCandidateItem(
@@ -204,11 +226,19 @@ class SqlAlchemyGrievanceRepository:
                             description=grievance.description,
                             distance_meters=round(float(dist), 1) if dist is not None else None,
                             text_similarity=sim,
+                            vector_similarity=vec_sim,
                             created_at=grievance.created_at,
                         )
                     )
                 candidates.sort(
-                    key=lambda item: (-item.text_similarity, item.distance_meters or 0.0)
+                    key=lambda item: (
+                        -(
+                            max(item.text_similarity, item.vector_similarity)
+                            if item.vector_similarity is not None
+                            else item.text_similarity
+                        ),
+                        item.distance_meters or 0.0,
+                    )
                 )
                 return DuplicateCheckResponse(
                     match_mode="spatial_and_text",
@@ -217,7 +247,12 @@ class SqlAlchemyGrievanceRepository:
                     candidates=candidates[:10],
                 )
 
-            text_stmt = select(Grievance).where(
+            text_stmt = select(Grievance, cos_expr)
+            if query_vector is not None:
+                text_stmt = text_stmt.outerjoin(
+                    GrievanceEmbedding, GrievanceEmbedding.grievance_id == Grievance.id
+                )
+            text_stmt = text_stmt.where(
                 Grievance.tenant_id == tenant_id,
                 Grievance.status != "VERIFIED_CLOSED",
                 Grievance.created_at >= cutoff,
@@ -225,11 +260,15 @@ class SqlAlchemyGrievanceRepository:
             if category_filter is not None:
                 text_stmt = text_stmt.where(Grievance.category == category_filter)
             text_stmt = text_stmt.order_by(Grievance.created_at.desc()).limit(50)
-            grievances = (await session.scalars(text_stmt)).all()
+            text_rows = (await session.execute(text_stmt)).all()
             text_candidates: list[DuplicateCandidateItem] = []
-            for grievance in grievances:
+            for row in text_rows:
+                grievance = row[0]
+                raw_cos = row[1]
                 sim = _text_similarity(query_tokens, grievance.description)
-                if sim < 0.25:
+                vec_sim = round(max(0.0, float(raw_cos)), 2) if raw_cos is not None else None
+                effective_sim = max(sim, vec_sim) if vec_sim is not None else sim
+                if effective_sim < 0.25:
                     continue
                 text_candidates.append(
                     DuplicateCandidateItem(
@@ -240,11 +279,19 @@ class SqlAlchemyGrievanceRepository:
                         description=grievance.description,
                         distance_meters=None,
                         text_similarity=sim,
+                        vector_similarity=vec_sim,
                         created_at=grievance.created_at,
                     )
                 )
             text_candidates.sort(
-                key=lambda item: (-item.text_similarity, -item.created_at.timestamp())
+                key=lambda item: (
+                    -(
+                        max(item.text_similarity, item.vector_similarity)
+                        if item.vector_similarity is not None
+                        else item.text_similarity
+                    ),
+                    -item.created_at.timestamp(),
+                )
             )
             return DuplicateCheckResponse(
                 match_mode="text_only",

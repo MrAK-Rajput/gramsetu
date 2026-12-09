@@ -23,6 +23,7 @@ from app.repositories.sql_auth_repo import (
     SqlAlchemyTenantRepository,
 )
 from app.repositories.sync_repo import SqlAlchemySyncRepository
+from app.services.ai_client import AiServiceClient
 from app.services.hub_adapters import NoticeTtsSynthesizer, PublicFeedAdapter
 from app.services.storage_service import ObjectStorageService
 
@@ -39,6 +40,7 @@ def create_app(
     tts_synthesizer: NoticeTtsSynthesizer | None = None,
     feed_adapter: PublicFeedAdapter | None = None,
     grievance_repo: SqlAlchemyGrievanceRepository | None = None,
+    ai_client: AiServiceClient | None = None,
 ) -> FastAPI:
     """Create and configure the GramSetu FastAPI application."""
     resolved_settings = settings or get_settings()
@@ -59,6 +61,7 @@ def create_app(
     resolved_grievance_repo = grievance_repo or SqlAlchemyGrievanceRepository(
         db_manager.session_factory
     )
+    resolved_ai_client = ai_client or AiServiceClient(resolved_settings)
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
@@ -73,6 +76,7 @@ def create_app(
         application.state.tts_synthesizer = resolved_tts
         application.state.feed_adapter = resolved_feed_adapter
         application.state.grievance_repo = resolved_grievance_repo
+        application.state.ai_client = resolved_ai_client
         try:
             yield
         finally:
@@ -94,6 +98,7 @@ def create_app(
     application.state.tts_synthesizer = resolved_tts
     application.state.feed_adapter = resolved_feed_adapter
     application.state.grievance_repo = resolved_grievance_repo
+    application.state.ai_client = resolved_ai_client
 
     application.add_middleware(
         CORSMiddleware,
