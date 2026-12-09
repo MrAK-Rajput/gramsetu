@@ -28,7 +28,8 @@ class AiSettings(BaseSettings):
 
     embedding_model: str = "gemini-embedding-001"
     embedding_dimensions: int = 768
-    faiss_index_path: str = "./data/faiss_index"
+    faiss_index_path: str = "../data/faiss_index"
+    rag_corpus_path: str = "../data/rag-corpus"
     llm_provider: Literal["gemini", "extractive_fallback"] = "gemini"
     llm_api_key: str = ""
     llm_model_name: str = "gemini-2.0-flash"

@@ -11,6 +11,8 @@ from app.classifier.nlp_classifier import BilingualNlpClassifier
 from app.core.config import AiSettings, get_ai_settings
 from app.core.logging import configure_logging
 from app.embeddings.provider import EmbeddingProvider
+from app.rag.llm_adapter import GeminiGroundedLlmAdapter
+from app.rag.retriever import RagRetrieverService
 
 
 def create_ai_app(settings: AiSettings | None = None) -> FastAPI:
@@ -20,6 +22,12 @@ def create_ai_app(settings: AiSettings | None = None) -> FastAPI:
     classifier = BilingualNlpClassifier()
     embedding_provider = EmbeddingProvider(resolved_settings)
     speech_provider = SpeechProvider(resolved_settings)
+    llm_adapter = GeminiGroundedLlmAdapter(resolved_settings)
+    rag_service = RagRetrieverService(
+        settings=resolved_settings,
+        embedding_provider=embedding_provider,
+        llm_adapter=llm_adapter,
+    )
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
@@ -27,6 +35,7 @@ def create_ai_app(settings: AiSettings | None = None) -> FastAPI:
         application.state.classifier = classifier
         application.state.embedding_provider = embedding_provider
         application.state.speech_provider = speech_provider
+        application.state.rag_service = rag_service
         yield
 
     application = FastAPI(
@@ -38,6 +47,7 @@ def create_ai_app(settings: AiSettings | None = None) -> FastAPI:
     application.state.classifier = classifier
     application.state.embedding_provider = embedding_provider
     application.state.speech_provider = speech_provider
+    application.state.rag_service = rag_service
     application.dependency_overrides[get_ai_settings] = lambda: resolved_settings
     application.include_router(api_v1_router, prefix=resolved_settings.api_v1_prefix)
     return application

@@ -26,6 +26,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Grievance workflow transition matrix validation with `AuditLog`/`GrievanceEvent` recording, idempotent citizen resolution verification (`POST /v1/grievances/{id}/verify`), and Android resolution verification UI (`T-054`).
 - Isolated `ai-service/` FastAPI scaffold (`X-API-Key` auth, bilingual TF-IDF+LogReg classifier, 768-dim Gemini/local embeddings) wired to `backend/` with offline failover, `GrievanceEmbedding` storage, and `pgvector` cosine duplicate detection (`T-060`).
 - Speech adapter (`BHASHINI` ASR/TTS/NMT + valid PCM WAV & offline transcript fallback), Indian PII scrubber (`app/pii/scrubber.py`), and RBAC-protected `POST /v1/assistant/transcribe` (`T-061`).
+- Water & Sanitation curated RAG corpus (`data/rag-corpus/`), verified-only `FAISS` vector ingestion, PII-scrubbed Gemini grounded summarisation with deterministic extractive fallback, and strict citation/refusal safety pipeline (`T-062`).
 
 ### Changed
 - Reconciled product, architecture, dev, testing, and task docs against project synopsis and confirmed *(proposed)* defaults (`T-001`).

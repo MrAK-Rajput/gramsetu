@@ -100,3 +100,60 @@ class TranslateResponse(BaseModel):
     target_language: str
     provider: str
     pii_redacted_count: int
+
+
+class CitationItem(BaseModel):
+    """Verified corpus source metadata cited in every non-refusal RAG answer."""
+
+    doc_id: str
+    title: str
+    url: str
+    published_at: str | None = None
+    verified_at: str
+    passage_ref: str
+
+
+class EscalationInfo(BaseModel):
+    """Escalation guidance returned whenever RAG refuses an ungrounded/blocked prompt."""
+
+    needed: bool
+    reason: str | None = None
+    contact: str | None = None
+
+
+class RagQueryRequest(BaseModel):
+    """Citizen or guest question against verified GramSetu RAG corpus."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(min_length=2, max_length=2000)
+    language: str = Field(default="hi", min_length=2, max_length=10)
+    top_k: int = Field(default=3, ge=1, le=8)
+
+
+class RagQueryResponse(BaseModel):
+    """Strict grounded answer + citations, or answer=None with escalation."""
+
+    answer: str | None
+    language: str
+    citations: list[CitationItem]
+    confidence: float
+    escalation: EscalationInfo
+
+
+class RagIngestRequest(BaseModel):
+    """Trigger FAISS index rebuild from verified corpus documents."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    corpus_dir: str | None = None
+
+
+class RagIngestResponse(BaseModel):
+    """Summary of verified chunks indexed into FAISS."""
+
+    indexed_documents: int
+    skipped_unverified_documents: int
+    indexed_chunks: int
+    embedding_model: str
+    index_path: str
