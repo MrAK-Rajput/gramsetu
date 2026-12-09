@@ -23,6 +23,7 @@ import com.gramsetu.core.domain.repository.OutboxRepository
 import com.gramsetu.core.domain.repository.OutboxScheduler
 import com.gramsetu.core.domain.repository.SessionRepository
 import com.gramsetu.core.ui.theme.GramSetuTheme
+import com.gramsetu.feature.assistant.AssistantRoute
 import com.gramsetu.feature.grievance.GrievanceRoute
 import com.gramsetu.feature.hub.PanchayatHubRoute
 import com.gramsetu.feature.onboarding.LanguageOnboardingRoute
@@ -126,6 +127,13 @@ class MainActivity : AppCompatActivity() {
                     onSessionEnded = { navController.navigate("profile_switcher") },
                 )
             }
+            composable("assistant") {
+                AssistantRoute(
+                    onBack = { navController.popBackStack() },
+                    onSessionEnded = { navController.navigate("profile_switcher") },
+                    onOpenGrievance = { navController.navigate("grievance") },
+                )
+            }
         }
     }
 
@@ -176,6 +184,7 @@ class MainActivity : AppCompatActivity() {
                     },
                     onContinue = { navController.navigate("hub") },
                     onOpenGrievance = { navController.navigate("grievance") },
+                    onOpenAssistant = { navController.navigate("assistant") },
                     onRefreshSync = {
                         lifecycleScope.launch {
                             outboxScheduler.scheduleImmediateOrWhenOnline()

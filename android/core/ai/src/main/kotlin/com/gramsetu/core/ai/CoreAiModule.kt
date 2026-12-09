@@ -1,6 +1,7 @@
 package com.gramsetu.core.ai
 
 import com.gramsetu.core.domain.audio.SpeechCoordinator
+import com.gramsetu.core.domain.repository.AssistantRepository
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -19,6 +20,10 @@ abstract class CoreAiBindingsModule {
     @Binds
     @Singleton
     abstract fun bindSpeechCoordinator(impl: TieredSpeechCoordinator): SpeechCoordinator
+
+    @Binds
+    @Singleton
+    abstract fun bindAssistantRepository(impl: RemoteAssistantRepository): AssistantRepository
 }
 
 @Module
@@ -28,5 +33,11 @@ object CoreAiNetworkModule {
     @Singleton
     fun provideAssistantTranscribeApi(retrofit: Retrofit): AssistantTranscribeApi {
         return retrofit.create(AssistantTranscribeApi::class.java)
+    }
+
+    @Provides
+    @Singleton
+    fun provideAssistantQueryApi(retrofit: Retrofit): AssistantQueryApi {
+        return retrofit.create(AssistantQueryApi::class.java)
     }
 }

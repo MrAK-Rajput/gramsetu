@@ -2,11 +2,20 @@
 
 from fastapi import status
 
-from app.auth.roles import AUTHENTICATED_ROLES
+from app.auth.roles import ALL_ROLES, AUTHENTICATED_ROLES
 from app.auth.schemas import AuthContext
 from app.core.errors import ProblemDetailError
-from app.schemas.assistant import AssistantTranscribeRequest, AssistantTranscribeResponse
+from app.schemas.assistant import (
+    AssistantCitationResponse,
+    AssistantEscalationResponse,
+    AssistantQueryRequest,
+    AssistantQueryResponse,
+    AssistantTranscribeRequest,
+    AssistantTranscribeResponse,
+)
 from app.services.ai_client import AiServiceClient
+
+_DEFAULT_ESCALATION_CONTACT = "Gram Panchayat Sachiv / Jal Jeevan Mission Helpline 1916"
 
 
 class AssistantService:
@@ -46,4 +55,57 @@ class AssistantService:
             language=result.language,
             confidence=result.confidence,
             provider=result.provider,
+        )
+
+    async def query_assistant(
+        self,
+        *,
+        auth: AuthContext,
+        payload: AssistantQueryRequest,
+    ) -> AssistantQueryResponse:
+        """Proxy RAG question for any valid role incl. guest; escalate safely if AI is down."""
+        if auth.role not in ALL_ROLES:
+            raise ProblemDetailError(
+                status_code=status.HTTP_403_FORBIDDEN,
+                title="Forbidden",
+                detail="Insufficient role to access assistant.",
+                error_type="https://gramsetu.local/problems/forbidden-role",
+            )
+        result = await self._ai_client.query_assistant(
+            query=payload.query,
+            language=payload.language,
+            top_k=payload.top_k,
+        )
+        if result is None:
+            return AssistantQueryResponse(
+                answer=None,
+                language=payload.language,
+                citations=[],
+                confidence=0.0,
+                escalation=AssistantEscalationResponse(
+                    needed=True,
+                    reason="AI assistant service is unavailable; please contact Panchayat desk.",
+                    contact=_DEFAULT_ESCALATION_CONTACT,
+                ),
+            )
+        return AssistantQueryResponse(
+            answer=result.answer,
+            language=result.language,
+            citations=[
+                AssistantCitationResponse(
+                    doc_id=c.doc_id,
+                    title=c.title,
+                    url=c.url,
+                    published_at=c.published_at,
+                    verified_at=c.verified_at,
+                    passage_ref=c.passage_ref,
+                )
+                for c in result.citations
+            ],
+            confidence=result.confidence,
+            escalation=AssistantEscalationResponse(
+                needed=result.escalation.needed,
+                reason=result.escalation.reason,
+                contact=result.escalation.contact,
+            ),
         )

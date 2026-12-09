@@ -33,3 +33,42 @@ class AssistantTranscribeResponse(BaseModel):
     language: str
     confidence: float
     provider: str
+
+
+class AssistantQueryRequest(BaseModel):
+    """Grounded civic scheme / Water & Sanitation question from resident or guest."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(min_length=2, max_length=2000)
+    language: str = Field(default="hi", min_length=2, max_length=10)
+    top_k: int = Field(default=3, ge=1, le=8)
+
+
+class AssistantCitationResponse(BaseModel):
+    """Source metadata attached to every non-refusal assistant response."""
+
+    doc_id: str
+    title: str
+    url: str
+    published_at: str | None = None
+    verified_at: str
+    passage_ref: str
+
+
+class AssistantEscalationResponse(BaseModel):
+    """Escalation details shown whenever answer cannot be grounded safely."""
+
+    needed: bool
+    reason: str | None = None
+    contact: str | None = None
+
+
+class AssistantQueryResponse(BaseModel):
+    """RAG assistant response shape aligned with API_SPEC.md."""
+
+    answer: str | None
+    language: str
+    citations: list[AssistantCitationResponse]
+    confidence: float
+    escalation: AssistantEscalationResponse

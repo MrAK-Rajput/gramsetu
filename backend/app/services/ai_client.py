@@ -33,6 +33,38 @@ class AiTranscriptionResult:
     provider: str
 
 
+@dataclass(frozen=True)
+class AiRagCitation:
+    """Verified document citation returned by ai-service POST /v1/rag/query."""
+
+    doc_id: str
+    title: str
+    url: str
+    published_at: str | None
+    verified_at: str
+    passage_ref: str
+
+
+@dataclass(frozen=True)
+class AiRagEscalation:
+    """Escalation metadata when ai-service refuses/cannot ground a query."""
+
+    needed: bool
+    reason: str | None
+    contact: str | None
+
+
+@dataclass(frozen=True)
+class AiRagQueryResult:
+    """Grounded RAG response from ai-service."""
+
+    answer: str | None
+    language: str
+    citations: list[AiRagCitation]
+    confidence: float
+    escalation: AiRagEscalation
+
+
 class AiServiceClient:
     """Best-effort async adapter calling ai-service; callers always keep deterministic fallback."""
 
@@ -99,6 +131,51 @@ class AiServiceClient:
             )
         except (KeyError, TypeError, ValueError) as exc:
             logger.warning("Malformed /v1/speech/transcribe response from ai-service: %s", exc)
+            return None
+
+    async def query_assistant(
+        self,
+        *,
+        query: str,
+        language: str,
+        top_k: int = 3,
+    ) -> AiRagQueryResult | None:
+        """Forward grounded RAG query to ai-service, returning None cleanly on outage."""
+        data = await self._post_json(
+            "/v1/rag/query",
+            {"query": query[:2000], "language": language, "top_k": top_k},
+            timeout_seconds=12.0,
+        )
+        if data is None:
+            return None
+        try:
+            raw_citations = data.get("citations", [])
+            citations = [
+                AiRagCitation(
+                    doc_id=str(c["doc_id"]),
+                    title=str(c["title"]),
+                    url=str(c["url"]),
+                    published_at=str(c["published_at"]) if c.get("published_at") else None,
+                    verified_at=str(c["verified_at"]),
+                    passage_ref=str(c["passage_ref"]),
+                )
+                for c in raw_citations
+            ]
+            raw_esc = data.get("escalation", {})
+            escalation = AiRagEscalation(
+                needed=bool(raw_esc.get("needed", False)),
+                reason=str(raw_esc["reason"]) if raw_esc.get("reason") else None,
+                contact=str(raw_esc["contact"]) if raw_esc.get("contact") else None,
+            )
+            return AiRagQueryResult(
+                answer=str(data["answer"]) if data.get("answer") is not None else None,
+                language=str(data.get("language", language)),
+                citations=citations,
+                confidence=float(data.get("confidence", 0.0)),
+                escalation=escalation,
+            )
+        except (KeyError, TypeError, ValueError) as exc:
+            logger.warning("Malformed /v1/rag/query response from ai-service: %s", exc)
             return None
 
     async def _post_json(

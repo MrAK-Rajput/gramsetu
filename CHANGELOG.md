@@ -28,6 +28,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Speech adapter (`BHASHINI` ASR/TTS/NMT + valid PCM WAV & offline transcript fallback), Indian PII scrubber (`app/pii/scrubber.py`), and RBAC-protected `POST /v1/assistant/transcribe` (`T-061`).
 - Water & Sanitation curated RAG corpus (`data/rag-corpus/`), verified-only `FAISS` vector ingestion, PII-scrubbed Gemini grounded summarisation with deterministic extractive fallback, and strict citation/refusal safety pipeline (`T-062`).
 - Hardware-tiered Android `:core:ai` speech coordinator routing `>= 3 GB` devices to on-demand local packs and `2 GB` phones to `/v1/assistant/transcribe` recorded-audio cloud fallback without bloating the base APK (`T-065`).
+- Grounded RAG assistant endpoint (`POST /v1/assistant/query` for guest & resident roles) and Android `:feature:assistant` push-to-talk UI with verified citation cards, TTS playback, and human escalation fallback (`T-063`).
 
 ### Changed
 - Reconciled product, architecture, dev, testing, and task docs against project synopsis and confirmed *(proposed)* defaults (`T-001`).

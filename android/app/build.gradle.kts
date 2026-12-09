@@ -63,6 +63,7 @@ dependencies {
     implementation(project(":feature:onboarding"))
     implementation(project(":feature:hub"))
     implementation(project(":feature:grievance"))
+    implementation(project(":feature:assistant"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

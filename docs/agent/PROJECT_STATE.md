@@ -1,9 +1,9 @@
 # Project State
-_Last updated: 2026-12-09 by Antigravity (T-065 complete)_
+_Last updated: 2026-12-09 by Antigravity (T-063 complete)_
 
-**Phase:** 6 — AI service & RAG (in progress: T-060–T-062, T-065 done; next T-063)
-**Code status:** `infra/`, `backend/` (Phases 1–5 + `T-060`–`T-061`), `ai-service/` (`T-060`–`T-062`), `data/rag-corpus/` & `data/seed/`, and `android/` (Phases 2–5 + `T-065`: `:core:ai` RAM-tiered speech coordinator; `17.92 MB` arm64 APK) implemented; `web-admin/` remains README placeholder.
-**Docs status:** v0.2 reconciled (`T-001`), `D-001`…`D-013` & `ADR-0007`…`ADR-0010` (`T-002`), Phases 1–5, and `T-060`–`T-062`, `T-065` documented.
+**Phase:** 6 — AI service & RAG (in progress: T-060–T-063, T-065 done; next T-064)
+**Code status:** `infra/`, `backend/` (Phases 1–5 + `T-060`–`T-063`: ML/pgvector boundary, `/v1/assistant/{transcribe,query}`), `ai-service/` (`T-060`–`T-062`), `data/rag-corpus/` & `data/seed/`, and `android/` (Phases 2–5 + `T-065` `:core:ai` + `T-063` `:feature:assistant`; `17.79 MB` arm64 APK) implemented; `web-admin/` remains README placeholder.
+**Docs status:** v0.2 reconciled (`T-001`), `D-001`…`D-013` & `ADR-0007`…`ADR-0010` (`T-002`), Phases 1–5, and `T-060`–`T-063`, `T-065` documented.
 
 ## Done
 - T-000 Repository bootstrap (docs, rules, workflows, skills, templates)
@@ -33,12 +33,13 @@ _Last updated: 2026-12-09 by Antigravity (T-065 complete)_
 - T-061 Speech adapter (`Bhashini` Dhruva ASR/TTS/NMT + local 16-kHz WAV synthesis & offline fallback matching `NoticeTtsSynthesizer`), regex+structural Indian PII scrubber (`scrub_pii`), and RBAC-protected backend `POST /v1/assistant/transcribe` (`4 passed` ai-service + `40 passed` backend)
 - T-062 Curated Water & Sanitation RAG corpus (`data/rag-corpus/water_sanitation_corpus.json`), verified-only `FAISS IndexFlatIP` ingest (`app/rag/ingest.py`), PII-scrubbed Gemini grounded LLM adapter with extractive fallback, and strict citation/refusal pipeline (`6 passed` ai-service)
 - T-065 Android `:core:ai` module: `DeviceTierClassifier` (`>= 2_700 MB` threshold for >=3 GB devices with on-demand pack check vs `< 3 GB` 2 GB recorded-audio cloud `/v1/assistant/transcribe` fallback), `TieredSpeechCoordinator`, and Robolectric memory-tier tests (`17.92 MB` arm64 APK)
+- T-063 Backend `POST /v1/assistant/query` (`ALL_ROLES` incl. guest, safe offline escalation), Android `RemoteAssistantRepository`, and `:feature:assistant` push-to-talk UI with verified citation badges, TTS listen action, and escalation fallback (`17.79 MB` arm64 APK)
 
 ## In progress
 - (none)
 
 ## Next up
-- `T-063`: Assistant endpoint + Android push-to-talk UI + escalation UX (depends T-061, T-062, T-065)
+- `T-064`: Golden sets + evaluation harness; log results
 
 ## Blockers
 - `ADR-0007`…`ADR-0010` await human PR `Accepted` sign-off; `T-020` requires CI gate + Android dependency approval.

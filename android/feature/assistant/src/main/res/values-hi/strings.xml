@@ -1,0 +1,17 @@
+<resources>
+    <string name="assistant_title">सहायक AI (पेयजल व स्वच्छता)</string>
+    <string name="assistant_back">वापस</string>
+    <string name="assistant_tier_on_device">ऑन-डिवाइस वाणी सक्षम (%1$d MB)</string>
+    <string name="assistant_tier_cloud_fallback">क्लाउड ऑडियो फ़ॉलबैक (%1$d MB)</string>
+    <string name="assistant_ptt_button">बोलकर प्रश्न पूछें (माइक दबाएँ)</string>
+    <string name="assistant_query_hint">जल जीवन मिशन, हैंडपंप मरम्मत या स्वच्छता के बारे में पूछें…</string>
+    <string name="assistant_ask_button">सत्यापित उत्तर पूछें</string>
+    <string name="assistant_sample_water">हैंडपंप मरम्मत में कितने घंटे लगते हैं?</string>
+    <string name="assistant_sample_clean">सोख्ता गड्ढा नियम क्या है?</string>
+    <string name="assistant_listen_answer">उत्तर सुनें</string>
+    <string name="assistant_citations_heading">सत्यापित सरकारी स्रोत</string>
+    <string name="assistant_citation_verified">सत्यापित: %1$s · %2$s</string>
+    <string name="assistant_escalation_title">पंचायत अधिकारी / हेल्पलाइन से सहायता लें</string>
+    <string name="assistant_escalation_file_complaint">इसके बजाय शिकायत दर्ज करें</string>
+    <string name="assistant_ptt_offline_note">ऑफ़लाइन होने पर वॉइस ट्रांसक्रिप्शन उपलब्ध नहीं है; लिखें या शिकायत दर्ज करें।</string>
+</resources>

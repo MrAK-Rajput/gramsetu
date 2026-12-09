@@ -51,4 +51,5 @@
     <string name="sync_refresh_button">ताज़ा करें</string>
     <string name="sync_cached_notices_count">कैश सूचनाएँ: %1$d</string>
     <string name="onboarding_open_grievance">शिकायत दर्ज / ट्रैक करें</string>
+    <string name="onboarding_open_assistant">सहायक AI से पूछें</string>
 </resources>
