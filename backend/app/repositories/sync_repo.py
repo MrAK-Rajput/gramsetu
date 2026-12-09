@@ -488,7 +488,7 @@ class SqlAlchemySyncRepository:
                     DeltaChangeItem(
                         id=r.id,
                         resource="schemes",
-                        tombstone=(r.status != "approved"),
+                        tombstone=(r.status not in {"approved", "verified"}),
                         updated_at=r.updated_at,
                         payload={
                             "title": r.title,

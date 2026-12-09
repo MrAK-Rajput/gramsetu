@@ -2,9 +2,11 @@
 
 import React, { useState } from "react";
 import { ConsoleShell, type ConsoleTab } from "@/components/ConsoleShell";
+import { CorpusVerificationConsole } from "@/components/CorpusVerificationConsole";
 import { GrievanceDashboard } from "@/components/GrievanceDashboard";
 import { LoginPanel } from "@/components/LoginPanel";
 import { MetricsOverview } from "@/components/MetricsOverview";
+import { NoticeManager } from "@/components/NoticeManager";
 import { useAdminAuth } from "@/lib/auth-context";
 
 export default function AdminHomePage() {
@@ -27,6 +29,8 @@ export default function AdminHomePage() {
     <ConsoleShell activeTab={activeTab} onSelectTab={setActiveTab}>
       {activeTab === "overview" && <MetricsOverview />}
       {activeTab === "grievances" && <GrievanceDashboard />}
+      {activeTab === "notices" && <NoticeManager />}
+      {activeTab === "corpus" && <CorpusVerificationConsole />}
     </ConsoleShell>
   );
 }

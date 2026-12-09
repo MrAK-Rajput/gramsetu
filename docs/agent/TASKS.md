@@ -47,7 +47,7 @@ Statuses: TODO · IN PROGRESS · BLOCKED · REVIEW · DONE. Take the top unblock
 ## Phase 7 — Web console and field mode (US-6.x)
 - [x] T-070 Web admin scaffold + auth; add CI job — DONE
 - [x] T-071 Grievance dashboard, assignment, metrics — DONE
-- [ ] T-072 Notice publishing + corpus verification workflow — TODO
+- [x] T-072 Notice publishing + corpus verification workflow — DONE
 - [ ] T-073 Field worker offline inspection tasks/evidence — TODO
 
 ## Phase 8 — Evaluation and hardening

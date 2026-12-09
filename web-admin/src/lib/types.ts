@@ -105,3 +105,49 @@ export interface GrievanceEventListResponse {
   tracking_id: string;
   events: GrievanceEventItem[];
 }
+
+export interface NoticeSummary {
+  id: string;
+  tenant_id: string;
+  category: string;
+  title: string;
+  body: string;
+  audio_asset_id: string | null;
+  audio_url: string | null;
+  publish_at: string;
+  expires_at: string | null;
+  status: string;
+  tts_status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface NoticeListResponse {
+  items: NoticeSummary[];
+  server_time: string;
+}
+
+export interface NoticeExpireSweepResponse {
+  expired_count: number;
+  expired_ids: string[];
+  swept_at: string;
+}
+
+export interface SchemeDocumentItem {
+  id: string;
+  title: string;
+  source_url: string;
+  publisher: string;
+  published_at: string | null;
+  verified_at: string | null;
+  verified_by: string | null;
+  language: string;
+  sector: string;
+  status: "pending" | "verified" | "retired" | "approved" | string;
+  updated_at: string;
+}
+
+export interface SchemeDocumentListResponse {
+  items: SchemeDocumentItem[];
+  server_time: string;
+}

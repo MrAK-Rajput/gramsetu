@@ -1,7 +1,7 @@
 # Project State
-_Last updated: 2026-12-09 by Antigravity (T-071 complete)_
+_Last updated: 2026-12-09 by Antigravity (T-072 complete)_
 
-**Phase:** 7 — Web console & field mode (in progress: T-070–T-071 done; next T-072)
+**Phase:** 7 — Web console & field mode (in progress: T-070–T-072 done; next T-073)
 **Code status:** `infra/`, `backend/` (Phases 1–6), `ai-service/` (Phase 6), `data/{seed,rag-corpus,golden-sets}/`, `android/` (Phases 2–6; `17.79 MB` arm64 APK), and `web-admin/` (`T-070`: Next.js TypeScript strict scaffold, multi-tenant staff JWT auth + RBAC shell, `web-admin` CI job) implemented.
 **Docs status:** v0.2 reconciled (`T-001`), `D-001`…`D-013` & `ADR-0007`…`ADR-0010` (`T-002`), Phases 1–6, and `T-070` documented.
 
@@ -37,12 +37,13 @@ _Last updated: 2026-12-09 by Antigravity (T-071 complete)_
 - T-064 Bilingual JSONL golden sets (`data/golden-sets/{complaints_labeled,scheme_qa_golden,pilot_sector_qa_golden}.jsonl`) + automated evaluation harness (`ai-service/app/eval/run_eval.py`, `test_golden_eval.py`: `100%` intent accuracy, `100%` faithfulness, `100%` citations, `100%` refusal correctness logged in `AI_EVALUATION.md`)
 - T-070 `web-admin/` Next.js (TypeScript strict) scaffold with multi-tenant `username + PIN` JWT login, `official`/`verifier`/`admin` RBAC tab guards, Vitest unit tests (`2 passed`), production build, and `web-admin` GitHub Actions CI job
 - T-071 Backend `GET /v1/admin/metrics` analytics endpoint (`42 passed`) + Web admin KPI Overview bar charts, filterable Grievance Dashboard, event timeline modal, Department/Priority assignment, and status workflow transitions (`3 passed` Vitest)
+- T-072 Backend scheme metadata & RAG corpus moderation API (`GET /v1/schemes`, `/v1/schemes/{id}`, `GET/POST /v1/admin/documents`, verifier-only `/v1/admin/documents/{id}/verify`, `43 passed` pytest) + Web admin Notice publishing/expiry console and Verifier-only Corpus approval UI (`5 passed` Vitest)
 
 ## In progress
 - (none)
 
 ## Next up
-- `T-072`: Notice publishing + corpus verification workflow
+- `T-073`: Field worker offline inspection tasks/evidence
 
 ## Blockers
 - `ADR-0007`…`ADR-0010` await human PR `Accepted` sign-off; `T-020` requires CI gate + Android dependency approval.
