@@ -5,7 +5,7 @@ gramsetu/
 ├── AGENTS.md  GEMINI.md  README.md  CONTRIBUTING.md  SECURITY.md  CHANGELOG.md  LICENSE
 ├── .agents/            rules/ workflows/ skills/
 ├── .github/            CI, PR/issue templates, CODEOWNERS
-├── android/            Kotlin/Compose app (app/, core/{domain,ui,data}/, feature/{onboarding,hub,grievance}/ per ADR-0009)
+├── android/            Kotlin/Compose app (app/, core/{ai,domain,ui,data}/, feature/{onboarding,hub,grievance}/ per ADR-0009)
 ├── backend/            FastAPI (pyproject.toml, uv.lock, alembic.ini, app/{api,auth,core,models,repositories,services}, migrations/, tests/)
 ├── ai-service/         FastAPI (pyproject.toml, uv.lock, app/{api,asr_tts,classifier,core,embeddings,pii,rag,schemas}/, tests/)
 ├── web-admin/          Next.js app

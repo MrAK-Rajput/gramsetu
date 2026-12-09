@@ -8,8 +8,10 @@ import com.gramsetu.core.data.local.RoomGrievanceTrackingRepository
 import com.gramsetu.core.data.local.RoomHubRepository
 import com.gramsetu.core.data.local.RoomOutboxRepository
 import com.gramsetu.core.data.local.RoomProfileRepository
+import com.gramsetu.core.data.security.RoomActiveBearerTokenProvider
 import com.gramsetu.core.data.sync.RetrofitOutboxTransport
 import com.gramsetu.core.data.sync.WorkManagerOutboxScheduler
+import com.gramsetu.core.domain.repository.ActiveBearerTokenProvider
 import com.gramsetu.core.domain.repository.ConsentRepository
 import com.gramsetu.core.domain.repository.DeltaSyncRepository
 import com.gramsetu.core.domain.repository.GrievanceTrackingRepository
@@ -68,4 +70,8 @@ abstract class DataModule {
     @Binds
     @Singleton
     abstract fun bindGrievanceTrackingRepository(impl: RoomGrievanceTrackingRepository): GrievanceTrackingRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindActiveBearerTokenProvider(impl: RoomActiveBearerTokenProvider): ActiveBearerTokenProvider
 }

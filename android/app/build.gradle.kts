@@ -59,6 +59,7 @@ dependencies {
     implementation(project(":core:domain"))
     implementation(project(":core:ui"))
     implementation(project(":core:data"))
+    implementation(project(":core:ai"))
     implementation(project(":feature:onboarding"))
     implementation(project(":feature:hub"))
     implementation(project(":feature:grievance"))

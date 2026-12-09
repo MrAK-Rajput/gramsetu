@@ -27,6 +27,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Isolated `ai-service/` FastAPI scaffold (`X-API-Key` auth, bilingual TF-IDF+LogReg classifier, 768-dim Gemini/local embeddings) wired to `backend/` with offline failover, `GrievanceEmbedding` storage, and `pgvector` cosine duplicate detection (`T-060`).
 - Speech adapter (`BHASHINI` ASR/TTS/NMT + valid PCM WAV & offline transcript fallback), Indian PII scrubber (`app/pii/scrubber.py`), and RBAC-protected `POST /v1/assistant/transcribe` (`T-061`).
 - Water & Sanitation curated RAG corpus (`data/rag-corpus/`), verified-only `FAISS` vector ingestion, PII-scrubbed Gemini grounded summarisation with deterministic extractive fallback, and strict citation/refusal safety pipeline (`T-062`).
+- Hardware-tiered Android `:core:ai` speech coordinator routing `>= 3 GB` devices to on-demand local packs and `2 GB` phones to `/v1/assistant/transcribe` recorded-audio cloud fallback without bloating the base APK (`T-065`).
 
 ### Changed
 - Reconciled product, architecture, dev, testing, and task docs against project synopsis and confirmed *(proposed)* defaults (`T-001`).

@@ -1,9 +1,9 @@
 # Project State
-_Last updated: 2026-12-09 by Antigravity (T-062 complete)_
+_Last updated: 2026-12-09 by Antigravity (T-065 complete)_
 
-**Phase:** 6 — AI service & RAG (in progress: T-060–T-062 done; next T-065)
-**Code status:** `infra/`, `backend/` (Phases 1–5 + `T-060`–`T-061`), `ai-service/` (`T-060`–`T-062`: classifier, 768-d embeddings, PII scrubber, speech adapter, Water & Sanitation FAISS RAG + Gemini grounded summarizer), `data/rag-corpus/` & `data/seed/`, and `android/` (Phases 2–5; `17.77 MB` arm64 APK) implemented; `web-admin/` remains README placeholder.
-**Docs status:** v0.2 reconciled (`T-001`), `D-001`…`D-013` & `ADR-0007`…`ADR-0010` (`T-002`), Phases 1–5, and `T-060`–`T-062` documented.
+**Phase:** 6 — AI service & RAG (in progress: T-060–T-062, T-065 done; next T-063)
+**Code status:** `infra/`, `backend/` (Phases 1–5 + `T-060`–`T-061`), `ai-service/` (`T-060`–`T-062`), `data/rag-corpus/` & `data/seed/`, and `android/` (Phases 2–5 + `T-065`: `:core:ai` RAM-tiered speech coordinator; `17.92 MB` arm64 APK) implemented; `web-admin/` remains README placeholder.
+**Docs status:** v0.2 reconciled (`T-001`), `D-001`…`D-013` & `ADR-0007`…`ADR-0010` (`T-002`), Phases 1–5, and `T-060`–`T-062`, `T-065` documented.
 
 ## Done
 - T-000 Repository bootstrap (docs, rules, workflows, skills, templates)
@@ -32,12 +32,13 @@ _Last updated: 2026-12-09 by Antigravity (T-062 complete)_
 - T-060 Isolated `ai-service/` FastAPI scaffold (`uv`, `ruff`, `mypy --strict`), `X-API-Key` internal auth, bilingual TF-IDF+LogisticRegression `/v1/classify`, 768-dim Gemini/local `/v1/embeddings`, backend `AiServiceClient` async boundary with offline failover, transactional `GrievanceEmbedding` storage, and `pgvector` cosine similarity integration in `/v1/grievances/duplicate-check` (`39 passed` backend + `2 passed` ai-service)
 - T-061 Speech adapter (`Bhashini` Dhruva ASR/TTS/NMT + local 16-kHz WAV synthesis & offline fallback matching `NoticeTtsSynthesizer`), regex+structural Indian PII scrubber (`scrub_pii`), and RBAC-protected backend `POST /v1/assistant/transcribe` (`4 passed` ai-service + `40 passed` backend)
 - T-062 Curated Water & Sanitation RAG corpus (`data/rag-corpus/water_sanitation_corpus.json`), verified-only `FAISS IndexFlatIP` ingest (`app/rag/ingest.py`), PII-scrubbed Gemini grounded LLM adapter with extractive fallback, and strict citation/refusal pipeline (`6 passed` ai-service)
+- T-065 Android `:core:ai` module: `DeviceTierClassifier` (`>= 2_700 MB` threshold for >=3 GB devices with on-demand pack check vs `< 3 GB` 2 GB recorded-audio cloud `/v1/assistant/transcribe` fallback), `TieredSpeechCoordinator`, and Robolectric memory-tier tests (`17.92 MB` arm64 APK)
 
 ## In progress
 - (none)
 
 ## Next up
-- `T-065`: Hardware-tiered on-device ASR/TTS (≥3 GB RAM) + recorded-audio cloud fallback for 2 GB (per `D-012` before/with `T-063`)
+- `T-063`: Assistant endpoint + Android push-to-talk UI + escalation UX (depends T-061, T-062, T-065)
 
 ## Blockers
 - `ADR-0007`…`ADR-0010` await human PR `Accepted` sign-off; `T-020` requires CI gate + Android dependency approval.
