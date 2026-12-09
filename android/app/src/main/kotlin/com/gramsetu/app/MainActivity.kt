@@ -23,6 +23,7 @@ import com.gramsetu.core.domain.repository.OutboxRepository
 import com.gramsetu.core.domain.repository.OutboxScheduler
 import com.gramsetu.core.domain.repository.SessionRepository
 import com.gramsetu.core.ui.theme.GramSetuTheme
+import com.gramsetu.feature.grievance.GrievanceRoute
 import com.gramsetu.feature.hub.PanchayatHubRoute
 import com.gramsetu.feature.onboarding.LanguageOnboardingRoute
 import com.gramsetu.feature.onboarding.OnboardingShellActions
@@ -64,45 +65,66 @@ class MainActivity : AppCompatActivity() {
                         sessionMode == null -> "profile_switcher"
                         else -> "welcome"
                     }
-
-                NavHost(
+                GramSetuNavGraph(
                     navController = navController,
                     startDestination = startDestination,
-                ) {
-                    composable("language_onboarding") {
-                        LanguageOnboardingRoute(
-                            onLanguageConfirmed = { lang ->
-                                applyAppLocale(lang)
-                                navController.navigate("profile_switcher") {
-                                    popUpTo("language_onboarding") { inclusive = true }
-                                }
-                            },
-                        )
-                    }
-                    composable("profile_switcher") {
-                        ProfileSwitcherRoute(
-                            onSessionReady = {
-                                navController.navigate("welcome") {
-                                    popUpTo("profile_switcher") { inclusive = true }
-                                }
-                            },
-                        )
-                    }
-                    composable("welcome") {
-                        WelcomeDestination(
-                            selectedLanguage = resolvedPrefs.selectedLanguage,
-                            sessionMode = sessionMode,
-                            navController = navController,
-                        )
-                    }
-                    composable("hub") {
-                        PanchayatHubRoute(
-                            onBack = { navController.popBackStack() },
-                            onSessionEnded = { navController.navigate("profile_switcher") },
-                            onOpenPortalUrl = { url -> openExternalPortal(url) },
-                        )
-                    }
-                }
+                    selectedLanguage = resolvedPrefs.selectedLanguage,
+                    sessionMode = sessionMode,
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun GramSetuNavGraph(
+        navController: NavHostController,
+        startDestination: String,
+        selectedLanguage: LanguageCode?,
+        sessionMode: SessionMode?,
+    ) {
+        NavHost(
+            navController = navController,
+            startDestination = startDestination,
+        ) {
+            composable("language_onboarding") {
+                LanguageOnboardingRoute(
+                    onLanguageConfirmed = { lang ->
+                        applyAppLocale(lang)
+                        navController.navigate("profile_switcher") {
+                            popUpTo("language_onboarding") { inclusive = true }
+                        }
+                    },
+                )
+            }
+            composable("profile_switcher") {
+                ProfileSwitcherRoute(
+                    onSessionReady = {
+                        navController.navigate("welcome") {
+                            popUpTo("profile_switcher") { inclusive = true }
+                        }
+                    },
+                )
+            }
+            composable("welcome") {
+                WelcomeDestination(
+                    selectedLanguage = selectedLanguage,
+                    sessionMode = sessionMode,
+                    navController = navController,
+                )
+            }
+            composable("hub") {
+                PanchayatHubRoute(
+                    onBack = { navController.popBackStack() },
+                    onSessionEnded = { navController.navigate("profile_switcher") },
+                    onOpenPortalUrl = { url -> openExternalPortal(url) },
+                )
+            }
+            composable("grievance") {
+                GrievanceRoute(
+                    onBack = { navController.popBackStack() },
+                    onSwitchProfile = { navController.navigate("profile_switcher") },
+                    onSessionEnded = { navController.navigate("profile_switcher") },
+                )
             }
         }
     }
@@ -153,6 +175,7 @@ class MainActivity : AppCompatActivity() {
                         navController.navigate("profile_switcher")
                     },
                     onContinue = { navController.navigate("hub") },
+                    onOpenGrievance = { navController.navigate("grievance") },
                     onRefreshSync = {
                         lifecycleScope.launch {
                             outboxScheduler.scheduleImmediateOrWhenOnline()

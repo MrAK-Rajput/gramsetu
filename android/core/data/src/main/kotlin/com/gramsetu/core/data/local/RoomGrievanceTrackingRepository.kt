@@ -1,0 +1,93 @@
+package com.gramsetu.core.data.local
+
+import com.gramsetu.core.data.local.db.ProfileDao
+import com.gramsetu.core.data.remote.GrievanceFeedbackRequestDto
+import com.gramsetu.core.data.remote.GrievanceReopenRequestDto
+import com.gramsetu.core.data.remote.GrievanceTrackingApi
+import com.gramsetu.core.data.security.EncryptedTokenStore
+import com.gramsetu.core.domain.grievance.GrievanceTimelineEvent
+import com.gramsetu.core.domain.grievance.TrackedGrievanceResult
+import com.gramsetu.core.domain.repository.GrievanceTrackingRepository
+import com.gramsetu.core.domain.sync.UuidV7
+import java.io.IOException
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class RoomGrievanceTrackingRepository
+    @Inject
+    constructor(
+        private val trackingApi: GrievanceTrackingApi,
+        private val profileDao: ProfileDao,
+        private val tokenStore: EncryptedTokenStore,
+    ) : GrievanceTrackingRepository {
+        override suspend fun trackByTrackingId(trackingId: String): TrackedGrievanceResult? {
+            return runCatching {
+                val resp = trackingApi.trackPublic(trackingId.trim().uppercase())
+                resp.body()?.takeIf { resp.isSuccessful }?.let { dto ->
+                    TrackedGrievanceResult(
+                        trackingId = dto.trackingId,
+                        tenantId = dto.tenantId,
+                        category = dto.category,
+                        status = dto.status,
+                        priority = dto.priority,
+                        createdAtIso = dto.createdAt,
+                        updatedAtIso = dto.updatedAt,
+                        events =
+                            dto.events.map { evt ->
+                                GrievanceTimelineEvent(
+                                    fromStatus = evt.fromStatus,
+                                    toStatus = evt.toStatus,
+                                    note = null,
+                                    createdAtIso = evt.createdAt,
+                                )
+                            },
+                    )
+                }
+            }.getOrNull()
+        }
+
+        override suspend fun reopenGrievance(
+            grievanceId: String,
+            reason: String,
+        ): Boolean {
+            val bearer = resolveActiveBearer() ?: return false
+            return try {
+                val resp =
+                    trackingApi.reopen(
+                        bearerToken = bearer,
+                        idempotencyKey = UuidV7.generate(),
+                        grievanceId = grievanceId,
+                        body = GrievanceReopenRequestDto(reason = reason.trim()),
+                    )
+                resp.isSuccessful
+            } catch (_: IOException) {
+                false
+            }
+        }
+
+        override suspend fun submitFeedback(
+            grievanceId: String,
+            rating: Int,
+            comment: String?,
+        ): Boolean {
+            val bearer = resolveActiveBearer() ?: return false
+            return try {
+                val resp =
+                    trackingApi.submitFeedback(
+                        bearerToken = bearer,
+                        idempotencyKey = UuidV7.generate(),
+                        grievanceId = grievanceId,
+                        body = GrievanceFeedbackRequestDto(rating = rating, comment = comment?.trim()),
+                    )
+                resp.isSuccessful
+            } catch (_: IOException) {
+                false
+            }
+        }
+
+        private suspend fun resolveActiveBearer(): String? {
+            val profile = profileDao.getActive() ?: return null
+            return tokenStore.getTokens(profile.id)?.accessToken?.let { "Bearer $it" }
+        }
+    }

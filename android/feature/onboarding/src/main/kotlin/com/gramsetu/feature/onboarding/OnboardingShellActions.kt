@@ -18,4 +18,5 @@ data class OnboardingShellActions(
     val onEndAssistedOrGuest: () -> Unit,
     val onContinue: () -> Unit,
     val onRefreshSync: () -> Unit = {},
+    val onOpenGrievance: () -> Unit = {},
 )

@@ -31,7 +31,7 @@ Statuses: TODO · IN PROGRESS · BLOCKED · REVIEW · DONE. Take the top unblock
 
 ## Phase 5 — Grievance system (US-4.x)
 - [x] T-050 Grievance API (create idempotent with tracking_id, list, events, assign, reopen, feedback) — DONE
-- [ ] T-051 Android grievance flow: voice/text/photo/location, read-back, tracking timeline — TODO
+- [x] T-051 Android grievance flow: voice/text/photo/location, read-back, tracking timeline — DONE
 - [ ] T-052 Deterministic rule-based classifier (Phase 5 baseline; ML classifier wired in Phase 6) — TODO
 - [ ] T-053 Duplicate detection (Phase 5 PostGIS radius + time window; `pgvector` cosine wired in Phase 6) — TODO
 - [ ] T-054 Status workflow, audit events, citizen verification — TODO

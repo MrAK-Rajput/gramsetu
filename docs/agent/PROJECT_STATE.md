@@ -1,9 +1,9 @@
 # Project State
-_Last updated: 2026-12-09 by Antigravity (T-050 complete)_
+_Last updated: 2026-12-09 by Antigravity (T-051 complete)_
 
-**Phase:** 5 — Grievance system (in progress: T-050 done; next T-051)
-**Code status:** `infra/`, `backend/` (`T-010`–`T-013`, `T-031`–`T-033`, `T-040`, `T-042`, `T-050`: full grievance API lifecycle, events, PII-free tracking, idempotent reopen/feedback, audit-logged assign/status), `data/seed/`, and `android/` (`T-020`–`T-023`, `T-030`–`T-033`, `T-041`; `17.64 MB` arm64 APK) implemented; `ai-service/`, `web-admin/` remain README placeholders.
-**Docs status:** v0.2 reconciled (`T-001`), `D-001`…`D-013` & `ADR-0007`…`ADR-0010` (`T-002`), Phases 1–4, and `T-050` documented.
+**Phase:** 5 — Grievance system (in progress: T-050, T-051 done; next T-052)
+**Code status:** `infra/`, `backend/` (`T-010`–`T-013`, `T-031`–`T-033`, `T-040`, `T-042`, `T-050`), `data/seed/`, and `android/` (`T-020`–`T-023`, `T-030`–`T-033`, `T-041`, `T-051`: `:feature:grievance` offline submission with audio+text read-back confirmation, tracking timeline, Sahayak & guest rules; `17.70 MB` arm64 APK) implemented; `ai-service/`, `web-admin/` remain README placeholders.
+**Docs status:** v0.2 reconciled (`T-001`), `D-001`…`D-013` & `ADR-0007`…`ADR-0010` (`T-002`), Phases 1–4, and `T-050`–`T-051` documented.
 
 ## Done
 - T-000 Repository bootstrap (docs, rules, workflows, skills, templates)
@@ -25,12 +25,13 @@ _Last updated: 2026-12-09 by Antigravity (T-050 complete)_
 - T-041 Android `:feature:hub` & Room v5 cache (`MIGRATION_4_5`, `cached_directory`, `cached_work`, `cached_feed`): categorised notice board, automatic offline expiry filtering, cached audio playback + offline TTS fallback, weather/mandi/directory/works/charter & statutory portal deep-link cards (`17.64 MB` arm64 APK)
 - T-042 Synthetic Hindi+English seed pack (`data/seed/`: Rampur GP & Kishanpur GP panchayats, departments, role users, active/expired notices, directory, works, feeds/charter, grievances/tasks) + idempotent `seed_loader.py` / `scripts.seed_dev` + real-Postgres integration test (`32 passed`)
 - T-050 Grievance API: list/detail/events, public PII-free `GET /v1/grievances/track/{tracking_id}`, idempotent `reopen` & `feedback`, audit-logged `assign` & `status` (`34 passed`)
+- T-051 Android `:feature:grievance` module: offline category/channel/media/GPS complaint capture, mandatory audio+text read-back confirmation before Room outbox queuing, guest browse-only guard, Sahayak operator/consent propagation, and public `/track/{tracking_id}` timeline (`17.70 MB` arm64 APK)
 
 ## In progress
 - (none)
 
 ## Next up
-- `T-051`: Android grievance flow: voice/text/photo/location, read-back, tracking timeline
+- `T-052`: Deterministic rule-based classifier (Phase 5 baseline; ML classifier wired in Phase 6)
 
 ## Blockers
 - `ADR-0007`…`ADR-0010` await human PR `Accepted` sign-off; `T-020` requires CI gate + Android dependency approval.

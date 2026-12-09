@@ -110,6 +110,13 @@ fun OnboardingShellScreen(
                 onClick = actions.onContinue,
             )
             Spacer(modifier = Modifier.height(12.dp))
+            OutlinedButton(
+                onClick = actions.onOpenGrievance,
+                modifier = Modifier.testTag("open_grievance_btn"),
+            ) {
+                Text(text = stringResource(id = R.string.onboarding_open_grievance))
+            }
+            Spacer(modifier = Modifier.height(8.dp))
             OutlinedButton(onClick = actions.onSwitchProfile) {
                 Text(text = stringResource(id = R.string.profile_switch_action))
             }

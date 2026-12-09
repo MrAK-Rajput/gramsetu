@@ -3,6 +3,7 @@ package com.gramsetu.core.data.di
 import com.gramsetu.core.data.remote.DeltaSyncApi
 import com.gramsetu.core.data.remote.GramSetuPublicApi
 import com.gramsetu.core.data.remote.GrievanceSyncApi
+import com.gramsetu.core.data.remote.GrievanceTrackingApi
 import com.gramsetu.core.data.remote.MediaUploadApi
 import com.gramsetu.core.data.remote.PanchayatHubApi
 import dagger.Module
@@ -72,4 +73,10 @@ object NetworkModule {
     @Provides
     @Singleton
     fun providePanchayatHubApi(retrofit: Retrofit): PanchayatHubApi = retrofit.create(PanchayatHubApi::class.java)
+
+    @Provides
+    @Singleton
+    fun provideGrievanceTrackingApi(retrofit: Retrofit): GrievanceTrackingApi {
+        return retrofit.create(GrievanceTrackingApi::class.java)
+    }
 }

@@ -50,4 +50,5 @@
     <string name="sync_pending_count">Pending outbox items: %1$d</string>
     <string name="sync_refresh_button">Refresh</string>
     <string name="sync_cached_notices_count">Cached notices: %1$d</string>
+    <string name="onboarding_open_grievance">File / Track Complaint</string>
 </resources>
