@@ -30,7 +30,7 @@ Statuses: TODO · IN PROGRESS · BLOCKED · REVIEW · DONE. Take the top unblock
 - [x] T-042 Seed data (2 synthetic Gram Panchayats, Hindi + English) in `data/seed/` — DONE
 
 ## Phase 5 — Grievance system (US-4.x)
-- [ ] T-050 Grievance API (create idempotent with tracking_id, list, events, assign, reopen, feedback) — TODO
+- [x] T-050 Grievance API (create idempotent with tracking_id, list, events, assign, reopen, feedback) — DONE
 - [ ] T-051 Android grievance flow: voice/text/photo/location, read-back, tracking timeline — TODO
 - [ ] T-052 Deterministic rule-based classifier (Phase 5 baseline; ML classifier wired in Phase 6) — TODO
 - [ ] T-053 Duplicate detection (Phase 5 PostGIS radius + time window; `pgvector` cosine wired in Phase 6) — TODO

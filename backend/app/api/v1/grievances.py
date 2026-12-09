@@ -1,13 +1,26 @@
-"""Idempotent grievance submission endpoints."""
+"""Idempotent grievance submission, lifecycle, timeline, tracking, and admin endpoints."""
 
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Request, Response, status
 
 from app.auth.dependencies import require_roles
-from app.auth.roles import Role
+from app.auth.roles import OFFICIAL_ROLES, Role
 from app.auth.schemas import AuthContext
+from app.schemas.grievance import (
+    GrievanceAssignRequest,
+    GrievanceEventListResponse,
+    GrievanceEventResponse,
+    GrievanceFeedbackRequest,
+    GrievanceListResponse,
+    GrievanceReopenRequest,
+    GrievanceStatusUpdateRequest,
+    GrievanceSummaryResponse,
+    PublicGrievanceTrackingResponse,
+)
 from app.schemas.sync import GrievanceCreateRequest, GrievanceCreateResponse
+from app.services.grievance_service import GRIEVANCE_READ_ROLES, GrievanceService
 from app.services.sync_service import SyncService, parse_idempotency_key
 
 router = APIRouter(tags=["grievances"])
@@ -16,6 +29,11 @@ router = APIRouter(tags=["grievances"])
 def get_sync_service(request: Request) -> SyncService:
     """Resolve the SyncService wired on FastAPI application state."""
     return SyncService(sync_repo=request.app.state.sync_repo)
+
+
+def get_grievance_service(request: Request) -> GrievanceService:
+    """Resolve the GrievanceService wired on FastAPI application state."""
+    return GrievanceService(grievance_repo=request.app.state.grievance_repo)
 
 
 @router.post(
@@ -41,3 +59,120 @@ async def create_grievance(
         response.status_code = status.HTTP_200_OK
         response.headers["X-Idempotent-Replay"] = "true"
     return result
+
+
+@router.get("/grievances", response_model=GrievanceListResponse)
+async def list_grievances(
+    auth: Annotated[AuthContext, Depends(require_roles(*GRIEVANCE_READ_ROLES))],
+    service: Annotated[GrievanceService, Depends(get_grievance_service)],
+    status_filter: str | None = None,
+    category: str | None = None,
+) -> GrievanceListResponse:
+    """List tenant-scoped grievances visible to caller's role."""
+    return await service.list_grievances(
+        auth=auth, status_filter=status_filter, category=category
+    )
+
+
+@router.get("/grievances/track/{tracking_id}", response_model=PublicGrievanceTrackingResponse)
+async def track_grievance_public(
+    tracking_id: str,
+    service: Annotated[GrievanceService, Depends(get_grievance_service)],
+) -> PublicGrievanceTrackingResponse:
+    """Public PII-free grievance status timeline lookup by tracking_id."""
+    return await service.track_public(tracking_id=tracking_id)
+
+
+@router.get("/grievances/{grievance_id}", response_model=GrievanceSummaryResponse)
+async def get_grievance(
+    grievance_id: UUID,
+    auth: Annotated[AuthContext, Depends(require_roles(*GRIEVANCE_READ_ROLES))],
+    service: Annotated[GrievanceService, Depends(get_grievance_service)],
+) -> GrievanceSummaryResponse:
+    """Get a single grievance enforcing RBAC ownership and tenant isolation."""
+    return await service.get_grievance(auth=auth, grievance_id=grievance_id)
+
+
+@router.get("/grievances/{grievance_id}/events", response_model=GrievanceEventListResponse)
+async def get_grievance_events(
+    grievance_id: UUID,
+    auth: Annotated[AuthContext, Depends(require_roles(*GRIEVANCE_READ_ROLES))],
+    service: Annotated[GrievanceService, Depends(get_grievance_service)],
+) -> GrievanceEventListResponse:
+    """Get ordered status and feedback events for one grievance."""
+    return await service.list_events(auth=auth, grievance_id=grievance_id)
+
+
+@router.post("/grievances/{grievance_id}/reopen", response_model=GrievanceSummaryResponse)
+async def reopen_grievance(
+    grievance_id: UUID,
+    payload: GrievanceReopenRequest,
+    response: Response,
+    auth: Annotated[AuthContext, Depends(require_roles(Role.RESIDENT, Role.SAHAYAK))],
+    service: Annotated[GrievanceService, Depends(get_grievance_service)],
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+) -> GrievanceSummaryResponse:
+    """Reopen a resolved/closed grievance idempotently with a reason."""
+    parsed_key = parse_idempotency_key(idempotency_key)
+    result, replayed = await service.reopen(
+        auth=auth,
+        grievance_id=grievance_id,
+        idempotency_key=parsed_key,
+        payload=payload,
+    )
+    if replayed:
+        response.headers["X-Idempotent-Replay"] = "true"
+    return result
+
+
+@router.post(
+    "/grievances/{grievance_id}/feedback",
+    response_model=GrievanceEventResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def submit_grievance_feedback(
+    grievance_id: UUID,
+    payload: GrievanceFeedbackRequest,
+    response: Response,
+    auth: Annotated[AuthContext, Depends(require_roles(Role.RESIDENT, Role.SAHAYAK))],
+    service: Annotated[GrievanceService, Depends(get_grievance_service)],
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+) -> GrievanceEventResponse:
+    """Record idempotent citizen feedback without altering ticket status."""
+    parsed_key = parse_idempotency_key(idempotency_key)
+    result, replayed = await service.submit_feedback(
+        auth=auth,
+        grievance_id=grievance_id,
+        idempotency_key=parsed_key,
+        payload=payload,
+    )
+    if replayed:
+        response.status_code = status.HTTP_200_OK
+        response.headers["X-Idempotent-Replay"] = "true"
+    return result
+
+
+@router.post("/admin/grievances/{grievance_id}/assign", response_model=GrievanceSummaryResponse)
+async def assign_grievance(
+    grievance_id: UUID,
+    payload: GrievanceAssignRequest,
+    auth: Annotated[AuthContext, Depends(require_roles(*OFFICIAL_ROLES))],
+    service: Annotated[GrievanceService, Depends(get_grievance_service)],
+) -> GrievanceSummaryResponse:
+    """Assign grievance department/responder/priority (official/admin only, audit-logged)."""
+    return await service.assign_grievance(
+        auth=auth, grievance_id=grievance_id, payload=payload
+    )
+
+
+@router.post("/admin/grievances/{grievance_id}/status", response_model=GrievanceSummaryResponse)
+async def update_grievance_status(
+    grievance_id: UUID,
+    payload: GrievanceStatusUpdateRequest,
+    auth: Annotated[AuthContext, Depends(require_roles(*OFFICIAL_ROLES))],
+    service: Annotated[GrievanceService, Depends(get_grievance_service)],
+) -> GrievanceSummaryResponse:
+    """Update grievance workflow status (official/admin only, audit-logged)."""
+    return await service.update_status(
+        auth=auth, grievance_id=grievance_id, payload=payload
+    )
