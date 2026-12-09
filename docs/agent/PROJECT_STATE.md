@@ -1,9 +1,9 @@
 # Project State
-_Last updated: 2026-12-09 by Antigravity (T-060 complete)_
+_Last updated: 2026-12-09 by Antigravity (T-061 complete)_
 
-**Phase:** 6 — AI service & RAG (in progress: T-060 done; next T-061)
-**Code status:** `infra/`, `backend/` (Phases 1–5 + `T-060` AI client boundary, ML classify & `pgvector` embedding persistence/duplicate cosine query), `ai-service/` (`T-060`: FastAPI scaffold, `X-API-Key` auth, TF-IDF+LogisticRegression classifier `/v1/classify`, 768-d `/v1/embeddings`), `data/seed/`, and `android/` (Phases 2–5; `17.77 MB` arm64 APK) implemented; `web-admin/` remains README placeholder.
-**Docs status:** v0.2 reconciled (`T-001`), `D-001`…`D-013` & `ADR-0007`…`ADR-0010` (`T-002`), Phases 1–5, and `T-060` documented.
+**Phase:** 6 — AI service & RAG (in progress: T-060, T-061 done; next T-062)
+**Code status:** `infra/`, `backend/` (Phases 1–5 + `T-060` AI contract/pgvector + `T-061` `/v1/assistant/transcribe`), `ai-service/` (`T-060`–`T-061`: classifier, 768-d embeddings, PII scrubber, BHASHINI + WAV/offline speech adapter), `data/seed/`, and `android/` (Phases 2–5; `17.77 MB` arm64 APK) implemented; `web-admin/` remains README placeholder.
+**Docs status:** v0.2 reconciled (`T-001`), `D-001`…`D-013` & `ADR-0007`…`ADR-0010` (`T-002`), Phases 1–5, and `T-060`–`T-061` documented.
 
 ## Done
 - T-000 Repository bootstrap (docs, rules, workflows, skills, templates)
@@ -30,12 +30,13 @@ _Last updated: 2026-12-09 by Antigravity (T-060 complete)_
 - T-053 Duplicate grievance detection (`POST /v1/grievances/duplicate-check` with PostGIS `ST_DWithin` spatial radius + time window + Unicode token similarity, GPS-omitted `text_only` fallback, real-PostGIS tests `37 passed`, and non-blocking Android warning banner `17.77 MB` arm64 APK)
 - T-054 Status workflow matrix enforcement (`ALLOWED_STATUS_TRANSITIONS` rejecting invalid transitions with RFC 9457 `422`), `GrievanceEvent` + `AuditLog` persistence, idempotent citizen verification `POST /v1/grievances/{id}/verify` (`RESOLVED -> VERIFIED_CLOSED`, `38 passed`), and Android Verify Resolution UI action
 - T-060 Isolated `ai-service/` FastAPI scaffold (`uv`, `ruff`, `mypy --strict`), `X-API-Key` internal auth, bilingual TF-IDF+LogisticRegression `/v1/classify`, 768-dim Gemini/local `/v1/embeddings`, backend `AiServiceClient` async boundary with offline failover, transactional `GrievanceEmbedding` storage, and `pgvector` cosine similarity integration in `/v1/grievances/duplicate-check` (`39 passed` backend + `2 passed` ai-service)
+- T-061 Speech adapter (`Bhashini` Dhruva ASR/TTS/NMT + local 16-kHz WAV synthesis & offline fallback matching `NoticeTtsSynthesizer`), regex+structural Indian PII scrubber (`scrub_pii`), and RBAC-protected backend `POST /v1/assistant/transcribe` (`4 passed` ai-service + `40 passed` backend)
 
 ## In progress
 - (none)
 
 ## Next up
-- `T-061`: Speech adapter (BHASHINI ASR/TTS/NMT + interim open-source fallback) with PII scrubbing
+- `T-062`: Corpus ingest, Gemini embeddings (TF-IDF/MiniLM fallback), FAISS RAG, Gemini grounded answers with citations (Water & Sanitation)
 
 ## Blockers
 - `ADR-0007`…`ADR-0010` await human PR `Accepted` sign-off; `T-020` requires CI gate + Android dependency approval.

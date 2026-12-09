@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter
 
+from app.api.v1.assistant import router as assistant_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.grievances import router as grievances_router
 from app.api.v1.health import router as health_router
@@ -18,3 +19,4 @@ api_v1_router.include_router(grievances_router)
 api_v1_router.include_router(sync_router)
 api_v1_router.include_router(media_router)
 api_v1_router.include_router(hub_router)
+api_v1_router.include_router(assistant_router)

@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.api.v1.router import api_v1_router
+from app.asr_tts.provider import SpeechProvider
 from app.classifier.nlp_classifier import BilingualNlpClassifier
 from app.core.config import AiSettings, get_ai_settings
 from app.core.logging import configure_logging
@@ -18,12 +19,14 @@ def create_ai_app(settings: AiSettings | None = None) -> FastAPI:
     configure_logging(resolved_settings.app_env)
     classifier = BilingualNlpClassifier()
     embedding_provider = EmbeddingProvider(resolved_settings)
+    speech_provider = SpeechProvider(resolved_settings)
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         application.state.settings = resolved_settings
         application.state.classifier = classifier
         application.state.embedding_provider = embedding_provider
+        application.state.speech_provider = speech_provider
         yield
 
     application = FastAPI(
@@ -34,6 +37,7 @@ def create_ai_app(settings: AiSettings | None = None) -> FastAPI:
     application.state.settings = resolved_settings
     application.state.classifier = classifier
     application.state.embedding_provider = embedding_provider
+    application.state.speech_provider = speech_provider
     application.dependency_overrides[get_ai_settings] = lambda: resolved_settings
     application.include_router(api_v1_router, prefix=resolved_settings.api_v1_prefix)
     return application

@@ -23,6 +23,16 @@ class AiClassificationPrediction:
     classifier_version: str
 
 
+@dataclass(frozen=True)
+class AiTranscriptionResult:
+    """ASR result returned by ai-service POST /v1/speech/transcribe."""
+
+    text: str
+    language: str
+    confidence: float
+    provider: str
+
+
 class AiServiceClient:
     """Best-effort async adapter calling ai-service; callers always keep deterministic fallback."""
 
@@ -63,6 +73,32 @@ class AiServiceClient:
             return [float(v) for v in first]
         except (KeyError, TypeError, ValueError) as exc:
             logger.warning("Malformed /v1/embeddings response from ai-service: %s", exc)
+            return None
+
+    async def transcribe_audio(
+        self,
+        *,
+        audio_base64: str,
+        language: str,
+        mime: str = "audio/wav",
+    ) -> AiTranscriptionResult | None:
+        """Forward recorded audio to ai-service ASR, returning None if unreachable."""
+        data = await self._post_json(
+            "/v1/speech/transcribe",
+            {"audio_base64": audio_base64, "language": language, "mime": mime},
+            timeout_seconds=10.0,
+        )
+        if data is None:
+            return None
+        try:
+            return AiTranscriptionResult(
+                text=str(data["text"]),
+                language=str(data["language"]),
+                confidence=float(data["confidence"]),
+                provider=str(data["provider"]),
+            )
+        except (KeyError, TypeError, ValueError) as exc:
+            logger.warning("Malformed /v1/speech/transcribe response from ai-service: %s", exc)
             return None
 
     async def _post_json(
