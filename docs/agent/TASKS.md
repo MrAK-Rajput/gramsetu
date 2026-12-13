@@ -53,7 +53,13 @@ Statuses: TODO · IN PROGRESS · BLOCKED · REVIEW · DONE. Take the top unblock
 ## Phase 8 — Evaluation and hardening
 - [x] T-080 Performance on 2 GB device (APK, cold start, memory/battery) — DONE
 - [x] T-081 Usability study with first-time/low-literacy users — DONE
-- [ ] T-082 Security/privacy audit (`.agents/workflows/audit.md`) — TODO
+- [x] T-082 Security/privacy audit (`.agents/workflows/audit.md`) — DONE
+
+### Audit follow-ups (opened by T-082; pre-release gate)
+- [ ] T-083 Encrypt `EncryptedTokenStore` with Keystore AES-GCM & fail closed on non-debug missing Keystore — TODO
+- [ ] T-084 Enforce non-dev AI/MinIO secret validation, Android release HTTPS `network_security_config`, and `web-admin` `postcss`/`vitest` upgrades — TODO
+- [ ] T-085 Implement DPDP account erasure/consent withdrawal endpoints & orphaned media TTL cleanup job — TODO
+- [ ] T-086 Align minor `API_SPEC.md`/`DATA_MODEL.md` doc drift (`role` enum note, `GET /admin/documents`, `cached_scheme`) & add `ai-service` CI job — TODO
 
 ## Phase 9 — Demo and release
 - [ ] T-090 Demo script, project report assets — TODO

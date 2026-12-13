@@ -1,12 +1,16 @@
 # Risk Register
+_Last reviewed: 2026-12-13 (`T-082` security & privacy audit)_
+
 | ID | Risk | Likelihood | Impact | Mitigation (from synopsis) | Owner | Status |
 |---|---|---|---|---|---|---|
-| R1 | Network dropouts and duplicate submissions | High | High | Room persistence + WorkManager retry + UUID idempotency keys | | Open |
-| R2 | ASR errors in dialects/noise | High | Medium | Push-to-talk + VAD, constrained vocabularies, icon alternatives, mandatory read-back | | Open |
-| R3 | AI hallucination or stale scheme rules | Medium | High | Strict RAG grounding, source links, timestamps, confidence thresholds, escalation | | Open |
-| R4 | High RAM/battery drain on budget phones | High | Medium | Lean APK (<30 MB), on-demand ML packs, no continuous GPS/mic polling, batched telemetry on Wi-Fi | | Open |
-| R5 | Privacy exposure on shared devices | Medium | High | Multi-profile switching, optional PINs, neutral notification previews, explicit logout | | Open |
-| R6 | Portal integration needs MoUs | High | Medium | Adapters, deep-links, public datasets, standalone dashboard | | Open |
-| R7 | Scope creep (M7, many languages/sectors) | High | Medium | SCOPE.md change control; single pilot sector | | Open |
-| R8 | BHASHINI/LLM access, quotas or cost | Medium | Medium | Free/research tiers, caching, on-device fallback, rule-based fallback | | Open |
-| R9 | Agent errors (hallucinated code, drift) | Medium | Medium | Rules, review checklist, CI, human gates, handoff docs | | Open |
+| R1 | Network dropouts and duplicate submissions | High | High | Room persistence + WorkManager retry + UUIDv7 `sync_receipt` idempotency keys | Engineering | Mitigated in code (`T-030`–`T-031`, `T-073`) |
+| R2 | ASR errors in dialects/noise | High | Medium | Push-to-talk + VAD, constrained vocabularies, icon alternatives, mandatory read-back confirmation | Engineering | Mitigated in code (`T-051`, `T-061`, `T-063`); human trial pending (`T-081`) |
+| R3 | AI hallucination or stale scheme rules | Medium | High | Strict RAG grounding (`verified` only), source links, timestamps, confidence thresholds, safety refusal & escalation (`100%` eval) | Verifier + AI | Mitigated (`T-062`, `T-064`, `T-072`) |
+| R4 | High RAM/battery drain on budget phones | High | Medium | R8 APK (`7.62 MB` arm64 release), lazy SQLCipher init (`T-080`), `<2700 MiB` 2 GB cloud speech fallback, non-polling WorkManager, Wi-Fi media deferral | Engineering | Mitigated in code (`T-080`); real device telemetry pending (`D-008`) |
+| R5 | Privacy exposure on shared devices | Medium | High | Multi-profile switching, PINs/lockout, neutral notification previews, explicit Sahayak banner | Engineering | Open (`T-083`: wrap `EncryptedTokenStore` with Keystore AES-GCM) |
+| R6 | Portal integration needs MoUs | High | Medium | Read-only adapters (`weather`, `mandi`, `portals`), official deep-links, standalone dashboard (`ADR-0006`) | Product / Admin | Mitigated (`T-040`–`T-041`) |
+| R7 | Scope creep (M7, many languages/sectors) | High | Medium | `SCOPE.md` change control; Water & Sanitation pilot sector + Hindi/English only | Maintainers | Controlled |
+| R8 | BHASHINI/LLM access, quotas or cost | Medium | Medium | Deterministic TF-IDF+LogReg + rule classifier & extractive RAG fallbacks when BHASHINI/Gemini offline | Engineering | Mitigated (`T-052`, `T-060`–`T-063`) |
+| R9 | Agent errors (hallucinated code, drift) | Medium | Medium | Rules, review checklist, CI, human gates, handoff docs (`T-082` audit report opened `T-083`–`T-086`) | Maintainers | Controlled (`T-086` minor doc drift open) |
+| R10 | Unwrapped local JWT token store & release config defaults | Medium | High | Encrypt `EncryptedTokenStore` with Keystore AES-GCM, disallow raw fallback & non-dev `"change-me"` secrets, enforce HTTPS release config (`T-083`, `T-084`) | Engineering | Open (`T-082` finding) |
+| R11 | DPDP deletion/erasure & orphaned media retention gaps | Low | Medium | Add account anonymization / consent withdrawal APIs & unreferenced upload TTL cleanup job (`T-085`) | Engineering | Open (`T-082` finding) |
