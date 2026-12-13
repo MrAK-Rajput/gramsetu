@@ -2,6 +2,7 @@ package com.gramsetu.core.data.di
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.RoomDatabase
 import com.gramsetu.core.data.local.db.ConsentDao
 import com.gramsetu.core.data.local.db.DeltaSyncDao
 import com.gramsetu.core.data.local.db.GramSetuDatabase
@@ -36,6 +37,7 @@ object DatabaseModule {
             "gramsetu_encrypted.db",
         )
             .openHelperFactory(factory)
+            .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
             .let { with(GramSetuDatabase) { it.addAllMigrations() } }
             .build()
     }

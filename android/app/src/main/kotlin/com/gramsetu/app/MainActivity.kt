@@ -32,6 +32,7 @@ import com.gramsetu.feature.onboarding.OnboardingShellActions
 import com.gramsetu.feature.onboarding.OnboardingShellRoute
 import com.gramsetu.feature.onboarding.OnboardingSyncOverview
 import com.gramsetu.feature.onboarding.ProfileSwitcherRoute
+import dagger.Lazy
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -45,13 +46,13 @@ class MainActivity : AppCompatActivity() {
     lateinit var sessionRepository: SessionRepository
 
     @Inject
-    lateinit var outboxRepository: OutboxRepository
+    lateinit var outboxRepository: Lazy<OutboxRepository>
 
     @Inject
-    lateinit var outboxScheduler: OutboxScheduler
+    lateinit var outboxScheduler: Lazy<OutboxScheduler>
 
     @Inject
-    lateinit var deltaSyncRepository: DeltaSyncRepository
+    lateinit var deltaSyncRepository: Lazy<DeltaSyncRepository>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -155,16 +156,16 @@ class MainActivity : AppCompatActivity() {
                 null -> DEFAULT_TENANT_ID
             }
         val notices by
-            deltaSyncRepository.observeNotices(activeTenantId)
+            deltaSyncRepository.get().observeNotices(activeTenantId)
                 .collectAsStateWithLifecycle(initialValue = emptyList())
         val freshness by
-            deltaSyncRepository.observeFreshness(activeTenantId, "notices")
+            deltaSyncRepository.get().observeFreshness(activeTenantId, "notices")
                 .collectAsStateWithLifecycle(initialValue = null)
         val grievances by
-            outboxRepository.observeGrievances(activeTenantId)
+            outboxRepository.get().observeGrievances(activeTenantId)
                 .collectAsStateWithLifecycle(initialValue = emptyList())
         val pendingCount by
-            outboxRepository.observePendingCount()
+            outboxRepository.get().observePendingCount()
                 .collectAsStateWithLifecycle(initialValue = 0)
         OnboardingShellRoute(
             selectedLanguage = selectedLanguage,
@@ -192,8 +193,8 @@ class MainActivity : AppCompatActivity() {
                     onOpenFieldMode = { navController.navigate("field") },
                     onRefreshSync = {
                         lifecycleScope.launch {
-                            outboxScheduler.scheduleImmediateOrWhenOnline()
-                            deltaSyncRepository.syncNotices(activeTenantId)
+                            outboxScheduler.get().scheduleImmediateOrWhenOnline()
+                            deltaSyncRepository.get().syncNotices(activeTenantId)
                         }
                     },
                 ),

@@ -82,22 +82,37 @@ dependencies {
     testImplementation(libs.junit)
 }
 
+fun verifyApkDirBudget(
+    apkDir: File,
+    variantLabel: String,
+    logger: org.gradle.api.logging.Logger,
+) {
+    val apkFiles = apkDir.walkTopDown().filter { it.isFile && it.extension == "apk" }.toList()
+    require(apkFiles.isNotEmpty()) { "No $variantLabel APKs found under ${apkDir.absolutePath}" }
+    val maxBytes = 30L * 1024L * 1024L
+    apkFiles.forEach { apkFile ->
+        val sizeMb = apkFile.length().toDouble() / (1024.0 * 1024.0)
+        logger.lifecycle("$variantLabel APK ${apkFile.name}: ${"%.2f".format(sizeMb)} MB (budget < 30.00 MB)")
+        require(apkFile.length() < maxBytes) {
+            "$variantLabel APK ${apkFile.name} exceeded 30 MB budget: ${"%.2f".format(sizeMb)} MB"
+        }
+    }
+}
+
 tasks.register("checkDebugApkSize") {
     group = "verification"
     description = "Verify every per-ABI debug APK stays strictly below the 30 MB MVP base APK budget."
     dependsOn("assembleDebug")
     doLast {
-        val apkDir = layout.buildDirectory.dir("outputs/apk/debug").get().asFile
-        val apkFiles =
-            apkDir.walkTopDown().filter { it.isFile && it.extension == "apk" }.toList()
-        require(apkFiles.isNotEmpty()) { "No debug APKs found under ${apkDir.absolutePath}" }
-        val maxBytes = 30L * 1024L * 1024L
-        apkFiles.forEach { apkFile ->
-            val sizeMb = apkFile.length().toDouble() / (1024.0 * 1024.0)
-            logger.lifecycle("Debug APK ${apkFile.name}: ${"%.2f".format(sizeMb)} MB (budget < 30.00 MB)")
-            require(apkFile.length() < maxBytes) {
-                "Debug APK ${apkFile.name} exceeded 30 MB budget: ${"%.2f".format(sizeMb)} MB"
-            }
-        }
+        verifyApkDirBudget(layout.buildDirectory.dir("outputs/apk/debug").get().asFile, "Debug", logger)
+    }
+}
+
+tasks.register("checkReleaseApkSize") {
+    group = "verification"
+    description = "Verify every per-ABI R8-minified release APK stays strictly below the 30 MB MVP base APK budget."
+    dependsOn("assembleRelease")
+    doLast {
+        verifyApkDirBudget(layout.buildDirectory.dir("outputs/apk/release").get().asFile, "Release", logger)
     }
 }

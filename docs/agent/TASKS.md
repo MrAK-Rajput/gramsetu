@@ -51,7 +51,7 @@ Statuses: TODO · IN PROGRESS · BLOCKED · REVIEW · DONE. Take the top unblock
 - [x] T-073 Field worker offline inspection tasks/evidence — DONE
 
 ## Phase 8 — Evaluation and hardening
-- [ ] T-080 Performance on 2 GB device (APK, cold start, memory/battery) — TODO
+- [x] T-080 Performance on 2 GB device (APK, cold start, memory/battery) — DONE
 - [ ] T-081 Usability study with first-time/low-literacy users — TODO
 - [ ] T-082 Security/privacy audit (`.agents/workflows/audit.md`) — TODO
 
