@@ -18,7 +18,8 @@ private val Context.tokenDataStore: DataStore<Preferences> by preferencesDataSto
 data class StoredTokens(val accessToken: String, val refreshToken: String?)
 
 /**
- * Stores per-profile JWT tokens isolated by profile ID for shared-device switching (ADR-0008).
+ * Encrypts per-profile JWT tokens with Android Keystore AES-GCM before storing in DataStore
+ * for shared-device profile switching (ADR-0008, T-083).
  */
 @Singleton
 class EncryptedTokenStore
@@ -31,10 +32,25 @@ class EncryptedTokenStore
             accessToken: String,
             refreshToken: String?,
         ) {
+            val allowTestFallback = KeystoreAesGcmCipher.isDebugOrTestRuntime(context)
+            val encryptedAccess =
+                KeystoreAesGcmCipher.encrypt(
+                    accessToken.encodeToByteArray(),
+                    TOKEN_KEY_ALIAS,
+                    allowTestFallback,
+                )
+            val encryptedRefresh =
+                refreshToken?.let {
+                    KeystoreAesGcmCipher.encrypt(
+                        it.encodeToByteArray(),
+                        TOKEN_KEY_ALIAS,
+                        allowTestFallback,
+                    )
+                }
             context.tokenDataStore.edit { prefs ->
-                prefs[accessKey(profileId)] = accessToken
-                if (refreshToken != null) {
-                    prefs[refreshKey(profileId)] = refreshToken
+                prefs[accessKey(profileId)] = encryptedAccess
+                if (encryptedRefresh != null) {
+                    prefs[refreshKey(profileId)] = encryptedRefresh
                 } else {
                     prefs.remove(refreshKey(profileId))
                 }
@@ -42,9 +58,17 @@ class EncryptedTokenStore
         }
 
         suspend fun getTokens(profileId: String): StoredTokens? {
+            val allowTestFallback = KeystoreAesGcmCipher.isDebugOrTestRuntime(context)
             val prefs = context.tokenDataStore.data.first()
-            val access = prefs[accessKey(profileId)] ?: return null
-            val refresh = prefs[refreshKey(profileId)]
+            val storedAccess = prefs[accessKey(profileId)] ?: return null
+            val access =
+                KeystoreAesGcmCipher.decrypt(storedAccess, TOKEN_KEY_ALIAS, allowTestFallback)
+                    .decodeToString()
+            val refresh =
+                prefs[refreshKey(profileId)]?.let { encoded ->
+                    KeystoreAesGcmCipher.decrypt(encoded, TOKEN_KEY_ALIAS, allowTestFallback)
+                        .decodeToString()
+                }
             return StoredTokens(accessToken = access, refreshToken = refresh)
         }
 
@@ -58,4 +82,8 @@ class EncryptedTokenStore
         private fun accessKey(profileId: String) = stringPreferencesKey("access_$profileId")
 
         private fun refreshKey(profileId: String) = stringPreferencesKey("refresh_$profileId")
+
+        private companion object {
+            const val TOKEN_KEY_ALIAS = "gramsetu_profile_token_key_v1"
+        }
     }

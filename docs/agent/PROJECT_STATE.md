@@ -1,7 +1,7 @@
 # Project State
-_Last updated: 2026-12-13 by Antigravity (Phase 8 complete: T-080–T-082 done)_
+_Last updated: 2026-12-13 by Antigravity (T-083 complete)_
 
-**Phase:** 8 — Evaluation & hardening complete (next: audit follow-ups `T-083`–`T-086` / Phase 9 `T-090`)
+**Phase:** 8 audit follow-ups in progress (`T-083` done; next `T-084`)
 **Code status:** `infra/`, `backend/` (Phases 1–7; `44 passed`), `ai-service/` (Phase 6; `7 passed`), `data/{seed,rag-corpus,golden-sets}/`, `android/` (Phases 2–7 incl. `:feature:field` & Room v6; `17.74 MB` arm64 APK), and `web-admin/` (Phase 7: auth, metrics, grievances, notices, verifier corpus console; `5 passed`) implemented.
 **Docs status:** v0.2 reconciled (`T-001`), `D-001`…`D-013` & `ADR-0007`…`ADR-0010` (`T-002`), and Phases 1–7 documented.
 
@@ -42,12 +42,13 @@ _Last updated: 2026-12-13 by Antigravity (Phase 8 complete: T-080–T-082 done)_
 - T-080 2 GB device performance hardening & APK budget verification: deferred SQLCipher/Keystore DB init off `MainActivity.onCreate()` via `dagger.Lazy`, enabled SQLCipher WAL mode, added `checkReleaseApkSize` (`7.62 MB` `arm64-v8a` / `5.94 MB` `armeabi-v7a` / `8.16 MB` `x86_64` release APKs vs `< 30 MB` budget), added `WorkManagerOutboxSchedulerTest` verifying connected non-polling background sync, and logged `docs/testing/PERFORMANCE_2GB_REPORT.md` (interactive `am start -W` / `dumpsys meminfo` pending ADB-authorized 2 GB AVD & physical 4 GB run)
 - T-081 Usability & low-literacy accessibility hardening: audited Hindi/English string parity across all 6 Android resource pairs, localized remaining `FieldScreen` literals, enforced `>= 48.dp` touch targets across onboarding & field action controls (`FieldScreenTest` Hindi & `assertHeightIsAtLeast(48.dp)` assertions), and documented ethical zero-PII task protocol in `docs/testing/USABILITY_STUDY_PROTOCOL.md` (supervised participant trials pending)
 - T-082 Executed full security, privacy, dependency, docs-drift, and AI golden-set audit (`.agents/workflows/audit.md`), recorded findings in `docs/audit/AUDIT_REPORT_2026-12-13.md`, updated `docs/audit/RISK_REGISTER.md` (`R1`–`R11`), re-verified AI golden sets (`100.0%` across all gates), and opened follow-up remediation tasks `T-083`–`T-086`
+- T-083 Encrypted `EncryptedTokenStore` per-profile JWT tokens using shared `KeystoreAesGcmCipher` (Android Keystore AES-256-GCM), eliminated cipher duplication with `DatabaseKeyManager`, enforced fail-closed `SecurityException` on non-debug builds without Keystore, and added `KeystoreSecurityTest`
 
 ## In progress
 - (none)
 
 ## Next up
-- `T-083`–`T-086`: Audit remediation tasks (before `T-091` release candidate) or `T-090`: Demo script, project report assets
+- `T-084`: Enforce non-dev AI/MinIO secret validation, Android release HTTPS `network_security_config`, and `web-admin` `postcss`/`vitest` upgrades
 
 ## Blockers
 - `ADR-0007`…`ADR-0010` await human PR `Accepted` sign-off; `T-020` requires CI gate + Android dependency approval.

@@ -37,6 +37,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - 2 GB device performance hardening (`dagger.Lazy` SQLCipher cold-start deferral in `MainActivity`, WAL journal mode in `DatabaseModule`, `:app:checkReleaseApkSize` enforcing `< 30.00 MB` with `7.62 MB` arm64 R8 release APK, `WorkManagerOutboxSchedulerTest`, and `docs/testing/PERFORMANCE_2GB_REPORT.md`) (`T-080`).
 - Low-literacy usability & accessibility hardening (`48.dp` min button heights in onboarding/field screens, complete Hindi localization in `FieldScreen`, `FieldScreenTest` Devanagari & height assertions, and zero-PII `docs/testing/USABILITY_STUDY_PROTOCOL.md`) (`T-081`).
 - Repository-wide security, privacy (DPDP), dependency (`pnpm audit`), docs-drift, and AI golden-set re-evaluation audit logged in `docs/audit/AUDIT_REPORT_2026-12-13.md`, updated `docs/audit/RISK_REGISTER.md`, and opened remediation tasks `T-083`–`T-086` (`T-082`).
+- Encrypted `EncryptedTokenStore` per-profile JWT storage using shared `KeystoreAesGcmCipher` (AES-256-GCM) and failed closed when Keystore is unavailable in non-debug builds (`T-083`).
 
 ### Changed
 - Reconciled product, architecture, dev, testing, and task docs against project synopsis and confirmed *(proposed)* defaults (`T-001`).

@@ -56,7 +56,7 @@ Statuses: TODO · IN PROGRESS · BLOCKED · REVIEW · DONE. Take the top unblock
 - [x] T-082 Security/privacy audit (`.agents/workflows/audit.md`) — DONE
 
 ### Audit follow-ups (opened by T-082; pre-release gate)
-- [ ] T-083 Encrypt `EncryptedTokenStore` with Keystore AES-GCM & fail closed on non-debug missing Keystore — TODO
+- [x] T-083 Encrypt `EncryptedTokenStore` with Keystore AES-GCM & fail closed on non-debug missing Keystore — DONE
 - [ ] T-084 Enforce non-dev AI/MinIO secret validation, Android release HTTPS `network_security_config`, and `web-admin` `postcss`/`vitest` upgrades — TODO
 - [ ] T-085 Implement DPDP account erasure/consent withdrawal endpoints & orphaned media TTL cleanup job — TODO
 - [ ] T-086 Align minor `API_SPEC.md`/`DATA_MODEL.md` doc drift (`role` enum note, `GET /admin/documents`, `cached_scheme`) & add `ai-service` CI job — TODO
