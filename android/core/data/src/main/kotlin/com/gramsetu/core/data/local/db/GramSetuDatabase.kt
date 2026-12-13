@@ -16,10 +16,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CachedDirectoryEntity::class,
         CachedWorkEntity::class,
         CachedFeedEntity::class,
+        CachedSchemeEntity::class,
         InspectionTaskLocalEntity::class,
         InspectionReportLocalEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class GramSetuDatabase : RoomDatabase() {
@@ -275,7 +276,35 @@ abstract class GramSetuDatabase : RoomDatabase() {
                 }
             }
 
+        val MIGRATION_6_7: Migration =
+            object : Migration(6, 7) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `cached_scheme` (
+                            `id` TEXT NOT NULL,
+                            `title` TEXT NOT NULL,
+                            `source_url` TEXT NOT NULL,
+                            `publisher` TEXT NOT NULL,
+                            `language` TEXT NOT NULL,
+                            `sector` TEXT NOT NULL,
+                            `verified_at_iso` TEXT,
+                            `status` TEXT NOT NULL,
+                            `updated_at_iso` TEXT NOT NULL,
+                            `tombstoned` INTEGER NOT NULL,
+                            `fetched_at_epoch_ms` INTEGER NOT NULL,
+                            PRIMARY KEY(`id`)
+                        )
+                        """.trimIndent(),
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_cached_scheme_tombstoned_updated_at_iso` " +
+                            "ON `cached_scheme` (`tombstoned`, `updated_at_iso`)",
+                    )
+                }
+            }
+
         fun <T : RoomDatabase> RoomDatabase.Builder<T>.addAllMigrations(): RoomDatabase.Builder<T> =
-            addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+            addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
     }
 }

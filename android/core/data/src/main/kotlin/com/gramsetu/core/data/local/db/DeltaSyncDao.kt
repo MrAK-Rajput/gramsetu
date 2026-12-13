@@ -53,4 +53,28 @@ interface DeltaSyncDao {
         }
         upsertCursor(cursorEntity)
     }
+
+    @Query("SELECT * FROM cached_scheme WHERE tombstoned = 0 ORDER BY updated_at_iso DESC")
+    fun observeActiveSchemes(): Flow<List<CachedSchemeEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSchemes(schemes: List<CachedSchemeEntity>)
+
+    @Query("UPDATE cached_scheme SET tombstoned = 1 WHERE id IN (:ids)")
+    suspend fun markSchemesTombstoned(ids: List<String>)
+
+    @Transaction
+    suspend fun applySchemeDeltaBatch(
+        upserts: List<CachedSchemeEntity>,
+        tombstoneIds: List<String>,
+        cursorEntity: SyncCursorEntity,
+    ) {
+        if (upserts.isNotEmpty()) {
+            upsertSchemes(upserts)
+        }
+        if (tombstoneIds.isNotEmpty()) {
+            markSchemesTombstoned(tombstoneIds)
+        }
+        upsertCursor(cursorEntity)
+    }
 }

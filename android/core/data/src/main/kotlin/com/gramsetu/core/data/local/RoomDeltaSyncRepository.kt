@@ -1,6 +1,7 @@
 package com.gramsetu.core.data.local
 
 import com.gramsetu.core.data.local.db.CachedNoticeEntity
+import com.gramsetu.core.data.local.db.CachedSchemeEntity
 import com.gramsetu.core.data.local.db.DeltaSyncDao
 import com.gramsetu.core.data.local.db.ProfileDao
 import com.gramsetu.core.data.local.db.SyncCursorEntity
@@ -8,9 +9,11 @@ import com.gramsetu.core.data.remote.DeltaChangeItemDto
 import com.gramsetu.core.data.remote.DeltaSyncApi
 import com.gramsetu.core.data.remote.GuestTokenRequestDto
 import com.gramsetu.core.data.remote.NoticeDeltaPayloadDto
+import com.gramsetu.core.data.remote.SchemeDeltaPayloadDto
 import com.gramsetu.core.data.security.EncryptedTokenStore
 import com.gramsetu.core.domain.repository.DeltaSyncRepository
 import com.gramsetu.core.domain.sync.CachedNotice
+import com.gramsetu.core.domain.sync.CachedScheme
 import com.gramsetu.core.domain.sync.DeltaSyncOutcome
 import com.gramsetu.core.domain.sync.FreshnessRecord
 import kotlinx.coroutines.flow.Flow
@@ -37,6 +40,10 @@ class RoomDeltaSyncRepository
             return deltaSyncDao.observeActiveNotices(tenantId).map { rows -> rows.map { it.toDomain() } }
         }
 
+        override fun observeSchemes(): Flow<List<CachedScheme>> {
+            return deltaSyncDao.observeActiveSchemes().map { rows -> rows.map { it.toDomain() } }
+        }
+
         override fun observeFreshness(
             tenantId: String,
             resource: String,
@@ -47,20 +54,47 @@ class RoomDeltaSyncRepository
         override suspend fun syncNotices(
             tenantId: String,
             bearerToken: String?,
+        ): DeltaSyncOutcome =
+            syncResource(tenantId, RESOURCE_NOTICES, bearerToken) { items, cursorEntity, fetchedAt ->
+                val (upserts, tombstones) = partitionNoticeItems(tenantId, items, fetchedAt)
+                deltaSyncDao.applyNoticeDeltaBatch(upserts, tombstones, cursorEntity)
+                upserts.size to tombstones.size
+            }
+
+        override suspend fun syncSchemes(
+            tenantId: String,
+            bearerToken: String?,
+        ): DeltaSyncOutcome =
+            syncResource(tenantId, RESOURCE_SCHEMES, bearerToken) { items, cursorEntity, fetchedAt ->
+                val (upserts, tombstones) = partitionSchemeItems(items, fetchedAt)
+                deltaSyncDao.applySchemeDeltaBatch(upserts, tombstones, cursorEntity)
+                upserts.size to tombstones.size
+            }
+
+        private suspend fun syncResource(
+            tenantId: String,
+            resource: String,
+            bearerToken: String?,
+            applyPage: suspend (List<DeltaChangeItemDto>, SyncCursorEntity, Long) -> Pair<Int, Int>,
         ): DeltaSyncOutcome {
-            val existingCursor = deltaSyncDao.getCursor(tenantId, RESOURCE_NOTICES)
+            val existingCursor = deltaSyncDao.getCursor(tenantId, resource)
             val outcome =
                 try {
                     val resolvedBearer = resolveBearerToken(tenantId, bearerToken)
                     if (resolvedBearer == null) {
-                        recordOfflineError(tenantId, existingCursor, "No sync token available; keeping cache")
+                        recordOfflineError(
+                            tenantId,
+                            resource,
+                            existingCursor,
+                            "No sync token available; keeping cache",
+                        )
                     } else {
-                        drainNoticePages(tenantId, resolvedBearer, existingCursor)
+                        drainResourcePages(tenantId, resource, resolvedBearer, existingCursor, applyPage)
                     }
                 } catch (e: IOException) {
-                    recordOfflineError(tenantId, existingCursor, e.message ?: "Offline")
+                    recordOfflineError(tenantId, resource, existingCursor, e.message ?: "Offline")
                 } catch (e: SerializationException) {
-                    recordOfflineError(tenantId, existingCursor, e.message ?: "Malformed payload")
+                    recordOfflineError(tenantId, resource, existingCursor, e.message ?: "Malformed payload")
                 }
             return outcome
         }
@@ -84,10 +118,12 @@ class RoomDeltaSyncRepository
             return result
         }
 
-        private suspend fun drainNoticePages(
+        private suspend fun drainResourcePages(
             tenantId: String,
+            resource: String,
             bearer: String,
             initialCursor: SyncCursorEntity?,
+            applyPage: suspend (List<DeltaChangeItemDto>, SyncCursorEntity, Long) -> Pair<Int, Int>,
         ): DeltaSyncOutcome {
             var currentCursor = initialCursor?.cursor
             var hasMore = true
@@ -100,7 +136,7 @@ class RoomDeltaSyncRepository
                 val resp =
                     deltaSyncApi.fetchChanges(
                         bearerToken = bearer,
-                        resource = RESOURCE_NOTICES,
+                        resource = resource,
                         cursor = currentCursor,
                     )
                 val body = resp.body()
@@ -108,31 +144,27 @@ class RoomDeltaSyncRepository
                     errorText = "HTTP ${resp.code()}"
                 } else {
                     fetchedAt = System.currentTimeMillis()
-                    val (upserts, tombstones) = partitionNoticeItems(tenantId, body.items, fetchedAt)
-                    totalApplied += upserts.size
-                    totalTombstones += tombstones.size
                     currentCursor = body.cursor
                     hasMore = body.hasMore && body.items.isNotEmpty()
-                    deltaSyncDao.applyNoticeDeltaBatch(
-                        upserts = upserts,
-                        tombstoneIds = tombstones,
-                        cursorEntity =
-                            SyncCursorEntity(
-                                tenantId = tenantId,
-                                resource = RESOURCE_NOTICES,
-                                cursor = currentCursor,
-                                lastFetchedAtEpochMs = fetchedAt,
-                                lastSyncError = null,
-                            ),
-                    )
+                    val cursorEntity =
+                        SyncCursorEntity(
+                            tenantId = tenantId,
+                            resource = resource,
+                            cursor = currentCursor,
+                            lastFetchedAtEpochMs = fetchedAt,
+                            lastSyncError = null,
+                        )
+                    val (applied, tombstoned) = applyPage(body.items, cursorEntity, fetchedAt)
+                    totalApplied += applied
+                    totalTombstones += tombstoned
                 }
             }
 
             return if (errorText != null) {
-                recordOfflineError(tenantId, initialCursor, errorText)
+                recordOfflineError(tenantId, resource, initialCursor, errorText)
             } else {
                 DeltaSyncOutcome(
-                    resource = RESOURCE_NOTICES,
+                    resource = resource,
                     appliedCount = totalApplied,
                     tombstoneCount = totalTombstones,
                     fetchedAtEpochMs = fetchedAt,
@@ -177,22 +209,54 @@ class RoomDeltaSyncRepository
             return upserts to tombstones
         }
 
+        private fun partitionSchemeItems(
+            items: List<DeltaChangeItemDto>,
+            fetchedAt: Long,
+        ): Pair<List<CachedSchemeEntity>, List<String>> {
+            val upserts = mutableListOf<CachedSchemeEntity>()
+            val tombstones = mutableListOf<String>()
+            for (item in items) {
+                if (item.tombstone) {
+                    tombstones.add(item.id)
+                } else {
+                    val payload = json.decodeFromJsonElement<SchemeDeltaPayloadDto>(item.payload)
+                    upserts.add(
+                        CachedSchemeEntity(
+                            id = item.id,
+                            title = payload.title,
+                            sourceUrl = payload.sourceUrl,
+                            publisher = payload.publisher,
+                            language = payload.language,
+                            sector = payload.sector,
+                            verifiedAtIso = payload.verifiedAt,
+                            status = payload.status,
+                            updatedAtIso = item.updatedAt,
+                            tombstoned = 0,
+                            fetchedAtEpochMs = fetchedAt,
+                        ),
+                    )
+                }
+            }
+            return upserts to tombstones
+        }
+
         private suspend fun recordOfflineError(
             tenantId: String,
+            resource: String,
             existingCursor: SyncCursorEntity?,
             message: String,
         ): DeltaSyncOutcome {
             deltaSyncDao.upsertCursor(
                 SyncCursorEntity(
                     tenantId = tenantId,
-                    resource = RESOURCE_NOTICES,
+                    resource = resource,
                     cursor = existingCursor?.cursor,
                     lastFetchedAtEpochMs = existingCursor?.lastFetchedAtEpochMs,
                     lastSyncError = message,
                 ),
             )
             return DeltaSyncOutcome(
-                resource = RESOURCE_NOTICES,
+                resource = resource,
                 appliedCount = 0,
                 tombstoneCount = 0,
                 fetchedAtEpochMs = existingCursor?.lastFetchedAtEpochMs,
@@ -203,5 +267,6 @@ class RoomDeltaSyncRepository
 
         companion object {
             const val RESOURCE_NOTICES = "notices"
+            const val RESOURCE_SCHEMES = "schemes"
         }
     }

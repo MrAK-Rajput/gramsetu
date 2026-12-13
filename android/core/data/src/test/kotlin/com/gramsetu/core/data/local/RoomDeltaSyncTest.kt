@@ -99,6 +99,36 @@ class RoomDeltaSyncTest {
             assertEquals(listOf("notice-2"), remaining.map { it.id })
         }
 
+    @Test
+    fun `delta sync applies verified scheme upserts and removes tombstoned schemes`() =
+        runTest {
+            val tenantId = "0193a8f0-0000-7000-8000-000000000001"
+            var mode = "INITIAL"
+            val repo =
+                buildRepo { chain ->
+                    val req = chain.request()
+                    val body = schemePayloadForMode(req.url.encodedPath, mode)
+                    Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body(body.toResponseBody("application/json".toMediaType()))
+                        .build()
+                }
+
+            val initial = repo.syncSchemes(tenantId)
+            assertFalse(initial.offlineFallback)
+            assertEquals(1, initial.appliedCount)
+            assertEquals(listOf("sch-1"), repo.observeSchemes().first().map { it.id })
+            assertEquals("sc-1", repo.observeFreshness(tenantId, "schemes").first()?.cursor)
+
+            mode = "TOMBSTONE"
+            val retired = repo.syncSchemes(tenantId, bearerToken = "guest-tok")
+            assertEquals(1, retired.tombstoneCount)
+            assertEquals(emptyList<String>(), repo.observeSchemes().first().map { it.id })
+        }
+
     private fun buildRepo(interceptor: Interceptor): RoomDeltaSyncRepository {
         val client = OkHttpClient.Builder().addInterceptor(interceptor).build()
         val api =
@@ -177,6 +207,59 @@ class RoomDeltaSyncTest {
                         "body": "Friday 11 AM",
                         "publish_at": "2026-12-09T00:00:00Z",
                         "status": "published"
+                      }
+                    }
+                  ]
+                }
+                """.trimIndent()
+        }
+    }
+
+    private fun schemePayloadForMode(
+        path: String,
+        mode: String,
+    ): String {
+        return when {
+            path.endsWith("auth/guest") -> """{"access_token":"guest-tok"}"""
+            mode == "TOMBSTONE" ->
+                """
+                {
+                  "resource": "schemes",
+                  "cursor": "sc-2",
+                  "has_more": false,
+                  "server_time": "2026-12-09T03:00:00Z",
+                  "items": [
+                    {
+                      "id": "sch-1",
+                      "resource": "schemes",
+                      "tombstone": true,
+                      "updated_at": "2026-12-09T03:00:00Z",
+                      "payload": {}
+                    }
+                  ]
+                }
+                """.trimIndent()
+            else ->
+                """
+                {
+                  "resource": "schemes",
+                  "cursor": "sc-1",
+                  "has_more": false,
+                  "server_time": "2026-12-09T02:00:00Z",
+                  "items": [
+                    {
+                      "id": "sch-1",
+                      "resource": "schemes",
+                      "tombstone": false,
+                      "updated_at": "2026-12-09T02:00:00Z",
+                      "payload": {
+                        "title": "Jal Jeevan Mission",
+                        "source_url": "https://jaljeevanmission.gov.in",
+                        "publisher": "MoJS",
+                        "language": "en",
+                        "sector": "water",
+                        "verified_at": "2026-12-09T01:00:00Z",
+                        "status": "verified"
                       }
                     }
                   ]

@@ -23,6 +23,19 @@ data class CachedNotice(
     val localAudioPath: String? = null,
 )
 
+data class CachedScheme(
+    val id: String,
+    val title: String,
+    val sourceUrl: String,
+    val publisher: String,
+    val language: String,
+    val sector: String,
+    val verifiedAtIso: String?,
+    val status: String,
+    val updatedAtIso: String,
+    val fetchedAtEpochMs: Long,
+)
+
 data class DeltaSyncOutcome(
     val resource: String,
     val appliedCount: Int,

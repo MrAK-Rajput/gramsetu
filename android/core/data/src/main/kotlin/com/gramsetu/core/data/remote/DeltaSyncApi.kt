@@ -59,6 +59,19 @@ data class NoticeDeltaPayloadDto(
     val status: String,
 )
 
+@Serializable
+data class SchemeDeltaPayloadDto(
+    val title: String,
+    @SerialName("source_url")
+    val sourceUrl: String,
+    val publisher: String,
+    val language: String,
+    val sector: String,
+    @SerialName("verified_at")
+    val verifiedAt: String? = null,
+    val status: String,
+)
+
 interface DeltaSyncApi {
     @POST("v1/auth/guest")
     suspend fun issueGuestToken(

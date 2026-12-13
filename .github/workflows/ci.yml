@@ -74,4 +74,21 @@ jobs:
           pnpm lint
           pnpm test
           pnpm build
-  # TODO(T-060): add per-module job for ai-service if requested in a separate CI gate.
+  ai-service:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Install ai-service dependencies
+        working-directory: ai-service
+        run: uv sync --locked
+      - name: Lint and type-check ai-service
+        working-directory: ai-service
+        run: |
+          uv run ruff check .
+          uv run mypy .
+      - name: Run ai-service tests and golden evaluation harness
+        working-directory: ai-service
+        run: |
+          uv run pytest -v
+          uv run python -m app.eval.run_eval

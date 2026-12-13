@@ -5,6 +5,7 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.gramsetu.core.domain.sync.CachedNotice
+import com.gramsetu.core.domain.sync.CachedScheme
 import com.gramsetu.core.domain.sync.FreshnessRecord
 
 @Entity(
@@ -82,5 +83,51 @@ data class CachedNoticeEntity(
             fetchedAtEpochMs = fetchedAtEpochMs,
             expiresAtEpochMs = expiresAtEpochMs,
             localAudioPath = localAudioPath,
+        )
+}
+
+@Entity(
+    tableName = "cached_scheme",
+    indices = [
+        Index(value = ["tombstoned", "updated_at_iso"]),
+    ],
+)
+data class CachedSchemeEntity(
+    @PrimaryKey
+    @ColumnInfo(name = "id")
+    val id: String,
+    @ColumnInfo(name = "title")
+    val title: String,
+    @ColumnInfo(name = "source_url")
+    val sourceUrl: String,
+    @ColumnInfo(name = "publisher")
+    val publisher: String,
+    @ColumnInfo(name = "language")
+    val language: String,
+    @ColumnInfo(name = "sector")
+    val sector: String,
+    @ColumnInfo(name = "verified_at_iso")
+    val verifiedAtIso: String?,
+    @ColumnInfo(name = "status")
+    val status: String,
+    @ColumnInfo(name = "updated_at_iso")
+    val updatedAtIso: String,
+    @ColumnInfo(name = "tombstoned")
+    val tombstoned: Int,
+    @ColumnInfo(name = "fetched_at_epoch_ms")
+    val fetchedAtEpochMs: Long,
+) {
+    fun toDomain(): CachedScheme =
+        CachedScheme(
+            id = id,
+            title = title,
+            sourceUrl = sourceUrl,
+            publisher = publisher,
+            language = language,
+            sector = sector,
+            verifiedAtIso = verifiedAtIso,
+            status = status,
+            updatedAtIso = updatedAtIso,
+            fetchedAtEpochMs = fetchedAtEpochMs,
         )
 }

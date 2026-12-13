@@ -7,7 +7,7 @@ Entities derived from the synopsis and confirmed in T-001/T-002; column-level de
 |---|---|---|
 | gram_panchayat | Tenant | id, name, district, state, languages[], geo boundary |
 | user | Account (resident, sahayak, field_worker, official, verifier, admin) | id, tenant_id, username, pin_hash (slow KDF), role, phone (optional), status |
-| role / permission | RBAC | role, permissions |
+| role / permission | RBAC (implemented via `Role` enum in `user.role` + endpoint permission matrix, not separate SQL tables) | role, permissions |
 | resident_profile | Lightweight registration | user_id, display_name, language, village/ward |
 | consent_log | Granular consent | user_id, beneficiary_id, purpose, mode (voice/visual/text), timestamp, operator_id |
 | notice | Notices with expiry | id, tenant_id, category, title, body, audio_asset_id (upload or server TTS), publish_at, expires_at, status, updated_at |

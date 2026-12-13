@@ -1,8 +1,8 @@
 # Project State
-_Last updated: 2026-12-13 by Antigravity (T-085 complete)_
+_Last updated: 2026-12-13 by Antigravity (T-086 complete)_
 
-**Phase:** 8 audit follow-ups in progress (`T-083`–`T-085` done; next `T-086`)
-**Code status:** `infra/`, `backend/` (Phases 1–7; `44 passed`), `ai-service/` (Phase 6; `7 passed`), `data/{seed,rag-corpus,golden-sets}/`, `android/` (Phases 2–7 incl. `:feature:field` & Room v6; `17.74 MB` arm64 APK), and `web-admin/` (Phase 7: auth, metrics, grievances, notices, verifier corpus console; `5 passed`) implemented.
+**Phase:** Phase 8 & audit follow-ups (`T-083`–`T-086`) complete; next Phase 9 (`T-090`)
+**Code status:** `infra/`, `backend/` (Phases 1–7 & DPDP audit follow-ups), `ai-service/` (Phase 6; `8 passed`, 100% golden eval), `data/{seed,rag-corpus,golden-sets}/`, `android/` (Phases 2–8 incl. Room v7 `cached_scheme` & Keystore-encrypted tokens; `7.63 MB` arm64 release / `18.09 MB` debug APK), and `web-admin/` (Phase 7 + dep audit fix; `5 passed`, 0 advisories) implemented.
 **Docs status:** v0.2 reconciled (`T-001`), `D-001`…`D-013` & `ADR-0007`…`ADR-0010` (`T-002`), and Phases 1–7 documented.
 
 ## Done
@@ -45,12 +45,13 @@ _Last updated: 2026-12-13 by Antigravity (T-085 complete)_
 - T-083 Encrypted `EncryptedTokenStore` per-profile JWT tokens using shared `KeystoreAesGcmCipher` (Android Keystore AES-256-GCM), eliminated cipher duplication with `DatabaseKeyManager`, enforced fail-closed `SecurityException` on non-debug builds without Keystore, and added `KeystoreSecurityTest`
 - T-084 Enforced non-dev validation of `AI_SERVICE_API_KEY` & `OBJECT_STORAGE_SECRET_KEY` (`backend` & `ai-service`), added TLS-only Android release `network_security_config.xml` + HTTPS `API_BASE_URL` build guard (`checkReleaseApkSize` `7.62 MB`), and upgraded `web-admin` `vitest` (`4.1.12`) + `postcss` override (`0` `pnpm audit` advisories)
 - T-085 Implemented DPDP account erasure (`DELETE /v1/me`), consent withdrawal (`POST /v1/consent/{id}/withdraw`), SigV4 `ObjectStorageService.delete_object`, and orphaned media TTL cleanup (`POST /v1/admin/media/cleanup-orphans`) with `AuditLog` tracking and `test_dpdp_and_media_ttl.py` (`ruff` + `mypy --strict` clean across 83 source files; Postgres execution pending Docker engine)
+- T-086 Aligned `API_SPEC.md`/`DATA_MODEL.md` doc drift (`GET /admin/documents` & `Role` enum note), implemented Android Room v7 `cached_scheme` (`MIGRATION_6_7`, `CachedSchemeEntity`, `syncSchemes` + `Migration6To7Test` + scheme delta tombstone test), and added the dedicated `ai-service` GitHub Actions CI job
 
 ## In progress
 - (none)
 
 ## Next up
-- `T-086`: Align minor `API_SPEC.md`/`DATA_MODEL.md` doc drift (`role` enum note, `GET /admin/documents`, `cached_scheme`) & add `ai-service` CI job
+- `T-090`: Demo script, project report assets (Phase 9)
 
 ## Blockers
 - `ADR-0007`…`ADR-0010` await human PR `Accepted` sign-off; `T-020` requires CI gate + Android dependency approval.
@@ -60,4 +61,4 @@ _Last updated: 2026-12-13 by Antigravity (T-085 complete)_
 - `backend`: `cd backend && uv run fastapi dev` | `cd backend && uv run pytest -v` | `cd backend && uv run ruff check . && uv run mypy .`
 
 ## Metrics snapshot (fill during Phase 8)
-APK size: 7.62 MB arm64 R8 release (17.77 MB debug; <30 MB budget) · Cold start: SQLCipher/Keystore deferred lazily (`am start -W` pending ADB-authorized 2 GB device) · Offline flows: Room+Outbox verified (unit/integration) · Sync reconciliation: idempotent `sync_receipt` verified · Intent accuracy: 100.0% (`24/24`) · Faithfulness: 100.0% (`12/12`)
+APK size: 7.63 MB arm64 R8 release (18.09 MB debug; <30 MB budget) · Cold start: SQLCipher/Keystore deferred lazily (`am start -W` pending ADB-authorized 2 GB device) · Offline flows: Room+Outbox verified (unit/integration) · Sync reconciliation: idempotent `sync_receipt` verified · Intent accuracy: 100.0% (`24/24`) · Faithfulness: 100.0% (`12/12`)

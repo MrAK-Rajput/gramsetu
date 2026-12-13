@@ -40,6 +40,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Encrypted `EncryptedTokenStore` per-profile JWT storage using shared `KeystoreAesGcmCipher` (AES-256-GCM) and failed closed when Keystore is unavailable in non-debug builds (`T-083`).
 - Non-development validation for `AI_SERVICE_API_KEY` and `OBJECT_STORAGE_SECRET_KEY`, Android release TLS-only `network_security_config.xml`, and `web-admin` `vitest@4.1.12` + `postcss` security override resolving all 9 `pnpm audit` advisories (`T-084`).
 - DPDP Act self-service account erasure (`DELETE /v1/me`), consent withdrawal (`POST /v1/consent/{id}/withdraw`), and orphaned MinIO media TTL cleanup (`POST /v1/admin/media/cleanup-orphans`) with audit logging (`T-085`).
+- Dedicated `ai-service` GitHub Actions CI job (`uv sync --locked`, `ruff`, `mypy`, `pytest`, golden eval harness) and Android Room v7 `cached_scheme` (`MIGRATION_6_7`) offline delta sync (`T-086`).
 
 ### Changed
 - Reconciled product, architecture, dev, testing, and task docs against project synopsis and confirmed *(proposed)* defaults (`T-001`).

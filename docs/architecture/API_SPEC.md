@@ -30,7 +30,7 @@ Base path `/v1`. JSON over HTTPS. Auth: OAuth2/JWT bearer (including browse-only
 | | POST `/admin/inspection-tasks` | official, admin | Create/assign field inspection tasks |
 | Assistant | POST `/assistant/query` | any (incl. guest) | Proxies to AI service; returns answer + citations or escalation |
 | Voice | POST `/assistant/transcribe` | resident+ | Audio → text (2 GB device fallback) |
-| Admin | GET `/admin/metrics`, POST `/admin/documents`, POST `/admin/documents/{id}/verify` | official, verifier, admin | Only `verifier` / `admin` may verify RAG corpus docs |
+| Admin | GET `/admin/metrics`, GET `/admin/documents`, POST `/admin/documents`, POST `/admin/documents/{id}/verify` | official, verifier, admin | `GET /admin/documents` lists corpus docs; only `verifier` / `admin` may verify RAG corpus docs |
 | Health | GET `/healthz`, `/readyz` | public | |
 
 ## RBAC Role Matrix (summary)
