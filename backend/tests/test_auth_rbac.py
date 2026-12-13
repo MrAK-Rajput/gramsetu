@@ -249,3 +249,21 @@ def test_non_dev_rejects_weak_jwt_secret() -> None:
     """Staging/production config rejects default or short JWT_SECRET."""
     with pytest.raises(ValueError, match="JWT_SECRET"):
         Settings(app_env="production", jwt_secret="change-me")
+
+
+def test_non_dev_rejects_placeholder_ai_and_storage_secrets() -> None:
+    """Staging/production config rejects default AI_SERVICE_API_KEY & OBJECT_STORAGE_SECRET_KEY."""
+    with pytest.raises(ValueError, match="AI_SERVICE_API_KEY"):
+        Settings(
+            app_env="production",
+            jwt_secret="strong-production-secret-minimum-32-bytes!!",
+            ai_service_api_key="change-me",
+            object_storage_secret_key="strong-minio-secret-16",
+        )
+    with pytest.raises(ValueError, match="OBJECT_STORAGE_SECRET_KEY"):
+        Settings(
+            app_env="staging",
+            jwt_secret="strong-staging-secret-minimum-32-bytes!!",
+            ai_service_api_key="strong-ai-secret-16",
+            object_storage_secret_key="change-me",
+        )

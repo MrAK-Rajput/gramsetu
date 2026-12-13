@@ -17,7 +17,6 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         resourceConfigurations += listOf("en", "hi")
-        buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8000/\"")
     }
 
     splits {
@@ -30,7 +29,18 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8000/\"")
+        }
         release {
+            val releaseApiUrl =
+                (project.findProperty("GRAMSETU_API_BASE_URL") as? String)
+                    ?.trim()
+                    ?: "https://api.gramsetu.example.invalid/"
+            require(releaseApiUrl.startsWith("https://")) {
+                "Release API_BASE_URL must use https://"
+            }
+            buildConfigField("String", "API_BASE_URL", "\"$releaseApiUrl\"")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

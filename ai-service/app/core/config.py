@@ -3,6 +3,7 @@
 from functools import lru_cache
 from typing import Literal
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -33,6 +34,19 @@ class AiSettings(BaseSettings):
     llm_provider: Literal["gemini", "extractive_fallback"] = "gemini"
     llm_api_key: str = ""
     llm_model_name: str = "gemini-2.0-flash"
+
+    @model_validator(mode="after")
+    def validate_non_dev_secret(self) -> "AiSettings":
+        """Reject placeholder or short internal API keys outside development."""
+        if self.app_env != "development" and (
+            self.ai_service_api_key == "change-me"
+            or self.ai_service_api_key.startswith("dev-only-")
+            or len(self.ai_service_api_key) < 16
+        ):
+            raise ValueError(
+                "AI_SERVICE_API_KEY must be a strong >=16-char secret outside development."
+            )
+        return self
 
 
 @lru_cache(maxsize=1)

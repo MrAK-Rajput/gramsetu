@@ -50,13 +50,28 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_non_dev_secret(self) -> "Settings":
-        """Reject placeholder or short JWT secrets outside development."""
-        if self.app_env != "development" and (
-            self.jwt_secret == "change-me"
-            or self.jwt_secret.startswith("dev-only-")
-            or len(self.jwt_secret) < 32
-        ):
-            raise ValueError("JWT_SECRET must be a strong >=32-byte secret outside development.")
+        """Reject placeholder or short JWT, AI service, and MinIO secrets outside development."""
+        if self.app_env != "development":
+            if (
+                self.jwt_secret == "change-me"
+                or self.jwt_secret.startswith("dev-only-")
+                or len(self.jwt_secret) < 32
+            ):
+                raise ValueError(
+                    "JWT_SECRET must be a strong >=32-byte secret outside development."
+                )
+            for field_name, secret_val in (
+                ("AI_SERVICE_API_KEY", self.ai_service_api_key),
+                ("OBJECT_STORAGE_SECRET_KEY", self.object_storage_secret_key),
+            ):
+                if (
+                    secret_val == "change-me"
+                    or secret_val.startswith("dev-only-")
+                    or len(secret_val) < 16
+                ):
+                    raise ValueError(
+                        f"{field_name} must be a strong >=16-char secret outside development."
+                    )
         return self
 
     @property

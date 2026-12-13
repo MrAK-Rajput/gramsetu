@@ -1,5 +1,6 @@
 """Unit and API tests for ai-service health probes and X-API-Key authentication."""
 
+import pytest
 from httpx import ASGITransport, AsyncClient
 
 from app.core.config import AiSettings
@@ -36,3 +37,11 @@ async def test_health_readyz_and_internal_api_key_auth() -> None:
         )
         assert ok.status_code == 200
         assert ok.json()["category"] == "water"
+
+
+def test_non_dev_rejects_placeholder_ai_api_key() -> None:
+    """Staging/production AI config rejects placeholder or short AI_SERVICE_API_KEY."""
+    with pytest.raises(ValueError, match="AI_SERVICE_API_KEY"):
+        AiSettings(app_env="production", ai_service_api_key="change-me")
+    valid = AiSettings(app_env="production", ai_service_api_key="strong-prod-internal-key")
+    assert valid.app_env == "production"

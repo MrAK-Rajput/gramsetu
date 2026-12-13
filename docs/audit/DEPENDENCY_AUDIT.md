@@ -39,4 +39,5 @@
 | scikit-learn / scipy | ai-service | 1.9.1 / 1.18.1 | BSD-3-Clause | Bilingual TF-IDF + LogisticRegression NLP grievance classifier (`TECH_STACK.md`) | T-060 | @anujp125 (Phase 6 goal) | 2026-12-09 |
 | next / react / react-dom | web-admin | 15.5.29 / 19.3.1 / 19.3.1 | MIT | Panchayat web admin console framework (`TECH_STACK.md`) | T-070 | @anujp125 (Phase 7 goal) | 2026-12-09 |
 | typescript / eslint / eslint-config-next | web-admin (dev) | 5.9.3 / 9.39.5 / 15.5.29 | Apache-2.0 / MIT | Strict TypeScript & Next.js linting (`T-070`) | T-070 | @anujp125 (Phase 7 goal) | 2026-12-09 |
-| vitest / @testing-library/react / jsdom | web-admin (test) | 3.2.7 / 16.3.3 / 26.1.0 | MIT | Component/RBAC test suite (`T-070`) | T-070 | @anujp125 (Phase 7 goal) | 2026-12-09 |
+| vitest / @testing-library/react / jsdom | web-admin (test) | 4.1.12 / 16.3.3 / 26.1.0 | MIT | Component/RBAC test suite (`T-070`, upgraded in `T-084` to resolve Vite/Tinypool advisories) | T-070 / T-084 | @anujp125 (Phase 7/8 goal) | 2026-12-13 |
+| postcss (pnpm override) | web-admin | >=8.5.34 | MIT | Transitive CSS parser override resolving Next.js `postcss@8.4.31` advisories (`T-084`) | T-084 | @anujp125 (Phase 8 audit follow-ups) | 2026-12-13 |
