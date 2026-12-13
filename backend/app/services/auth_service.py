@@ -7,7 +7,9 @@ from fastapi import status
 
 from app.auth.roles import Role
 from app.auth.schemas import (
+    AccountErasureResponse,
     AuthContext,
+    ConsentWithdrawalResponse,
     LoginRequest,
     MeResponse,
     MeUpdateRequest,
@@ -210,12 +212,12 @@ class AuthService:
                 error_type="https://gramsetu.local/problems/forbidden-role",
             )
         user = await self._users.get_by_id(auth.tenant_id, auth.user_id)
-        if user is None:
+        if user is None or user.status != "active":
             raise ProblemDetailError(
-                status_code=status.HTTP_404_NOT_FOUND,
-                title="Not Found",
-                detail="User profile not found.",
-                error_type="https://gramsetu.local/problems/user-not-found",
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                title="Unauthorized",
+                detail="User account is no longer active.",
+                error_type="https://gramsetu.local/problems/inactive-user",
             )
         return MeResponse(
             user_id=user.id,
@@ -244,12 +246,12 @@ class AuthService:
             language=payload.language,
             ward=payload.ward,
         )
-        if user is None:
+        if user is None or user.status != "active":
             raise ProblemDetailError(
-                status_code=status.HTTP_404_NOT_FOUND,
-                title="Not Found",
-                detail="User profile not found.",
-                error_type="https://gramsetu.local/problems/user-not-found",
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                title="Unauthorized",
+                detail="User account is no longer active.",
+                error_type="https://gramsetu.local/problems/inactive-user",
             )
         return MeResponse(
             user_id=user.id,
@@ -260,4 +262,70 @@ class AuthService:
             ward=user.ward,
             role=user.role,
             status=user.status,
+        )
+
+    async def erase_me(self, auth: AuthContext) -> AccountErasureResponse:
+        """Anonymize the authenticated caller's PII and deactivate their credentials."""
+        if auth.user_id is None:
+            raise ProblemDetailError(
+                status_code=status.HTTP_403_FORBIDDEN,
+                title="Forbidden",
+                detail="Guest sessions cannot request account erasure.",
+                error_type="https://gramsetu.local/problems/forbidden-role",
+            )
+        erased_at = await self._users.erase_account(
+            tenant_id=auth.tenant_id,
+            user_id=auth.user_id,
+        )
+        if erased_at is None:
+            raise ProblemDetailError(
+                status_code=status.HTTP_404_NOT_FOUND,
+                title="Not Found",
+                detail="Active account not found.",
+                error_type="https://gramsetu.local/problems/user-not-found",
+            )
+        return AccountErasureResponse(
+            user_id=auth.user_id,
+            tenant_id=auth.tenant_id,
+            status="deleted",
+            erased_at=erased_at,
+        )
+
+    async def withdraw_consent(
+        self,
+        *,
+        auth: AuthContext,
+        consent_id: UUID,
+        reason: str | None,
+    ) -> ConsentWithdrawalResponse:
+        """Withdraw prior DPDP consent for the authenticated owner or tenant admin."""
+        if auth.user_id is None:
+            raise ProblemDetailError(
+                status_code=status.HTTP_403_FORBIDDEN,
+                title="Forbidden",
+                detail="Authenticated user session required to withdraw consent.",
+                error_type="https://gramsetu.local/problems/forbidden-role",
+            )
+        outcome = await self._users.withdraw_consent(
+            tenant_id=auth.tenant_id,
+            actor_id=auth.user_id,
+            is_admin=auth.role == Role.ADMIN,
+            consent_id=consent_id,
+            reason=reason,
+        )
+        if outcome is None:
+            raise ProblemDetailError(
+                status_code=status.HTTP_404_NOT_FOUND,
+                title="Not Found",
+                detail="Consent record not found in this Gram Panchayat.",
+                error_type="https://gramsetu.local/problems/consent-not-found",
+            )
+        withdrawal_log_id, original_purpose, withdrawn_at = outcome
+        return ConsentWithdrawalResponse(
+            consent_id=consent_id,
+            withdrawal_log_id=withdrawal_log_id,
+            tenant_id=auth.tenant_id,
+            original_purpose=original_purpose,
+            status="withdrawn",
+            withdrawn_at=withdrawn_at,
         )

@@ -89,6 +89,23 @@ class AuthUserRepository(Protocol):
         ward: str | None,
     ) -> UserRecord | None: ...
 
+    async def erase_account(
+        self,
+        *,
+        tenant_id: UUID,
+        user_id: UUID,
+    ) -> datetime | None: ...
+
+    async def withdraw_consent(
+        self,
+        *,
+        tenant_id: UUID,
+        actor_id: UUID,
+        is_admin: bool,
+        consent_id: UUID,
+        reason: str | None,
+    ) -> tuple[UUID, str, datetime] | None: ...
+
 
 class InMemoryTenantRepository:
     """In-memory tenant store used prior to T-013 Postgres wiring and for unit tests."""
@@ -196,3 +213,37 @@ class InMemoryAuthUserRepository:
         if ward is not None:
             user.ward = ward
         return user
+
+    async def erase_account(
+        self,
+        *,
+        tenant_id: UUID,
+        user_id: UUID,
+    ) -> datetime | None:
+        user = await self.get_by_id(tenant_id, user_id)
+        if user is None or user.status == "deleted":
+            return None
+        self._username_index.pop((tenant_id, user.username), None)
+        anonymized_name = f"deleted-{user.id.hex[:12]}"
+        user.username = anonymized_name
+        user.display_name = "Deleted User"
+        user.ward = None
+        user.phone = None
+        user.pin_hash = "REVOKED"
+        user.status = "deleted"
+        user.failed_pin_attempts = 0
+        user.locked_until = None
+        self._username_index[(tenant_id, anonymized_name)] = user.id
+        return datetime.now(UTC)
+
+    async def withdraw_consent(
+        self,
+        *,
+        tenant_id: UUID,
+        actor_id: UUID,
+        is_admin: bool,
+        consent_id: UUID,
+        reason: str | None,
+    ) -> tuple[UUID, str, datetime] | None:
+        _ = (tenant_id, actor_id, is_admin, consent_id, reason)
+        return None

@@ -3,10 +3,10 @@
 from typing import Annotated
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, Query, Request, status
 
 from app.auth.dependencies import require_roles
-from app.auth.roles import AUTHENTICATED_ROLES
+from app.auth.roles import AUTHENTICATED_ROLES, OFFICIAL_ROLES
 from app.auth.schemas import AuthContext
 from app.core.config import Settings
 from app.core.errors import ProblemDetailError
@@ -14,6 +14,7 @@ from app.repositories.media_repo import SqlAlchemyMediaRepository
 from app.schemas.media import (
     ALLOWED_MEDIA_MIMES,
     MIME_EXTENSION_MAP,
+    MediaCleanupResponse,
     MediaUploadUrlRequest,
     MediaUploadUrlResponse,
 )
@@ -102,4 +103,30 @@ async def create_media_upload_url(
         upload_url=upload_url,
         headers={"Content-Type": asset.mime},
         expires_in_seconds=settings.media_presign_ttl_seconds,
+    )
+
+
+@router.post(
+    "/admin/media/cleanup-orphans",
+    response_model=MediaCleanupResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def cleanup_orphaned_media(
+    auth: Annotated[AuthContext, Depends(require_roles(*OFFICIAL_ROLES))],
+    media_repo: Annotated[SqlAlchemyMediaRepository, Depends(get_media_repo)],
+    storage_service: Annotated[ObjectStorageService, Depends(get_storage_service)],
+    ttl_hours: Annotated[int, Query(ge=0, le=720)] = 24,
+) -> MediaCleanupResponse:
+    """Purge unreferenced MediaAsset uploads older than TTL (official/admin only, audit-logged)."""
+    deleted_ids, checked_before = await media_repo.cleanup_orphaned_media(
+        tenant_id=auth.tenant_id,
+        actor_id=auth.user_id,
+        storage_service=storage_service,
+        ttl_hours=ttl_hours,
+    )
+    return MediaCleanupResponse(
+        deleted_count=len(deleted_ids),
+        deleted_ids=deleted_ids,
+        ttl_hours=ttl_hours,
+        checked_before=checked_before,
     )

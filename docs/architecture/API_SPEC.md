@@ -12,7 +12,8 @@ Base path `/v1`. JSON over HTTPS. Auth: OAuth2/JWT bearer (including browse-only
 |---|---|---|---|
 | Auth | POST `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/guest` | public | `username + PIN` (phone optional, no Aadhaar/SMS OTP); `/auth/guest` issues read-only tenant-scoped token for selected GP |
 | Tenants | GET `/tenants` | public | Lists seeded/available Gram Panchayats for offline/first-run GP selection |
-| Profile | GET/PATCH `/me` | resident+ | Exclude `guest` |
+| Profile | GET/PATCH/DELETE `/me` | resident+ | Exclude `guest`; `DELETE /me` anonymizes PII & revokes credentials (DPDP erasure) |
+| Consent | POST `/consent/{id}/withdraw` | owner, operator, admin | Audit-logged DPDP consent withdrawal |
 | Notices | GET `/notices`, GET `/notices/{id}` | any (incl. guest) | Excludes expired; supports delta; returns `audio_asset_id` & presigned `audio_url` if present |
 | Notices (admin) | POST/PATCH/DELETE `/admin/notices`, POST `/admin/notices/expire-stale` | official, admin | Audit-logged; optional uploaded audio or non-blocking server TTS generation via AI adapter |
 | Directory & Feeds | GET `/directory`, `/works`, `/charter`, `/feeds/weather`, `/feeds/mandi`, `/feeds/portals`; POST `/admin/feeds/refresh` | any (incl. guest); refresh official+ | Cached public datasets (IMD, Agmarknet) + official read-only portal deep-links |
@@ -23,7 +24,7 @@ Base path `/v1`. JSON over HTTPS. Auth: OAuth2/JWT bearer (including browse-only
 | | POST `/admin/grievances/{id}/assign`, `/status` | official, admin | Audit-logged workflow matrix validation (`SUBMITTED → ASSIGNED/IN_PROGRESS → RESOLVED → VERIFIED_CLOSED/REOPENED`) |
 | | POST `/grievances/duplicate-check` | resident, sahayak, official, admin | PostGIS `ST_DWithin` radius + time window + text similarity (`text_only` fallback without GPS; `pgvector` wired in Phase 6) |
 | | POST `/grievances/classify` | resident, sahayak, field_worker, official, admin | Deterministic Phase 5 Hindi/English category & department routing preview |
-| Media | POST `/media/upload-url` | resident, sahayak, field_worker, official, admin | Presigned upload with MIME/size caps; guests denied |
+| Media | POST `/media/upload-url`, POST `/admin/media/cleanup-orphans` | resident, sahayak, field_worker, official, admin (cleanup: official, admin) | Presigned upload with MIME/size caps; TTL cleanup of unreferenced uploads |
 | Sync | POST `/sync/batch`, GET `/sync/changes` | resident+ (GET changes also guest for public resources) | See SYNC_PROTOCOL.md |
 | Inspections | GET `/inspections/tasks`, POST `/inspections/reports` | field_worker | Idempotent report submission |
 | | POST `/admin/inspection-tasks` | official, admin | Create/assign field inspection tasks |

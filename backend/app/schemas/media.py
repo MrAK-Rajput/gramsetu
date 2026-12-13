@@ -1,5 +1,6 @@
 """Pydantic schemas for presigned media upload URLs."""
 
+from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
@@ -42,3 +43,12 @@ class MediaUploadUrlResponse(BaseModel):
     method: Literal["PUT"] = "PUT"
     headers: dict[str, str]
     expires_in_seconds: int
+
+
+class MediaCleanupResponse(BaseModel):
+    """Summary of expired unreferenced MediaAsset rows removed from DB and MinIO."""
+
+    deleted_count: int
+    deleted_ids: list[UUID]
+    ttl_hours: int
+    checked_before: datetime

@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import hmac
 from datetime import UTC, datetime
+from urllib.error import HTTPError
 from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
 
@@ -88,6 +89,42 @@ class ObjectStorageService:
             with urlopen(req, timeout=5.0) as resp:  # noqa: S310
                 if resp.status < 200 or resp.status >= 300:
                     raise OSError(f"Object storage PUT failed with status {resp.status}")
+
+        await asyncio.to_thread(_send)
+
+    def presign_delete(
+        self,
+        *,
+        object_key: str,
+        expires_in_seconds: int = 300,
+        base_url: str | None = None,
+    ) -> str:
+        """Create a SigV4 presigned DELETE URL for TTL cleanup of unreferenced uploads."""
+        return self._presign(
+            method="DELETE",
+            object_key=object_key,
+            content_type=None,
+            expires_in=expires_in_seconds,
+            base_url=base_url,
+        )
+
+    async def delete_object(self, *, object_key: str) -> None:
+        """Delete an object from internal storage endpoint, ignoring 404 Already Deleted."""
+        internal_url = self.presign_delete(
+            object_key=object_key,
+            expires_in_seconds=300,
+            base_url=self._endpoint_base,
+        )
+        req = Request(internal_url, method="DELETE")
+
+        def _send() -> None:
+            try:
+                with urlopen(req, timeout=5.0) as resp:  # noqa: S310
+                    if resp.status not in (200, 202, 204):
+                        raise OSError(f"Object storage DELETE failed with status {resp.status}")
+            except HTTPError as exc:
+                if exc.code != 404:
+                    raise OSError(f"Object storage DELETE failed with status {exc.code}") from exc
 
         await asyncio.to_thread(_send)
 

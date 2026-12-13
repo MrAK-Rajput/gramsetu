@@ -114,3 +114,31 @@ class TenantSummary(BaseModel):
     state: str
     languages: list[str]
     created_at: datetime | None = None
+
+
+class AccountErasureResponse(BaseModel):
+    """Confirmation of DPDP self-service account erasure and PII anonymization."""
+
+    user_id: UUID
+    tenant_id: UUID
+    status: Literal["deleted"]
+    erased_at: datetime
+
+
+class ConsentWithdrawalRequest(BaseModel):
+    """Optional caller reason when withdrawing prior DPDP consent."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class ConsentWithdrawalResponse(BaseModel):
+    """Confirmation of DPDP consent withdrawal with audit linkage."""
+
+    consent_id: UUID
+    withdrawal_log_id: UUID
+    tenant_id: UUID
+    original_purpose: str
+    status: Literal["withdrawn"]
+    withdrawn_at: datetime

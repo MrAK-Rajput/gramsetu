@@ -1,13 +1,17 @@
 """Authentication and profile endpoints (`/auth/*`, `/me`)."""
 
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, status
 
 from app.auth.dependencies import get_current_auth, require_roles
 from app.auth.roles import AUTHENTICATED_ROLES
 from app.auth.schemas import (
+    AccountErasureResponse,
     AuthContext,
+    ConsentWithdrawalRequest,
+    ConsentWithdrawalResponse,
     GuestTokenRequest,
     LoginRequest,
     MeResponse,
@@ -84,3 +88,31 @@ async def update_me(
     """Update allowed profile fields for the authenticated non-guest user."""
     _ = get_current_auth  # referenced by require_roles dependency
     return await service.update_me(auth, payload)
+
+
+@router.delete("/me", response_model=AccountErasureResponse, status_code=status.HTTP_200_OK)
+async def erase_me(
+    auth: Annotated[AuthContext, Depends(require_roles(*AUTHENTICATED_ROLES))],
+    service: Annotated[AuthService, Depends(get_auth_service)],
+) -> AccountErasureResponse:
+    """Erase caller PII and deactivate credentials per DPDP Act 2023."""
+    return await service.erase_me(auth)
+
+
+@router.post(
+    "/consent/{consent_id}/withdraw",
+    response_model=ConsentWithdrawalResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def withdraw_consent(
+    consent_id: UUID,
+    auth: Annotated[AuthContext, Depends(require_roles(*AUTHENTICATED_ROLES))],
+    service: Annotated[AuthService, Depends(get_auth_service)],
+    payload: ConsentWithdrawalRequest | None = None,
+) -> ConsentWithdrawalResponse:
+    """Withdraw a previously captured consent record with an audit trail."""
+    return await service.withdraw_consent(
+        auth=auth,
+        consent_id=consent_id,
+        reason=payload.reason if payload is not None else None,
+    )

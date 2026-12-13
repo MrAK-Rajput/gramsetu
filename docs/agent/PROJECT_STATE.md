@@ -1,7 +1,7 @@
 # Project State
-_Last updated: 2026-12-13 by Antigravity (T-084 complete)_
+_Last updated: 2026-12-13 by Antigravity (T-085 complete)_
 
-**Phase:** 8 audit follow-ups in progress (`T-083`–`T-084` done; next `T-085`)
+**Phase:** 8 audit follow-ups in progress (`T-083`–`T-085` done; next `T-086`)
 **Code status:** `infra/`, `backend/` (Phases 1–7; `44 passed`), `ai-service/` (Phase 6; `7 passed`), `data/{seed,rag-corpus,golden-sets}/`, `android/` (Phases 2–7 incl. `:feature:field` & Room v6; `17.74 MB` arm64 APK), and `web-admin/` (Phase 7: auth, metrics, grievances, notices, verifier corpus console; `5 passed`) implemented.
 **Docs status:** v0.2 reconciled (`T-001`), `D-001`…`D-013` & `ADR-0007`…`ADR-0010` (`T-002`), and Phases 1–7 documented.
 
@@ -44,12 +44,13 @@ _Last updated: 2026-12-13 by Antigravity (T-084 complete)_
 - T-082 Executed full security, privacy, dependency, docs-drift, and AI golden-set audit (`.agents/workflows/audit.md`), recorded findings in `docs/audit/AUDIT_REPORT_2026-12-13.md`, updated `docs/audit/RISK_REGISTER.md` (`R1`–`R11`), re-verified AI golden sets (`100.0%` across all gates), and opened follow-up remediation tasks `T-083`–`T-086`
 - T-083 Encrypted `EncryptedTokenStore` per-profile JWT tokens using shared `KeystoreAesGcmCipher` (Android Keystore AES-256-GCM), eliminated cipher duplication with `DatabaseKeyManager`, enforced fail-closed `SecurityException` on non-debug builds without Keystore, and added `KeystoreSecurityTest`
 - T-084 Enforced non-dev validation of `AI_SERVICE_API_KEY` & `OBJECT_STORAGE_SECRET_KEY` (`backend` & `ai-service`), added TLS-only Android release `network_security_config.xml` + HTTPS `API_BASE_URL` build guard (`checkReleaseApkSize` `7.62 MB`), and upgraded `web-admin` `vitest` (`4.1.12`) + `postcss` override (`0` `pnpm audit` advisories)
+- T-085 Implemented DPDP account erasure (`DELETE /v1/me`), consent withdrawal (`POST /v1/consent/{id}/withdraw`), SigV4 `ObjectStorageService.delete_object`, and orphaned media TTL cleanup (`POST /v1/admin/media/cleanup-orphans`) with `AuditLog` tracking and `test_dpdp_and_media_ttl.py` (`ruff` + `mypy --strict` clean across 83 source files; Postgres execution pending Docker engine)
 
 ## In progress
 - (none)
 
 ## Next up
-- `T-085`: Implement DPDP account erasure/consent withdrawal endpoints & orphaned media TTL cleanup job
+- `T-086`: Align minor `API_SPEC.md`/`DATA_MODEL.md` doc drift (`role` enum note, `GET /admin/documents`, `cached_scheme`) & add `ai-service` CI job
 
 ## Blockers
 - `ADR-0007`…`ADR-0010` await human PR `Accepted` sign-off; `T-020` requires CI gate + Android dependency approval.

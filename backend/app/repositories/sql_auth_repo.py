@@ -1,13 +1,15 @@
 """Async SQLAlchemy repository implementations backed by PostgreSQL."""
 
-from datetime import datetime
+from datetime import UTC, datetime
 from uuid import UUID
 
+from fastapi import status
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.auth.roles import Role
-from app.models.core import GramPanchayat, ResidentProfile, User
+from app.core.errors import ProblemDetailError
+from app.models.core import AuditLog, ConsentLog, GramPanchayat, ResidentProfile, User
 from app.repositories.auth_repo import TenantRecord, UserRecord
 
 
@@ -197,3 +199,102 @@ class SqlAlchemyAuthUserRepository:
             await session.commit()
             await session.refresh(profile)
             return self._to_record(user, profile)
+
+    async def erase_account(
+        self,
+        *,
+        tenant_id: UUID,
+        user_id: UUID,
+    ) -> datetime | None:
+        """Anonymize user PII and revoke credentials while preserving relational integrity."""
+        now = datetime.now(UTC)
+        async with self._session_factory() as session:
+            stmt = (
+                select(User, ResidentProfile)
+                .outerjoin(ResidentProfile, ResidentProfile.user_id == User.id)
+                .where(User.tenant_id == tenant_id, User.id == user_id)
+            )
+            row = (await session.execute(stmt)).first()
+            if row is None or row[0].status == "deleted":
+                return None
+            user, profile = row[0], row[1]
+            old_username = user.username
+            user.username = f"deleted-{user.id.hex[:12]}"
+            user.phone = None
+            user.pin_hash = "REVOKED"
+            user.status = "deleted"
+            user.failed_pin_attempts = 0
+            user.locked_until = None
+            if profile is not None:
+                profile.display_name = "Deleted User"
+                profile.ward = None
+            session.add(
+                AuditLog(
+                    tenant_id=tenant_id,
+                    actor_id=user.id,
+                    action="dpdp_account_erased",
+                    entity_type="user",
+                    entity_id=user.id,
+                    before_json={"username": old_username, "status": "active"},
+                    after_json={"username": user.username, "status": "deleted"},
+                )
+            )
+            await session.commit()
+            return now
+
+    async def withdraw_consent(
+        self,
+        *,
+        tenant_id: UUID,
+        actor_id: UUID,
+        is_admin: bool,
+        consent_id: UUID,
+        reason: str | None,
+    ) -> tuple[UUID, str, datetime] | None:
+        """Record a DPDP consent withdrawal event for a tenant-scoped consent record."""
+        now = datetime.now(UTC)
+        async with self._session_factory() as session:
+            consent = await session.scalar(
+                select(ConsentLog).where(
+                    ConsentLog.id == consent_id,
+                    ConsentLog.tenant_id == tenant_id,
+                )
+            )
+            if consent is None:
+                return None
+            is_owner = actor_id in {consent.user_id, consent.beneficiary_id, consent.operator_id}
+            if not (is_owner or is_admin):
+                raise ProblemDetailError(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    title="Forbidden",
+                    detail="You are not authorized to withdraw this consent record.",
+                    error_type="https://gramsetu.local/problems/forbidden-role",
+                )
+            withdrawal = ConsentLog(
+                tenant_id=tenant_id,
+                user_id=consent.user_id,
+                beneficiary_id=consent.beneficiary_id,
+                purpose=f"withdraw:{consent.purpose}"[:120],
+                mode="withdrawn",
+                operator_id=actor_id,
+                created_at=now,
+            )
+            session.add(withdrawal)
+            await session.flush()
+            session.add(
+                AuditLog(
+                    tenant_id=tenant_id,
+                    actor_id=actor_id,
+                    action="dpdp_consent_withdrawn",
+                    entity_type="consent_log",
+                    entity_id=consent.id,
+                    before_json={"purpose": consent.purpose, "mode": consent.mode},
+                    after_json={
+                        "withdrawal_log_id": str(withdrawal.id),
+                        "mode": "withdrawn",
+                        "reason": reason.strip() if reason else None,
+                    },
+                )
+            )
+            await session.commit()
+            return withdrawal.id, consent.purpose, now
