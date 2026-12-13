@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -126,14 +127,14 @@ private fun OnboardingActionButtons(
     Spacer(modifier = Modifier.height(12.dp))
     OutlinedButton(
         onClick = actions.onOpenGrievance,
-        modifier = Modifier.testTag("open_grievance_btn"),
+        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("open_grievance_btn"),
     ) {
         Text(text = stringResource(id = R.string.onboarding_open_grievance))
     }
     Spacer(modifier = Modifier.height(8.dp))
     OutlinedButton(
         onClick = actions.onOpenAssistant,
-        modifier = Modifier.testTag("open_assistant_btn"),
+        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("open_assistant_btn"),
     ) {
         Text(text = stringResource(id = R.string.onboarding_open_assistant))
     }
@@ -141,17 +142,23 @@ private fun OnboardingActionButtons(
         Spacer(modifier = Modifier.height(8.dp))
         OutlinedButton(
             onClick = actions.onOpenFieldMode,
-            modifier = Modifier.testTag("open_field_mode_btn"),
+            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("open_field_mode_btn"),
         ) {
             Text(text = stringResource(id = R.string.onboarding_open_field_mode))
         }
     }
     Spacer(modifier = Modifier.height(8.dp))
-    OutlinedButton(onClick = actions.onSwitchProfile) {
+    OutlinedButton(
+        onClick = actions.onSwitchProfile,
+        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
+    ) {
         Text(text = stringResource(id = R.string.profile_switch_action))
     }
     Spacer(modifier = Modifier.height(8.dp))
-    OutlinedButton(onClick = actions.onChangeLanguage) {
+    OutlinedButton(
+        onClick = actions.onChangeLanguage,
+        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
+    ) {
         Text(text = stringResource(id = R.string.onboarding_change_language))
     }
 }

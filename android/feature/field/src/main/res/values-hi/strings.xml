@@ -5,6 +5,8 @@
     <string name="field_no_tasks">इस डिवाइस पर कोई निरीक्षण कार्य सहेजा नहीं गया है। कनेक्ट होने पर कार्य सिंक करें।</string>
     <string name="field_back">वापस</string>
     <string name="field_select_task">कार्य चुनें</string>
+    <string name="field_selected_task">चयनित</string>
+    <string name="field_task_summary">%1$s · %2$d जांच बिंदु</string>
     <string name="field_checklist_title">जांच सूची</string>
     <string name="field_notes_label">निरीक्षण टिप्पणी</string>
     <string name="field_attach_photo">फोटो साक्ष्य जोड़ें</string>

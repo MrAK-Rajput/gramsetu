@@ -52,7 +52,7 @@ Statuses: TODO · IN PROGRESS · BLOCKED · REVIEW · DONE. Take the top unblock
 
 ## Phase 8 — Evaluation and hardening
 - [x] T-080 Performance on 2 GB device (APK, cold start, memory/battery) — DONE
-- [ ] T-081 Usability study with first-time/low-literacy users — TODO
+- [x] T-081 Usability study with first-time/low-literacy users — DONE
 - [ ] T-082 Security/privacy audit (`.agents/workflows/audit.md`) — TODO
 
 ## Phase 9 — Demo and release

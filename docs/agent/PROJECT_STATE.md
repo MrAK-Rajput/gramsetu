@@ -1,7 +1,7 @@
 # Project State
-_Last updated: 2026-12-13 by Antigravity (T-080 complete)_
+_Last updated: 2026-12-13 by Antigravity (T-081 complete)_
 
-**Phase:** 8 — Evaluation & hardening (in progress: T-080 done; next T-081)
+**Phase:** 8 — Evaluation & hardening (in progress: T-080–T-081 done; next T-082)
 **Code status:** `infra/`, `backend/` (Phases 1–7; `44 passed`), `ai-service/` (Phase 6; `7 passed`), `data/{seed,rag-corpus,golden-sets}/`, `android/` (Phases 2–7 incl. `:feature:field` & Room v6; `17.74 MB` arm64 APK), and `web-admin/` (Phase 7: auth, metrics, grievances, notices, verifier corpus console; `5 passed`) implemented.
 **Docs status:** v0.2 reconciled (`T-001`), `D-001`…`D-013` & `ADR-0007`…`ADR-0010` (`T-002`), and Phases 1–7 documented.
 
@@ -40,12 +40,13 @@ _Last updated: 2026-12-13 by Antigravity (T-080 complete)_
 - T-072 Backend scheme metadata & RAG corpus moderation API (`GET /v1/schemes`, `/v1/schemes/{id}`, `GET/POST /v1/admin/documents`, verifier-only `/v1/admin/documents/{id}/verify`, `43 passed` pytest) + Web admin Notice publishing/expiry console and Verifier-only Corpus approval UI (`5 passed` Vitest)
 - T-073 Backend field inspection endpoints (`GET /v1/inspections/tasks`, `POST /v1/admin/inspection-tasks`, idempotent `POST /v1/inspections/reports`, plus `POST /v1/sync/batch` `inspection_report` support; `44 passed` pytest), Room v6 `MIGRATION_5_6` (`inspection_task_local`, `inspection_report_local`), `MediaUploadManager` + `RetrofitOutboxTransport` evidence/sync pipeline, and Android `:feature:field` offline inspection UI (`17.74 MB` arm64 APK)
 - T-080 2 GB device performance hardening & APK budget verification: deferred SQLCipher/Keystore DB init off `MainActivity.onCreate()` via `dagger.Lazy`, enabled SQLCipher WAL mode, added `checkReleaseApkSize` (`7.62 MB` `arm64-v8a` / `5.94 MB` `armeabi-v7a` / `8.16 MB` `x86_64` release APKs vs `< 30 MB` budget), added `WorkManagerOutboxSchedulerTest` verifying connected non-polling background sync, and logged `docs/testing/PERFORMANCE_2GB_REPORT.md` (interactive `am start -W` / `dumpsys meminfo` pending ADB-authorized 2 GB AVD & physical 4 GB run)
+- T-081 Usability & low-literacy accessibility hardening: audited Hindi/English string parity across all 6 Android resource pairs, localized remaining `FieldScreen` literals, enforced `>= 48.dp` touch targets across onboarding & field action controls (`FieldScreenTest` Hindi & `assertHeightIsAtLeast(48.dp)` assertions), and documented ethical zero-PII task protocol in `docs/testing/USABILITY_STUDY_PROTOCOL.md` (supervised participant trials pending)
 
 ## In progress
 - (none)
 
 ## Next up
-- `T-081`: Usability study with first-time/low-literacy users
+- `T-082`: Security/privacy audit (`.agents/workflows/audit.md`)
 
 ## Blockers
 - `ADR-0007`…`ADR-0010` await human PR `Accepted` sign-off; `T-020` requires CI gate + Android dependency approval.

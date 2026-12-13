@@ -5,6 +5,8 @@
     <string name="field_no_tasks">No inspection tasks cached on this device. Tap Sync Tasks when connected.</string>
     <string name="field_back">Back</string>
     <string name="field_select_task">Select Task</string>
+    <string name="field_selected_task">Selected</string>
+    <string name="field_task_summary">%1$s · %2$d checklist items</string>
     <string name="field_checklist_title">Checklist</string>
     <string name="field_notes_label">Inspection Notes</string>
     <string name="field_attach_photo">Attach Photo Evidence</string>

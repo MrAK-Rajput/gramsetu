@@ -35,6 +35,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Scheme corpus moderation API (`GET /v1/schemes`, `GET/POST /v1/admin/documents`, verifier-only `/v1/admin/documents/{id}/verify`) and `web-admin` Notice publishing/expiry + Corpus Verification console (`T-072`).
 - Field worker offline inspection mode across backend (`/v1/inspections/tasks`, `/v1/inspections/reports`, `/v1/admin/inspection-tasks`, `POST /v1/sync/batch` `inspection_report` support), Room v6 migration (`MIGRATION_5_6`), outbox/media evidence pipeline, and Android `:feature:field` (`17.74 MB` arm64 APK) (`T-073`).
 - 2 GB device performance hardening (`dagger.Lazy` SQLCipher cold-start deferral in `MainActivity`, WAL journal mode in `DatabaseModule`, `:app:checkReleaseApkSize` enforcing `< 30.00 MB` with `7.62 MB` arm64 R8 release APK, `WorkManagerOutboxSchedulerTest`, and `docs/testing/PERFORMANCE_2GB_REPORT.md`) (`T-080`).
+- Low-literacy usability & accessibility hardening (`48.dp` min button heights in onboarding/field screens, complete Hindi localization in `FieldScreen`, `FieldScreenTest` Devanagari & height assertions, and zero-PII `docs/testing/USABILITY_STUDY_PROTOCOL.md`) (`T-081`).
 
 ### Changed
 - Reconciled product, architecture, dev, testing, and task docs against project synopsis and confirmed *(proposed)* defaults (`T-001`).

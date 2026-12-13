@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -166,15 +167,24 @@ private fun FieldTaskSelectorList(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(text = task.title, style = MaterialTheme.typography.titleMedium)
                         Text(
-                            text = "${task.status.wireValue.uppercase()} · ${task.checklistItems.size} items",
+                            text =
+                                stringResource(
+                                    id = R.string.field_task_summary,
+                                    task.status.wireValue.uppercase(),
+                                    task.checklistItems.size,
+                                ),
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
-                    OutlinedButton(onClick = { onSelect(task) }, enabled = !selected) {
+                    OutlinedButton(
+                        onClick = { onSelect(task) },
+                        enabled = !selected,
+                        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                    ) {
                         Text(
                             text =
                                 if (selected) {
-                                    "Selected"
+                                    stringResource(id = R.string.field_selected_task)
                                 } else {
                                     stringResource(id = R.string.field_select_task)
                                 },
@@ -225,7 +235,7 @@ private fun FieldInspectionEditorCard(
             }
             Button(
                 onClick = callbacks.onSubmitOffline,
-                modifier = Modifier.fillMaxWidth().testTag("field_submit_btn"),
+                modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("field_submit_btn"),
             ) {
                 Text(text = stringResource(id = R.string.field_submit_offline))
             }
