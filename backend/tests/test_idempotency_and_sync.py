@@ -396,7 +396,7 @@ async def test_grievance_persists_media_asset_ids_and_rejects_cross_tenant_asset
                     object_key=f"{GP_ALPHA_ID}/{user_id}/photo.jpg",
                     mime="image/jpeg",
                     size_bytes=2048,
-                    sha256="a" * 64,
+                    checksum="a" * 64,
                 ),
                 MediaAsset(
                     id=beta_photo_id,
@@ -405,7 +405,7 @@ async def test_grievance_persists_media_asset_ids_and_rejects_cross_tenant_asset
                     object_key=f"{GP_BETA_ID}/{user_id}/other.jpg",
                     mime="image/jpeg",
                     size_bytes=2048,
-                    sha256="b" * 64,
+                    checksum="b" * 64,
                 ),
             ]
         )

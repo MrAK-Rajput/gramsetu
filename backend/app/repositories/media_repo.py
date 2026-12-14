@@ -116,7 +116,7 @@ class SqlAlchemyMediaRepository:
                     actor_id=actor_id,
                     action="media_orphans_cleaned",
                     entity_type="media_asset",
-                    entity_id=None,
+                    entity_id=tenant_id,
                     before_json=None,
                     after_json={
                         "ttl_hours": ttl_hours,
