@@ -167,12 +167,12 @@ class RagRetrieverService:
             self._query_cache.move_to_end(cache_key)
             return cached[1]
 
-        # Optional cross-lingual query enrichment when BHASHINI NMT is active
+        # Optional cross-lingual query enrichment when Gemini speech/translation is active
         search_queries = [scrubbed]
         if (
             self._speech_provider is not None
-            and self._settings.speech_provider == "bhashini"
-            and self._settings.bhashini_api_key.strip()
+            and self._settings.speech_provider == "gemini"
+            and self._settings.effective_llm_api_key
         ):
             target_alt = "en" if language.lower().startswith("hi") else "hi"
             translated = await self._speech_provider.translate(
@@ -180,7 +180,7 @@ class RagRetrieverService:
                 source_language=language[:2].lower(),
                 target_language=target_alt,
             )
-            if translated.provider == "bhashini" and translated.translated_text.strip():
+            if translated.provider == "gemini" and translated.translated_text.strip():
                 search_queries.append(translated.translated_text.strip())
 
         q_vecs, q_model = await self._embedding_provider.embed_texts(

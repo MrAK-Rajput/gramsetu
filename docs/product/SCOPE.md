@@ -7,7 +7,7 @@
 | M2 | Offline sync & outbox engine | Local caching; append-only outbox; sync badges and freshness timestamps; Room/SQLite + WorkManager delta sync; UUIDv7 idempotency; compressed media upload |
 | M3 | Panchayat hub & notice board | Representative directory; citizen charter; public works status; text + audio notices with expiry; REST + local cache; TTS; role-based publishing |
 | M4 | Grievance redressal | Voice/text/photo/location complaints; auto department categorisation; duplicate detection; tracking timeline; assignment; reopen/feedback; FastAPI + PostgreSQL/PostGIS; NLP classifier; cosine duplicate check |
-| M5 | Grounded voice & scheme RAG | Push-to-talk local-language assistant; scheme discovery; document checklists; one pilot sector; BHASHINI / quantised Indic ASR-TTS; vector RAG over curated official PDFs with citations |
+| M5 | Grounded voice & scheme RAG | Push-to-talk local-language assistant; scheme discovery; document checklists; pilot sector; Google Gemini / quantised Indic ASR-TTS; vector RAG over curated official PDFs with citations |
 | M6 | Field mode & Panchayat web console | Offline inspection mode for field staff; Next.js console to manage grievances, notices, analytics; RBAC; OAuth2/JWT; multi-tenant model |
 
 ## Deferred — future scope (M7), do NOT build in MVP

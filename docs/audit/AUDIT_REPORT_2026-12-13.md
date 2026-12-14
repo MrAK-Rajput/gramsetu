@@ -26,7 +26,7 @@
 | **T5 Replay/duplicates** | `Idempotency-Key == client_uuid` enforced via transactional `sync_receipt` across grievances, consent, batch sync, and inspection reports. | Pass |
 | **T6 Media uploads** | Presigned URLs enforce MIME allowlist & `<= 5 MB` cap; Android compresses JPEGs `<= 512 KB`. Presign still omits malware scanning *(marked proposed)* & orphaned upload TTL cleanup. | Partial (see **Finding P1**) |
 | **T7 Prompt injection / corpus** | `ai-service/app/rag/ingest.py` indexes `status == "verified"` with `verified_at` only; verifier-only `/admin/documents/{id}/verify` enforced with `403` for officials. | Pass |
-| **T8 PII leakage to external AI** | `ai-service/app/pii/scrubber.py` (`scrub_pii`) masks Aadhaar, `+91` phones, PAN, email, explicit name & address lines before Gemini/BHASHINI outbound calls. | Pass |
+| **T8 PII leakage to external AI** | `ai-service/app/pii/scrubber.py` (`scrub_pii`) masks Aadhaar, `+91` phones, PAN, email, explicit name & address lines before outbound Google Gemini LLM/Embedding/Translation calls. | Pass |
 | **T9 Hallucinated advice** | 100% refusal on unverified/medical/pesticide prompts verified on golden sets. | Pass |
 | **T10 Secret leakage** | Verified via `git ls-files`: zero `.env`, `.pem`, `.key`, `.jks`, or `.keystore` files committed. CI runs `secrets-scan`. Non-dev `Settings.validate_non_dev_secret` blocks placeholder `jwt_secret`. | **Finding S3** |
 | **T11 Transport / cleartext** | Android `BuildConfig.API_BASE_URL` defaults to `http://10.0.2.2:8000/` for emulator dev and has no release `network_security_config.xml` enforcing TLS-only (`cleartextTrafficPermitted="false"`) outside debug builds. | **Finding S3** |

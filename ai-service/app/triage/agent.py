@@ -276,9 +276,9 @@ class GrievanceTriageAgent:
 
                 if not hazard_priority or hazard_priority == "high":
                     final_category = llm_out.primary_category
-                secondary = [
-                    str(c) for c in llm_out.secondary_categories if c != final_category
-                ][:2]
+                secondary = [str(c) for c in llm_out.secondary_categories if c != final_category][
+                    :2
+                ]
                 sub_issue = llm_out.sub_issue
                 detected_lang = llm_out.detected_language or detected_lang
                 summary_en = llm_out.bilingual_summary_en

@@ -3,7 +3,7 @@
 Source: `source/Smart_Village_Minor_Project_Synopsis.pdf`. Confirmed by human review in T-001/T-002 (`D-001`…`D-013`).
 
 ## 1. Problem
-Rural governance services in India are spread across platforms (eGramSwaraj, Meri Panchayat, UMANG, DigiLocker, eSanjeevani, Agmarknet, BHASHINI). Although 4G coverage has expanded, rural internet density lags urban areas, and residents face intermittent connectivity, shared household smartphones, low digital literacy and dialect diversity. Existing portals are web-based, online-dependent, text-heavy and siloed. Citizens often do not know which department owns a local issue, what documents a scheme needs, or how to track a verbal complaint.
+Rural governance services in India are spread across platforms (eGramSwaraj, Meri Panchayat, UMANG, DigiLocker, eSanjeevani, Agmarknet). Although 4G coverage has expanded, rural internet density lags urban areas, and residents face intermittent connectivity, shared household smartphones, low digital literacy and dialect diversity. Existing portals are web-based, online-dependent, text-heavy and siloed. Citizens often do not know which department owns a local issue, what documents a scheme needs, or how to track a verbal complaint.
 
 ## 2. Solution
 A unified, offline-first, voice-assisted front door and workflow-coordination layer at Gram Panchayat level. It simplifies service discovery, enables offline complaint/inspection logging with deterministic synchronisation, provides grounded retrieval-based local-language Q&A, and connects residents to accountable village responders. It does not replace statutory portals.
@@ -57,4 +57,4 @@ Everything in `SCOPE.md` "Deferred (M7)".
 Essential civic access stays free for citizens (no ads, no personal-data monetisation). At scale, costs are sustained via Gram Panchayat/state e-governance SaaS contracts, CSR rural-development grants and FPO/institutional partnerships.
 
 ## 11. Assumptions and open questions
-Tracked in `docs/agent/DECISIONS_PENDING.md` (pilot sector choice, languages for MVP, hosting, BHASHINI access, device test matrix).
+Tracked in `docs/agent/DECISIONS_PENDING.md` (pilot sector choice, languages for MVP, hosting, Google Gemini free-tier speech/LLM config, device test matrix).

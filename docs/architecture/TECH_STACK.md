@@ -9,7 +9,7 @@ Kotlin; Jetpack Compose (large tap targets, high contrast, icon + audio cues); M
 Python (FastAPI), async SQLAlchemy, Pydantic, Alembic, PostgreSQL + PostGIS, S3-compatible object storage (MinIO in dev), OAuth2/JWT, RBAC, audit logging. Package/venv management: `uv`. Lint/type: ruff, mypy. Tests: pytest.
 
 ## AI service
-Separate Python service (FastAPI); `google-genai` SDK (`gemini-3.5-flash-lite` free tier + `gemini-embedding-001` 768d) with local TF-IDF/extractive fallback; BHASHINI APIs behind a speech adapter with interim open-source ASR/TTS fallback (`sherpa-onnx` / Faster-Whisper / Android TTS or Piper); vector & lexical stores: `pgvector` (grievances, model-tagged) + `FAISS` & `rank-bm25` (RAG hybrid RRF); `pymupdf` PDF ingestion; bounded multi-stage grievance triage agent (safety pre-screen + expanded bilingual classifier + structured Gemini triage) + SLA/workload routing; cosine-similarity duplicate clustering.
+Separate Python service (FastAPI); `google-genai` SDK strictly using free-tier models (`gemini-3.5-flash-lite` for triage/RAG/ASR/translation, `gemini-3.8-flash-lite-tts` for TTS, `gemini-embedding-001` 768d for embeddings) with local TF-IDF/hashed/WAV fallbacks; vector & lexical stores: `pgvector` (grievances, model-tagged) + `FAISS` & `rank-bm25` (RAG hybrid RRF); `pymupdf` PDF ingestion; bounded multi-stage grievance triage agent (safety pre-screen + expanded bilingual classifier + structured Gemini triage) + SLA/workload routing; cosine-similarity duplicate clustering.
 
 ## Web admin
 React / Next.js (TypeScript strict), role-based UI, charts for village analytics. Package manager: pnpm.

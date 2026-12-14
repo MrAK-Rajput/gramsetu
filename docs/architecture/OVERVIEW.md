@@ -9,7 +9,7 @@ Style: **modular monolith backend** (core transactional APIs) plus a **separatel
 | FastAPI gateway/backend | Auth, RBAC, tenant isolation, REST APIs, grievance workflow, notices, sync endpoints, media handling |
 | PostgreSQL + PostGIS | Transactional data, spatial queries (grievances/assets), audit logs |
 | Object storage (S3-compatible) | Compressed images/audio (MinIO in dev) |
-| AI service | BHASHINI ASR/TTS/NMT, vector RAG over curated corpus, grievance classifier, PII scrubbing |
+| AI service | Google Gemini speech/ASR/TTS/translation, vector RAG over curated corpus, grievance triage/classifier, PII scrubbing |
 | Web admin (Next.js) | Panchayat staff console: assign, broadcast, verify content, metrics |
 
 ## Data and sync flow
@@ -20,7 +20,7 @@ Style: **modular monolith backend** (core transactional APIs) plus a **separatel
 [FastAPI: Auth, RBAC, Tenant isolation] --> [PostgreSQL/PostGIS + Object storage]
         | (isolated async / inference boundary)
         v
-[AI service: BHASHINI + vector RAG + classifier] --> [Cited response / routing suggestion]
+[AI service: Gemini speech + vector RAG + classifier] --> [Cited response / routing suggestion]
 ```
 
 ## Key design rules

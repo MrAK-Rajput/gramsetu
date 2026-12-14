@@ -22,10 +22,10 @@ class AiSettings(BaseSettings):
     api_v1_prefix: str = "/v1"
 
     ai_service_api_key: str = "change-me"
-    speech_provider: Literal["local_fallback", "bhashini"] = "local_fallback"
-    bhashini_user_id: str = ""
-    bhashini_api_key: str = ""
-    bhashini_pipeline_url: str = "https://dhruva-api.bhashini.gov.in/services/inference/pipeline"
+    speech_provider: Literal["gemini", "local_fallback"] = "gemini"
+    tts_model_name: str = "gemini-3.8-flash-lite-tts"
+    asr_model_name: str = "gemini-3.5-flash-lite"
+    tts_voice_name: str = "Aoede"
 
     embedding_model: str = "gemini-embedding-001"
     embedding_dimensions: int = 768

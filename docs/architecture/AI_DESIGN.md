@@ -1,7 +1,7 @@
 # AI Design
 
 ## Scope of AI (strict)
-1. Speech: ASR/TTS and translation (BHASHINI and/or quantised on-device Indic models).
+1. Speech: Google Gemini free-tier ASR (`gemini-3.5-flash-lite` audio understanding), TTS (`gemini-3.8-flash-lite-tts`), and translation (`gemini-3.5-flash-lite`), plus quantised on-device Indic speech / local WAV fallback.
 2. Grievance categorisation and duplicate detection.
 3. Retrieval-augmented Q&A over **curated, verified** documents with citations.
 Not allowed: medical diagnosis, chemical/pesticide prescriptions, statutory approvals/eligibility decisions as final, any answer without a source.
@@ -9,9 +9,9 @@ Not allowed: medical diagnosis, chemical/pesticide prescriptions, statutory appr
 ## RAG pipeline (Water & Sanitation default corpus + expandable admin sectors; Hindi + English)
 1. Ingest official PDFs (via `POST /v1/rag/extract-document` / `pymupdf`), URLs, or text circulars into PostgreSQL (`scheme_document` + `scheme_document_chunk`) with publisher, publication date, `verified_at`, `verified_by`, `language`, `sector`, and `content_sha256` checksums. Default bootstrap data remains `data/rag-corpus/water_sanitation_corpus.json`.
 2. Sync verified PostgreSQL chunks into `ai-service` (`POST /v1/rag/ingest`), building a hybrid **FAISS (`IndexFlatIP`, 768d) + `rank-bm25`** index using `google-genai` `gemini-embedding-001` (`RETRIEVAL_DOCUMENT`) or deterministic local fallback (`local-bilingual-h768`), reloading persisted `corpus.faiss` cleanly at startup.
-3. Query: ASR (BHASHINI adapter or interim fallback) → prompt-injection & safety guard (`safety.py`) + bilingual PII scrubbing (`pii/scrubber.py`) → optional BHASHINI NMT dual-language expansion → Reciprocal Rank Fusion (dense + BM25, without exact `token_hits >= 1` barriers) → threshold check → structured JSON grounded synthesis via `google-genai` (`gemini-3.5-flash-lite` free tier, omitting deprecated sampling params) → deterministic post-generation citation & numeric verifier (`grounding_verifier.py`) → translate back → TTS.
+3. Query: ASR (Google Gemini audio adapter or local fallback) → prompt-injection & safety guard (`safety.py`) + bilingual PII scrubbing (`pii/scrubber.py`) → optional Gemini dual-language expansion → Reciprocal Rank Fusion (dense + BM25, without exact `token_hits >= 1` barriers) → threshold check → structured JSON grounded synthesis via `google-genai` (`gemini-3.5-flash-lite` free tier, omitting deprecated sampling params) → deterministic post-generation citation & numeric verifier (`grounding_verifier.py`) → translate back → Gemini TTS (`gemini-3.8-flash-lite-tts`).
 4. Output: grounded claims + verified citations (`doc_id`, `verified_at`, `passage_ref`) + confidence. If grounding confidence or citation verification fails: refuse and show escalation (human official/helpline).
-5. PII scrubbing (Aadhaar, mobile, PAN, voter/ration patterns, bilingual/Hinglish name & address tags) runs before **all** external Gemini LLM, Gemini Embedding, and BHASHINI API calls.
+5. PII scrubbing (Aadhaar, mobile, PAN, voter/ration patterns, bilingual/Hinglish name & address tags) runs before **all** external Google Gemini API calls (LLM, Embeddings, Translation).
 
 ## Grievance classifier, triage agent & auto-forwarding
 Phase 5 deterministic keyword/rule classification and PostGIS spatial checks remain intact so core submission never blocks on AI availability. After idempotent persistence (and asynchronous voice transcription via `voice_worker.py` for pending `audio_asset_id` complaints), `ai-service POST /v1/ai/triage-grievance` runs a bounded multi-stage agent:
@@ -27,4 +27,4 @@ See `OVERVIEW.md`. Voice input is push-to-talk with voice activity detection; cr
 Targets: ≥90% intent/category accuracy on complaint test set; ≥95% factual faithfulness (zero unsupported claims) on golden Q&A. Methods and results in `docs/testing/AI_EVALUATION.md`.
 
 ## Resolved baseline decisions
-Pilot sector (`Water & Sanitation`), languages (`Hindi + English`), speech adapter (`BHASHINI + interim open-source fallback`), LLM (`Gemini API free tier`), vector stores (`pgvector` for grievances + `FAISS` for RAG), embeddings (`Gemini embeddings + TF-IDF/MiniLM fallback`) — recorded in `docs/agent/DECISIONS_PENDING.md` and `ADR-0007`–`ADR-0010`. Classifier model architecture and exact confidence/similarity thresholds will be calibrated during Phase 6 (`T-062`, `T-064`).
+Pilot sector (`Water & Sanitation` default), languages (`Hindi + English`), speech & LLM adapter (`Google Gemini free-tier APIs + local fallback`), vector stores (`pgvector` for grievances + `FAISS+BM25` for RAG), embeddings (`gemini-embedding-001` + local hashed fallback) — recorded in `docs/agent/DECISIONS_PENDING.md` and `ADR-0007`–`ADR-0012`. Classifier model architecture and exact confidence/similarity thresholds are calibrated via `data/golden-sets/` (`AI_EVALUATION.md`).

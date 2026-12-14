@@ -70,7 +70,7 @@ async def translate_text(
     _api_key: Annotated[str, Depends(verify_internal_api_key)],
     provider: Annotated[SpeechProvider, Depends(get_speech_provider)],
 ) -> TranslateResponse:
-    """Scrub PII and translate text via BHASHINI NMT or local fallback."""
+    """Scrub PII and translate text via Google Gemini or clean local fallback."""
     result = await provider.translate(
         text=payload.text,
         source_language=payload.source_language,

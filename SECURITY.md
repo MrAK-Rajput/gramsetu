@@ -4,7 +4,7 @@
 Email the maintainers privately (add contact here before publishing). Do not open a public issue. Expect acknowledgement within 3 working days.
 
 ## Rules for contributors and AI agents
-- Never hardcode or commit secrets, API keys (including BHASHINI), keystores, `.env` files or real citizen data.
+- Never hardcode or commit secrets, API keys (including Gemini / cloud keys), keystores, `.env` files or real citizen data.
 - Never disable authentication, RBAC, tenant isolation, TLS verification or audit logging, even temporarily.
 - Never log PII, voice recordings, PINs, tokens or precise location in plaintext logs.
 - Validate all input with Pydantic/typed models; use parameterised queries only.

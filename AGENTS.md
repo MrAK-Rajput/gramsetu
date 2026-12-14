@@ -3,7 +3,7 @@
 Read this fully before any task. Keep changes small, tested and documented. When docs and your assumptions conflict, **the docs win**; if the docs are wrong or silent, stop and log a question in `docs/agent/DECISIONS_PENDING.md`.
 
 ## Project in one paragraph
-GramSetu is an offline-first, multilingual, voice-assisted civic platform for Gram Panchayats: Android client (Kotlin/Compose, encrypted Room, WorkManager outbox), FastAPI + PostgreSQL/PostGIS backend, isolated Python AI service (BHASHINI + RAG + classifier), and a Next.js admin console. Target: entry-level Android (2–4 GB RAM). See `README.md` and `docs/product/PRD.md`.
+GramSetu is an offline-first, multilingual, voice-assisted civic platform for Gram Panchayats: Android client (Kotlin/Compose, encrypted Room, WorkManager outbox), FastAPI + PostgreSQL/PostGIS backend, isolated Python AI service (Google Gemini speech/LLM/embeddings + RAG + classifier), and a Next.js admin console. Target: entry-level Android (2–4 GB RAM). See `README.md` and `docs/product/PRD.md`.
 
 ## Read order for every session
 1. `docs/agent/PROJECT_STATE.md` — where we are

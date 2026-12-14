@@ -64,7 +64,7 @@ class SynthesizeResponse(BaseModel):
 
 
 class TranscribeRequest(BaseModel):
-    """Base64 audio transcription request for BHASHINI/local fallback."""
+    """Base64 audio transcription request for Google Gemini Audio ASR or local fallback."""
 
     model_config = ConfigDict(extra="forbid")
 
