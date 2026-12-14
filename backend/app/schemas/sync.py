@@ -42,12 +42,16 @@ class GrievanceCreateResponse(BaseModel):
     channel: str
     category: str
     department_id: UUID | None = None
+    assignee_id: UUID | None = None
     description: str
     audio_asset_id: UUID | None = None
     media_asset_ids: list[UUID] = Field(default_factory=list)
     transcript_status: str
     status: str
     priority: str
+    urgency_score: int | None = None
+    sla_due_at: datetime | None = None
+    cluster_id: UUID | None = None
     created_at: datetime
     updated_at: datetime
 

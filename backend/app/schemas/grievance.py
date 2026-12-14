@@ -1,7 +1,7 @@
 """Pydantic schemas for grievance lifecycle, timeline events, public tracking, and admin ops."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -31,12 +31,17 @@ class GrievanceSummaryResponse(BaseModel):
     channel: str
     category: str
     department_id: UUID | None = None
+    assignee_id: UUID | None = None
     description: str
     audio_asset_id: UUID | None = None
     media_asset_ids: list[UUID] = Field(default_factory=list)
     transcript_status: str
     status: str
     priority: str
+    urgency_score: int | None = None
+    sla_due_at: datetime | None = None
+    cluster_id: UUID | None = None
+    ai_triage: dict[str, Any] | None = None
     latitude: float | None = None
     longitude: float | None = None
     created_at: datetime
@@ -110,19 +115,31 @@ class GrievanceFeedbackRequest(BaseModel):
 
 
 class GrievanceAssignRequest(BaseModel):
-    """Official/admin assignment of a grievance to a Panchayat department/priority."""
+    """Official/admin assignment or override of department/assignee/category/priority/status."""
 
     model_config = ConfigDict(extra="forbid")
 
+    category: str | None = Field(default=None, min_length=2, max_length=64)
     department_id: UUID | None = None
     assignee_id: UUID | None = None
     priority: GrievancePriority | None = None
+    sla_due_at: datetime | None = None
+    status: GrievanceStatus | None = None
     note: str | None = Field(default=None, max_length=1000)
 
     @model_validator(mode="after")
     def _require_target(self) -> "GrievanceAssignRequest":
-        if self.department_id is None and self.assignee_id is None and self.priority is None:
-            raise ValueError("Provide department_id, assignee_id, or priority")
+        if (
+            self.category is None
+            and self.department_id is None
+            and self.assignee_id is None
+            and self.priority is None
+            and self.sla_due_at is None
+            and self.status is None
+        ):
+            raise ValueError(
+                "Provide category, department_id, assignee_id, priority, sla_due_at, or status"
+            )
         return self
 
 
@@ -231,3 +248,41 @@ class AdminMetricsResponse(BaseModel):
     pending_corpus_documents: int
     departments: list[DepartmentSummaryItem]
     server_time: datetime
+
+
+class DepartmentCreateRequest(BaseModel):
+    """Admin/official request to create a routing department in the Gram Panchayat."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=2, max_length=120)
+    contact: str = Field(min_length=2, max_length=160)
+
+
+class DepartmentListResponse(BaseModel):
+    """Tenant departments available for grievance routing."""
+
+    items: list[DepartmentSummaryItem]
+
+
+class AssignableUserItem(BaseModel):
+    """Tenant staff member eligible for grievance forwarding (`field_worker` / `official`)."""
+
+    id: UUID
+    username: str
+    role: str
+    active_grievances: int
+
+
+class AssignableUserListResponse(BaseModel):
+    """List of assignable Panchayat staff ordered by lowest active workload."""
+
+    items: list[AssignableUserItem]
+
+
+class SlaBreachCheckResponse(BaseModel):
+    """Summary of SLA breach scan and priority escalations performed."""
+
+    checked_at: datetime
+    breached_count: int
+    escalated_ids: list[UUID]

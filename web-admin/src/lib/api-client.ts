@@ -1,5 +1,7 @@
 import type {
   AdminMetrics,
+  AssignableUserListResponse,
+  DepartmentSummaryItem,
   GrievanceEventListResponse,
   GrievanceListResponse,
   GrievanceSummary,
@@ -8,8 +10,11 @@ import type {
   NoticeListResponse,
   NoticeSummary,
   ProblemDetail,
+  RagSyncStatusResponse,
+  SchemeChunkListResponse,
   SchemeDocumentItem,
   SchemeDocumentListResponse,
+  SlaBreachCheckResponse,
   TenantSummary,
   TokenResponse,
 } from "./types";
@@ -95,7 +100,7 @@ export async function fetchAdminMetrics(token: string): Promise<AdminMetrics> {
 
 export async function fetchGrievances(
   token: string,
-  filters: { status?: string; category?: string } = {},
+  filters: { status?: string; category?: string; sort?: string } = {},
 ): Promise<GrievanceListResponse> {
   const params = new URLSearchParams();
   if (filters.status) {
@@ -103,6 +108,9 @@ export async function fetchGrievances(
   }
   if (filters.category) {
     params.set("category", filters.category);
+  }
+  if (filters.sort) {
+    params.set("sort", filters.sort);
   }
   const qs = params.toString();
   return apiRequest<GrievanceListResponse>(qs ? `/v1/grievances?${qs}` : "/v1/grievances", { token });
@@ -118,12 +126,55 @@ export async function fetchGrievanceEvents(
 export async function assignGrievance(
   token: string,
   grievanceId: string,
-  payload: { department_id?: string | null; priority?: string | null; note?: string | null },
+  payload: {
+    category?: string | null;
+    department_id?: string | null;
+    assignee_id?: string | null;
+    priority?: string | null;
+    status?: string | null;
+    note?: string | null;
+  },
 ): Promise<GrievanceSummary> {
   return apiRequest<GrievanceSummary>(`/v1/admin/grievances/${grievanceId}/assign`, {
     method: "POST",
     token,
     body: payload,
+  });
+}
+
+export async function fetchAssignableUsers(
+  token: string,
+): Promise<AssignableUserListResponse> {
+  return apiRequest<AssignableUserListResponse>("/v1/admin/users/assignable", { token });
+}
+
+export async function createAdminDepartment(
+  token: string,
+  payload: { name: string; contact: string },
+): Promise<DepartmentSummaryItem> {
+  return apiRequest<DepartmentSummaryItem>("/v1/admin/departments", {
+    method: "POST",
+    token,
+    body: payload,
+  });
+}
+
+export async function retriageGrievance(
+  token: string,
+  grievanceId: string,
+): Promise<GrievanceSummary> {
+  return apiRequest<GrievanceSummary>(`/v1/admin/grievances/${grievanceId}/retriage`, {
+    method: "POST",
+    token,
+  });
+}
+
+export async function checkSlaBreaches(
+  token: string,
+): Promise<SlaBreachCheckResponse> {
+  return apiRequest<SlaBreachCheckResponse>("/v1/admin/sla/check-breaches", {
+    method: "POST",
+    token,
   });
 }
 
@@ -200,12 +251,28 @@ export async function createAdminDocument(
     publisher: string;
     language: string;
     sector: string;
+    raw_text?: string | null;
+    pdf_base64?: string | null;
   },
 ): Promise<SchemeDocumentItem> {
   return apiRequest<SchemeDocumentItem>("/v1/admin/documents", {
     method: "POST",
     token,
     body: payload,
+  });
+}
+
+export async function fetchDocumentChunks(
+  token: string,
+  docId: string,
+): Promise<SchemeChunkListResponse> {
+  return apiRequest<SchemeChunkListResponse>(`/v1/admin/documents/${docId}/chunks`, { token });
+}
+
+export async function syncRagIndex(token: string): Promise<RagSyncStatusResponse> {
+  return apiRequest<RagSyncStatusResponse>("/v1/admin/rag/sync", {
+    method: "POST",
+    token,
   });
 }
 

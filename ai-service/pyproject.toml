@@ -7,9 +7,12 @@ requires-python = ">=3.12"
 dependencies = [
     "faiss-cpu>=1.9.0,<2.0.0",
     "fastapi>=0.115.0,<1.0.0",
+    "google-genai>=1.10.0,<2.0.0",
     "httpx>=0.28.1,<1.0.0",
     "numpy>=2.0.0,<3.0.0",
     "pydantic-settings>=2.7.0,<3.0.0",
+    "pymupdf>=1.25.0,<2.0.0",
+    "rank-bm25>=0.2.2,<1.0.0",
     "scikit-learn>=1.6.0,<2.0.0",
     "uvicorn[standard]>=0.34.0,<1.0.0",
 ]
@@ -36,7 +39,7 @@ warn_unused_configs = true
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["faiss.*", "sklearn.*"]
+module = ["faiss.*", "fitz.*", "rank_bm25.*", "sklearn.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

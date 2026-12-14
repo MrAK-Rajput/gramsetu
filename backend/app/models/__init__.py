@@ -2,6 +2,7 @@
 
 from app.models.base import Base
 from app.models.core import (
+    AiFeedbackEvent,
     AuditLog,
     ConsentLog,
     Department,
@@ -18,11 +19,13 @@ from app.models.core import (
     PublicWork,
     ResidentProfile,
     SchemeDocument,
+    SchemeDocumentChunk,
     SyncReceipt,
     User,
 )
 
 __all__ = [
+    "AiFeedbackEvent",
     "AuditLog",
     "Base",
     "ConsentLog",
@@ -40,6 +43,7 @@ __all__ = [
     "PublicWork",
     "ResidentProfile",
     "SchemeDocument",
+    "SchemeDocumentChunk",
     "SyncReceipt",
     "User",
 ]

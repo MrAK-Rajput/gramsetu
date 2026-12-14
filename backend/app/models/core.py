@@ -215,9 +215,7 @@ class DirectoryEntry(Base):
         server_default=func.now(),
     )
 
-    __table_args__ = (
-        Index("ix_directory_entry_location", "location", postgresql_using="gist"),
-    )
+    __table_args__ = (Index("ix_directory_entry_location", "location", postgresql_using="gist"),)
 
 
 class PublicWork(Base):
@@ -291,6 +289,32 @@ class SchemeDocument(Base):
     )
 
 
+class SchemeDocumentChunk(Base):
+    """Normalized, verified RAG text chunks persisted in Postgres as single source of truth."""
+
+    __tablename__ = "scheme_document_chunk"
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
+    doc_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("scheme_document.id", ondelete="CASCADE"), nullable=False
+    )
+    chunk_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    passage_ref: Mapped[str] = mapped_column(String(80), nullable=False)
+    heading: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    content_text: Mapped[str] = mapped_column(Text, nullable=False)
+    content_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    language: Mapped[str] = mapped_column(String(10), nullable=False)
+    sector: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now, server_default=func.now()
+    )
+
+    __table_args__ = (
+        UniqueConstraint("doc_id", "chunk_index", name="uq_scheme_chunk_doc_idx"),
+        Index("ix_scheme_chunk_sector_lang", "sector", "language"),
+    )
+
+
 class Department(Base):
     """Panchayat department routing target."""
 
@@ -306,9 +330,7 @@ class Department(Base):
         DateTime(timezone=True), nullable=False, default=utc_now, server_default=func.now()
     )
 
-    __table_args__ = (
-        UniqueConstraint("tenant_id", "name", name="uq_department_tenant_name"),
-    )
+    __table_args__ = (UniqueConstraint("tenant_id", "name", name="uq_department_tenant_name"),)
 
 
 class Grievance(Base):
@@ -336,6 +358,9 @@ class Grievance(Base):
     department_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True), ForeignKey("department.id", ondelete="SET NULL"), nullable=True
     )
+    assignee_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+    )
     description: Mapped[str] = mapped_column(Text, nullable=False)
     audio_asset_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True), ForeignKey("media_asset.id", ondelete="SET NULL"), nullable=True
@@ -351,6 +376,12 @@ class Grievance(Base):
     )
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="SUBMITTED")
     priority: Mapped[str] = mapped_column(String(32), nullable=False, default="normal")
+    urgency_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    sla_due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    cluster_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("grievance.id", ondelete="SET NULL"), nullable=True
+    )
+    triage_metadata_json: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now, server_default=func.now()
     )
@@ -367,6 +398,8 @@ class Grievance(Base):
         UniqueConstraint("tenant_id", "tracking_id", name="uq_grievance_tenant_tracking_id"),
         Index("ix_grievance_location", "location", postgresql_using="gist"),
         Index("ix_grievance_tenant_status_updated", "tenant_id", "status", "updated_at"),
+        Index("ix_grievance_tenant_priority_sla", "tenant_id", "priority", "sla_due_at"),
+        Index("ix_grievance_tenant_assignee", "tenant_id", "assignee_id", "status"),
     )
 
 
@@ -404,9 +437,16 @@ class GrievanceEmbedding(Base):
     tenant_id: Mapped[UUID] = mapped_column(
         PG_UUID(as_uuid=True), ForeignKey("gram_panchayat.id", ondelete="RESTRICT"), nullable=False
     )
+    embedding_model: Mapped[str] = mapped_column(
+        String(64),
+        nullable=False,
+        default="local-bilingual-h768",
+        server_default="local-bilingual-h768",
+    )
     vector: Mapped[Any] = mapped_column(Vector(768), nullable=False)
 
     __table_args__ = (
+        Index("ix_grievance_embedding_tenant_model", "tenant_id", "embedding_model"),
         Index(
             "ix_grievance_embedding_vector_cosine",
             "vector",
@@ -443,9 +483,7 @@ class InspectionTask(Base):
         server_default=func.now(),
     )
 
-    __table_args__ = (
-        Index("ix_inspection_task_location", "location", postgresql_using="gist"),
-    )
+    __table_args__ = (Index("ix_inspection_task_location", "location", postgresql_using="gist"),)
 
 
 class InspectionReport(Base):
@@ -523,3 +561,29 @@ class AuditLog(Base):
     )
 
     __table_args__ = (Index("ix_audit_log_tenant_created", "tenant_id", "created_at"),)
+
+
+class AiFeedbackEvent(Base):
+    """Anonymized AI override telemetry recorded when officials edit triage/routing."""
+
+    __tablename__ = "ai_feedback_event"
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
+    tenant_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("gram_panchayat.id", ondelete="RESTRICT"), nullable=False
+    )
+    grievance_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("grievance.id", ondelete="SET NULL"), nullable=True
+    )
+    actor_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+    )
+    entity_type: Mapped[str] = mapped_column(String(48), nullable=False)
+    predicted_json: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    corrected_json: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    redacted_text: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now, server_default=func.now()
+    )
+
+    __table_args__ = (Index("ix_ai_feedback_tenant_created", "tenant_id", "created_at"),)

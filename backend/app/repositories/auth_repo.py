@@ -50,9 +50,7 @@ class TenantRepository(Protocol):
 class AuthUserRepository(Protocol):
     """Persistence contract for tenant-scoped user authentication."""
 
-    async def get_by_username(
-        self, tenant_id: UUID, username: str
-    ) -> UserRecord | None: ...
+    async def get_by_username(self, tenant_id: UUID, username: str) -> UserRecord | None: ...
 
     async def get_by_id(self, tenant_id: UUID, user_id: UUID) -> UserRecord | None: ...
 

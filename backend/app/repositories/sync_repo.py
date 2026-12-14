@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.auth.roles import Role
 from app.core.errors import ProblemDetailError
 from app.models.core import (
+    AuditLog,
     ConsentLog,
     Department,
     DirectoryEntry,
@@ -36,11 +37,12 @@ from app.schemas.sync import (
     GrievanceCreateRequest,
     GrievanceCreateResponse,
 )
-from app.services.ai_client import AiClassificationPrediction
+from app.services.ai_client import AiClassificationPrediction, AiTriageResult
 from app.services.classifier_service import (
     classify_grievance_text,
     recommended_department_name,
 )
+from app.services.routing_service import compute_routing_decision
 
 
 def _generate_tracking_id(year: int) -> str:
@@ -100,9 +102,11 @@ class SqlAlchemySyncRepository:
         is_sahayak: bool,
         payload: GrievanceCreateRequest,
         ml_prediction: AiClassificationPrediction | None = None,
+        triage_result: AiTriageResult | None = None,
         embedding_vector: list[float] | None = None,
+        embedding_model: str = "local-bilingual-h768",
     ) -> tuple[GrievanceCreateResponse, bool]:
-        """Create grievance + initial event + sync_receipt atomically, or return replay."""
+        """Create grievance + routing decision + embedding + sync_receipt atomically."""
         async with self._session_factory() as session:
             existing = await self._find_receipt(
                 session, tenant_id=tenant_id, client_uuid=payload.client_uuid
@@ -123,7 +127,11 @@ class SqlAlchemySyncRepository:
             requested_category = payload.category.strip().lower()
             classified = classify_grievance_text(payload.description)
             if requested_category == "auto":
-                if ml_prediction is not None:
+                if triage_result is not None:
+                    resolved_category = triage_result.category
+                    cls_conf = triage_result.confidence
+                    cls_tag = triage_result.triage_provider
+                elif ml_prediction is not None:
                     resolved_category = ml_prediction.category
                     cls_conf = ml_prediction.confidence
                     cls_tag = ml_prediction.classifier_version
@@ -133,8 +141,8 @@ class SqlAlchemySyncRepository:
                     cls_tag = "rule-v1"
             else:
                 resolved_category = payload.category.strip()
-                cls_conf = classified.confidence
-                cls_tag = "explicit"
+                cls_conf = triage_result.confidence if triage_result else classified.confidence
+                cls_tag = triage_result.triage_provider if triage_result else "explicit"
             target_dept_name = recommended_department_name(resolved_category)
             resolved_department_id = await session.scalar(
                 select(Department.id).where(
@@ -151,6 +159,22 @@ class SqlAlchemySyncRepository:
                 else None
             )
 
+            routing = await compute_routing_decision(
+                session,
+                tenant_id=tenant_id,
+                description=payload.description,
+                channel=payload.channel,
+                resolved_category=resolved_category,
+                department_id=resolved_department_id,
+                latitude=payload.latitude,
+                longitude=payload.longitude,
+                triage_result=triage_result,
+                embedding_vector=embedding_vector,
+                embedding_model=embedding_model,
+                now=server_now,
+            )
+            initial_status = "ASSIGNED" if routing.auto_assigned else "SUBMITTED"
+
             grievance = Grievance(
                 id=grievance_id,
                 tracking_id=tracking_id,
@@ -162,32 +186,97 @@ class SqlAlchemySyncRepository:
                 channel=payload.channel,
                 category=resolved_category,
                 department_id=resolved_department_id,
+                assignee_id=routing.assignee_id,
                 description=payload.description.strip(),
                 audio_asset_id=payload.audio_asset_id,
                 media_asset_ids=[str(uid) for uid in payload.media_asset_ids],
                 transcript_status=transcript_status,
                 location=point,
-                status="SUBMITTED",
-                priority="normal",
+                status=initial_status,
+                priority=routing.priority,
+                urgency_score=routing.urgency_score,
+                sla_due_at=routing.sla_due_at,
+                cluster_id=routing.cluster_id,
+                triage_metadata_json=routing.triage_metadata,
                 created_at=server_now,
                 updated_at=server_now,
             )
             event_note = (
                 f"Grievance submitted (auto-classified[{cls_tag}]: {resolved_category}, "
-                f"conf={cls_conf})"
+                f"conf={cls_conf}, priority={routing.priority})"
                 if requested_category == "auto"
-                else "Grievance submitted"
+                else f"Grievance submitted (priority={routing.priority})"
             )
-            initial_event = GrievanceEvent(
-                id=uuid4(),
-                tenant_id=tenant_id,
-                grievance_id=grievance_id,
-                from_status=None,
-                to_status="SUBMITTED",
-                actor_id=actor_id,
-                note=event_note,
-                created_at=server_now,
-            )
+            records_to_add: list[Any] = [
+                grievance,
+                GrievanceEvent(
+                    id=uuid4(),
+                    tenant_id=tenant_id,
+                    grievance_id=grievance_id,
+                    from_status=None,
+                    to_status="SUBMITTED",
+                    actor_id=actor_id,
+                    note=event_note,
+                    created_at=server_now,
+                ),
+            ]
+            if routing.auto_assigned and routing.assignee_id is not None:
+                records_to_add.append(
+                    GrievanceEvent(
+                        id=uuid4(),
+                        tenant_id=tenant_id,
+                        grievance_id=grievance_id,
+                        from_status="SUBMITTED",
+                        to_status="ASSIGNED",
+                        actor_id=actor_id,
+                        note=(
+                            f"AI auto-forwarded to {target_dept_name} "
+                            f"(responder {routing.assignee_id}, priority={routing.priority})"
+                        ),
+                        created_at=server_now,
+                    )
+                )
+                records_to_add.append(
+                    AuditLog(
+                        id=uuid4(),
+                        tenant_id=tenant_id,
+                        actor_id=actor_id,
+                        action="grievance.auto_assign",
+                        entity_type="grievance",
+                        entity_id=grievance_id,
+                        before_json=None,
+                        after_json={
+                            "status": "ASSIGNED",
+                            "department_id": str(resolved_department_id),
+                            "assignee_id": str(routing.assignee_id),
+                            "priority": routing.priority,
+                            "sla_due_at": routing.sla_due_at.isoformat(),
+                        },
+                        created_at=server_now,
+                    )
+                )
+                if routing.priority == "urgent" or routing.cluster_size >= 3:
+                    checklist_items = routing.triage_metadata.get("suggested_checklist", [])
+                    records_to_add.append(
+                        InspectionTask(
+                            id=uuid4(),
+                            tenant_id=tenant_id,
+                            assignee_id=routing.assignee_id,
+                            title=(
+                                f"[{routing.priority.upper()}] Verify {tracking_id} "
+                                f"({resolved_category})"
+                            ),
+                            location=point,
+                            checklist_json={
+                                "steps": checklist_items,
+                                "grievance_id": str(grievance_id),
+                            },
+                            status="assigned",
+                            due_at=routing.sla_due_at,
+                            updated_at=server_now,
+                        )
+                    )
+
             response_model = GrievanceCreateResponse(
                 id=grievance_id,
                 client_uuid=payload.client_uuid,
@@ -199,12 +288,16 @@ class SqlAlchemySyncRepository:
                 channel=payload.channel,
                 category=resolved_category,
                 department_id=resolved_department_id,
+                assignee_id=routing.assignee_id,
                 description=grievance.description,
                 audio_asset_id=payload.audio_asset_id,
                 media_asset_ids=list(payload.media_asset_ids),
                 transcript_status=transcript_status,
-                status="SUBMITTED",
-                priority="normal",
+                status=initial_status,
+                priority=routing.priority,
+                urgency_score=routing.urgency_score,
+                sla_due_at=routing.sla_due_at,
+                cluster_id=routing.cluster_id,
                 created_at=server_now,
                 updated_at=server_now,
             )
@@ -217,13 +310,13 @@ class SqlAlchemySyncRepository:
                 response_json=response_model.model_dump(mode="json"),
                 created_at=server_now,
             )
-
-            records_to_add: list[Any] = [grievance, initial_event, receipt]
+            records_to_add.append(receipt)
             if embedding_vector is not None and len(embedding_vector) == 768:
                 records_to_add.append(
                     GrievanceEmbedding(
                         grievance_id=grievance_id,
                         tenant_id=tenant_id,
+                        embedding_model=embedding_model,
                         vector=embedding_vector,
                     )
                 )
@@ -358,13 +451,17 @@ class SqlAlchemySyncRepository:
         if payload.media_asset_ids:
             unique_ids = list(dict.fromkeys(payload.media_asset_ids))
             found_rows = (
-                await session.execute(
-                    select(MediaAsset.id).where(
-                        MediaAsset.tenant_id == tenant_id,
-                        MediaAsset.id.in_(unique_ids),
+                (
+                    await session.execute(
+                        select(MediaAsset.id).where(
+                            MediaAsset.tenant_id == tenant_id,
+                            MediaAsset.id.in_(unique_ids),
+                        )
                     )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
             if len(found_rows) != len(unique_ids):
                 raise ProblemDetailError(
                     status_code=status.HTTP_404_NOT_FOUND,

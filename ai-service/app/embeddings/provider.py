@@ -1,13 +1,18 @@
-"""Embedding provider generating 768-dim L2-normalized vectors for pgvector and FAISS."""
+"""Embedding provider using google-genai (768d L2-normalized) + PII scrub & local fallback."""
 
+import asyncio
 import hashlib
 import logging
 import re
+import time
+from collections import OrderedDict
 
-import httpx
 import numpy as np
+from google import genai
+from google.genai import types
 
 from app.core.config import AiSettings
+from app.pii.scrubber import scrub_pii
 
 logger = logging.getLogger(__name__)
 
@@ -38,23 +43,70 @@ def _local_hashed_embedding(text: str, dims: int = 768) -> list[float]:
 
 
 class EmbeddingProvider:
-    """Calls Gemini embedding API when LLM_API_KEY is configured, else local 768-d fallback."""
+    """Calls Gemini embedding API (free tier) with PII scrubbing + local 768-d fallback."""
+
+    _MAX_CACHE_ITEMS = 512
+    _CACHE_TTL_SECONDS = 900.0
+    _BATCH_SIZE = 50
 
     def __init__(self, settings: AiSettings) -> None:
         self._settings = settings
+        self._cache: OrderedDict[str, tuple[float, list[float], str]] = OrderedDict()
 
-    async def embed_texts(self, texts: list[str]) -> tuple[list[list[float]], str]:
-        """Return `(vectors, model_name)` of 768-dim normalized vectors."""
+    async def embed_texts(
+        self,
+        texts: list[str],
+        *,
+        task_type: str = "SEMANTIC_SIMILARITY",
+    ) -> tuple[list[list[float]], str]:
+        """Return `(vectors, model_name)` of 768-dim normalized vectors after PII scrubbing."""
+        if not texts:
+            return [], "local-bilingual-h768"
+
         dims = self._settings.embedding_dimensions
-        api_key = self._settings.llm_api_key.strip()
+        api_key = self._settings.effective_llm_api_key
+        scrubbed_texts = [scrub_pii(text).scrubbed_text[:4000] for text in texts]
+
         if api_key:
+            now = time.monotonic()
+            results: list[list[float] | None] = [None] * len(scrubbed_texts)
+            missing_indices: list[int] = []
+            for idx, clean in enumerate(scrubbed_texts):
+                key = self._cache_key(self._settings.embedding_model, task_type, clean)
+                cached = self._cache.get(key)
+                if cached and (now - cached[0]) < self._CACHE_TTL_SECONDS:
+                    self._cache.move_to_end(key)
+                    results[idx] = cached[1]
+                else:
+                    missing_indices.append(idx)
+
+            if not missing_indices:
+                return [vec for vec in results if vec is not None], self._settings.embedding_model
+
             try:
-                vectors = await self._embed_via_gemini(texts, api_key=api_key, dims=dims)
-                return vectors, self._settings.embedding_model
-            except (httpx.HTTPError, ValueError, KeyError) as exc:
+                missing_inputs = [scrubbed_texts[i] for i in missing_indices]
+                fetched = await self._embed_via_gemini(
+                    missing_inputs,
+                    api_key=api_key,
+                    dims=dims,
+                    task_type=task_type,
+                )
+                for idx, vec in zip(missing_indices, fetched, strict=True):
+                    results[idx] = vec
+                    key = self._cache_key(
+                        self._settings.embedding_model, task_type, scrubbed_texts[idx]
+                    )
+                    self._cache[key] = (now, vec, self._settings.embedding_model)
+                    if len(self._cache) > self._MAX_CACHE_ITEMS:
+                        self._cache.popitem(last=False)
+                return [vec for vec in results if vec is not None], self._settings.embedding_model
+            except Exception as exc:  # noqa: BLE001 — fallback keeps offline workflows intact
                 logger.warning("Gemini embeddings unavailable; falling back locally: %s", exc)
 
-        return [_local_hashed_embedding(text, dims=dims) for text in texts], "local-bilingual-h768"
+        return (
+            [_local_hashed_embedding(text, dims=dims) for text in scrubbed_texts],
+            "local-bilingual-h768",
+        )
 
     async def _embed_via_gemini(
         self,
@@ -62,33 +114,62 @@ class EmbeddingProvider:
         *,
         api_key: str,
         dims: int,
+        task_type: str,
     ) -> list[list[float]]:
-        url = (
-            "https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{self._settings.embedding_model}:batchEmbedContents"
-        )
-        requests_body = [
-            {
-                "model": f"models/{self._settings.embedding_model}",
-                "content": {"parts": [{"text": text[:4000]}]},
-                "outputDimensionality": dims,
-            }
-            for text in texts
-        ]
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            resp = await client.post(
-                url,
-                params={"key": api_key},
-                json={"requests": requests_body},
+        client = genai.Client(api_key=api_key)
+        all_vectors: list[list[float]] = []
+        for start in range(0, len(texts), self._BATCH_SIZE):
+            batch = texts[start : start + self._BATCH_SIZE]
+            resp = await self._embed_batch_with_retry(
+                client=client,
+                batch=batch,
+                dims=dims,
+                task_type=task_type,
             )
-            resp.raise_for_status()
-            data = resp.json()
-        raw_embeddings = data["embeddings"]
-        normalized: list[list[float]] = []
-        for item in raw_embeddings:
-            arr = np.asarray(item["values"], dtype=np.float32)
-            norm = float(np.linalg.norm(arr))
-            if norm > 0.0:
-                arr = arr / norm
-            normalized.append([round(float(v), 6) for v in arr.tolist()])
-        return normalized
+            embeddings = resp.embeddings or []
+            if len(embeddings) != len(batch):
+                raise ValueError(
+                    f"Expected {len(batch)} embeddings from Gemini, received {len(embeddings)}"
+                )
+            for item in embeddings:
+                values = item.values or []
+                arr = np.asarray(values, dtype=np.float32)
+                norm = float(np.linalg.norm(arr))
+                if norm > 0.0:
+                    arr = arr / norm
+                all_vectors.append([round(float(v), 6) for v in arr.tolist()])
+        return all_vectors
+
+    async def _embed_batch_with_retry(
+        self,
+        *,
+        client: genai.Client,
+        batch: list[str],
+        dims: int,
+        task_type: str,
+    ) -> types.EmbedContentResponse:
+        config = types.EmbedContentConfig(
+            output_dimensionality=dims,
+            task_type=task_type
+            if self._settings.embedding_model == "gemini-embedding-001"
+            else None,
+        )
+        last_exc: Exception | None = None
+        for attempt in range(self._settings.gemini_max_retries + 1):
+            try:
+                return await client.aio.models.embed_content(
+                    model=self._settings.embedding_model,
+                    contents=batch,
+                    config=config,
+                )
+            except Exception as exc:  # noqa: BLE001
+                last_exc = exc
+                if attempt < self._settings.gemini_max_retries:
+                    await asyncio.sleep(0.4 * (2**attempt))
+        assert last_exc is not None
+        raise last_exc
+
+    @staticmethod
+    def _cache_key(model: str, task_type: str, text: str) -> str:
+        digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+        return f"{model}:{task_type}:{digest}"

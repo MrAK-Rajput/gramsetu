@@ -220,8 +220,7 @@ class HubService:
         )
         if cached is not None and isinstance(cached.payload_json.get("services"), list):
             services = [
-                CharterServiceItem.model_validate(item)
-                for item in cached.payload_json["services"]
+                CharterServiceItem.model_validate(item) for item in cached.payload_json["services"]
             ]
             return CharterResponse(
                 tenant_id=auth.tenant_id,

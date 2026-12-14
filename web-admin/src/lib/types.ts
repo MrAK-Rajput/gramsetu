@@ -78,11 +78,42 @@ export interface GrievanceSummary {
   channel: string;
   category: string;
   department_id: string | null;
+  assignee_id?: string | null;
   description: string;
   status: string;
   priority: string;
+  urgency_score?: number | null;
+  sla_due_at?: string | null;
+  cluster_id?: string | null;
+  ai_triage?: {
+    confidence?: number;
+    triage_provider?: string;
+    safety_flags?: string[];
+    bilingual_summary_en?: string;
+    bilingual_summary_hi?: string;
+    suggested_checklist?: string[];
+    rationale?: string;
+    cluster_size?: number;
+  } | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface AssignableUserItem {
+  id: string;
+  username: string;
+  role: string;
+  active_grievances: number;
+}
+
+export interface AssignableUserListResponse {
+  items: AssignableUserItem[];
+}
+
+export interface SlaBreachCheckResponse {
+  checked_at: string;
+  breached_count: number;
+  escalated_ids: string[];
 }
 
 export interface GrievanceListResponse {
@@ -144,10 +175,32 @@ export interface SchemeDocumentItem {
   language: string;
   sector: string;
   status: "pending" | "verified" | "retired" | "approved" | string;
+  chunk_count?: number;
   updated_at: string;
 }
 
 export interface SchemeDocumentListResponse {
   items: SchemeDocumentItem[];
   server_time: string;
+}
+
+export interface SchemeChunkPreviewItem {
+  chunk_index: number;
+  passage_ref: string;
+  heading: string | null;
+  content_text: string;
+  content_sha256: string;
+}
+
+export interface SchemeChunkListResponse {
+  doc_id: string;
+  items: SchemeChunkPreviewItem[];
+}
+
+export interface RagSyncStatusResponse {
+  synced: boolean;
+  indexed_documents: number;
+  skipped_unverified_documents: number;
+  indexed_chunks: number;
+  embedding_model: string;
 }

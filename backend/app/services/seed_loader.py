@@ -1,5 +1,6 @@
 """Idempotent synthetic seed loader reading bilingual GP datasets from data/seed/."""
 
+import hashlib
 import json
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -23,6 +24,8 @@ from app.models.core import (
     PublicFeedCache,
     PublicWork,
     ResidentProfile,
+    SchemeDocument,
+    SchemeDocumentChunk,
     SyncReceipt,
     User,
 )
@@ -85,9 +88,65 @@ async def seed_database_from_dir(
             "grievances": await _seed_grievances(session, grievances_data, now),
             "inspection_tasks": await _seed_inspection_tasks(session, tasks_data, now),
         }
+        await _seed_default_rag_corpus(session, resolved_dir.parent / "rag-corpus", now)
         await session.commit()
 
     return SeedSummary(**counts)
+
+
+async def _seed_default_rag_corpus(session: AsyncSession, corpus_dir: Path, now: datetime) -> None:
+    """Seed default Water & Sanitation verified corpus documents + chunks into Postgres."""
+    corpus_file = corpus_dir / "water_sanitation_corpus.json"
+    if not corpus_file.is_file():
+        return
+    docs_data = _load_json(corpus_file)
+    documents = docs_data if isinstance(docs_data, list) else docs_data.get("documents", [])
+    for doc in documents:
+        doc_id = UUID(str(doc["doc_id"]))
+        if await session.get(SchemeDocument, doc_id) is not None:
+            continue
+        status_val = str(doc.get("status", "pending")).lower()
+        verified_at = (
+            datetime.fromisoformat(str(doc["verified_at"])) if doc.get("verified_at") else None
+        )
+        pub_at = (
+            datetime.fromisoformat(str(doc["published_at"])) if doc.get("published_at") else None
+        )
+        session.add(
+            SchemeDocument(
+                id=doc_id,
+                title=str(doc["title"])[:240],
+                source_url=str(doc["url"])[:512],
+                publisher=str(doc.get("publisher", "Ministry of Jal Shakti"))[:160],
+                published_at=pub_at,
+                verified_at=verified_at,
+                verified_by=None,
+                language=str(doc.get("language", "en"))[:10],
+                sector=str(doc.get("sector", "water_sanitation"))[:64],
+                status=status_val,
+                updated_at=now,
+            )
+        )
+        await session.flush()
+        for idx, passage in enumerate(doc.get("passages", []), start=1):
+            text = str(passage.get("text", "")).strip()
+            if not text:
+                continue
+            sha = hashlib.sha256(text.encode("utf-8")).hexdigest()
+            session.add(
+                SchemeDocumentChunk(
+                    id=uuid4(),
+                    doc_id=doc_id,
+                    chunk_index=idx,
+                    passage_ref=str(passage.get("passage_ref", f"{doc_id.hex[:8]}-p{idx}"))[:80],
+                    heading=None,
+                    content_text=text,
+                    content_sha256=sha,
+                    language=str(doc.get("language", "en"))[:10],
+                    sector=str(doc.get("sector", "water_sanitation"))[:64],
+                    created_at=now,
+                )
+            )
 
 
 async def _seed_panchayats(session: AsyncSession, rows: list[dict[str, Any]]) -> int:
@@ -169,9 +228,7 @@ async def _seed_users(session: AsyncSession, rows: list[dict[str, Any]]) -> int:
     return inserted
 
 
-async def _seed_notices(
-    session: AsyncSession, rows: list[dict[str, Any]], now: datetime
-) -> int:
+async def _seed_notices(session: AsyncSession, rows: list[dict[str, Any]], now: datetime) -> int:
     inserted = 0
     for row in rows:
         notice_id = UUID(str(row["id"]))
@@ -181,9 +238,7 @@ async def _seed_notices(
         expires_offset = row.get("expires_offset_hours")
         publish_at = now + timedelta(hours=publish_offset)
         expires_at = (
-            now + timedelta(hours=float(expires_offset))
-            if expires_offset is not None
-            else None
+            now + timedelta(hours=float(expires_offset)) if expires_offset is not None else None
         )
         session.add(
             Notice(
@@ -203,9 +258,7 @@ async def _seed_notices(
     return inserted
 
 
-async def _seed_directory(
-    session: AsyncSession, rows: list[dict[str, Any]], now: datetime
-) -> int:
+async def _seed_directory(session: AsyncSession, rows: list[dict[str, Any]], now: datetime) -> int:
     inserted = 0
     for row in rows:
         entry_id = UUID(str(row["id"]))
@@ -232,9 +285,7 @@ async def _seed_directory(
     return inserted
 
 
-async def _seed_works(
-    session: AsyncSession, rows: list[dict[str, Any]], now: datetime
-) -> int:
+async def _seed_works(session: AsyncSession, rows: list[dict[str, Any]], now: datetime) -> int:
     inserted = 0
     for row in rows:
         work_id = UUID(str(row["id"]))
@@ -261,9 +312,7 @@ async def _seed_works(
     return inserted
 
 
-async def _seed_feeds(
-    session: AsyncSession, rows: list[dict[str, Any]], now: datetime
-) -> int:
+async def _seed_feeds(session: AsyncSession, rows: list[dict[str, Any]], now: datetime) -> int:
     inserted = 0
     for row in rows:
         feed_id = UUID(str(row["id"]))
@@ -283,9 +332,7 @@ async def _seed_feeds(
     return inserted
 
 
-async def _seed_grievances(
-    session: AsyncSession, rows: list[dict[str, Any]], now: datetime
-) -> int:
+async def _seed_grievances(session: AsyncSession, rows: list[dict[str, Any]], now: datetime) -> int:
     inserted = 0
     for row in rows:
         g_id = UUID(str(row["id"]))

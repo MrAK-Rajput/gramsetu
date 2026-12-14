@@ -221,9 +221,7 @@ async def test_cross_tenant_idempotency_isolation_and_sahayak_consent(
         username="sahayak_alpha",
         role=Role.SAHAYAK,
     )
-    beta_token, _ = await _register_resident(
-        client, tenant_id=GP_BETA_ID, username="resident_beta"
-    )
+    beta_token, _ = await _register_resident(client, tenant_id=GP_BETA_ID, username="resident_beta")
 
     consent_id = uuid4()
     async with db_session_factory() as session:

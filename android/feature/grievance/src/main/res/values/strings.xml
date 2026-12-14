@@ -6,9 +6,12 @@
     <string name="grievance_guest_blocked">Guest mode is read-only. Please sign in or create a resident profile to submit a complaint. Use the Track tab to look up a Tracking ID.</string>
     <string name="grievance_switch_profile">Switch to Resident Profile</string>
     <string name="grievance_category_label">Category</string>
+    <string name="grievance_cat_auto">Auto (AI Triage)</string>
     <string name="grievance_cat_water">Water</string>
     <string name="grievance_cat_sanitation">Sanitation</string>
     <string name="grievance_cat_roads">Roads</string>
+    <string name="grievance_cat_electricity">Electricity</string>
+    <string name="grievance_cat_health">Health</string>
     <string name="grievance_cat_other">Other</string>
     <string name="grievance_channel_voice">Voice Note / Audio</string>
     <string name="grievance_channel_text">Text</string>

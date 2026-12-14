@@ -44,6 +44,8 @@ class Settings(BaseSettings):
 
     ai_service_url: str = "http://localhost:8001"
     ai_service_api_key: str = "change-me"
+    enable_background_workers: bool = False
+    background_worker_interval_seconds: int = 30
     imd_weather_feed_url: str | None = None
     agmarknet_mandi_feed_url: str | None = None
     public_feed_ttl_seconds: int = 3600

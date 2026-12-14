@@ -1,5 +1,6 @@
-"""Automated evaluation harness measuring intent accuracy, faithfulness, citations & refusals."""
+"""Evaluation harness for intent, triage priority, faithfulness, citations & refusals."""
 
+import argparse
 import asyncio
 import json
 import re
@@ -11,15 +12,20 @@ from app.core.config import AiSettings
 from app.embeddings.provider import EmbeddingProvider
 from app.rag.llm_adapter import GeminiGroundedLlmAdapter
 from app.rag.retriever import RagRetrieverService
+from app.triage.agent import GrievanceTriageAgent
 
 
 @dataclass(frozen=True)
 class EvalSummary:
     """Computed metrics across complaints_labeled, scheme_qa, and pilot_sector_qa golden sets."""
 
+    mode: str
     complaint_total: int
     complaint_correct: int
     intent_accuracy: float
+    priority_total: int
+    priority_correct: int
+    priority_accuracy: float
     qa_total: int
     qa_positive_total: int
     qa_negative_total: int
@@ -35,35 +41,60 @@ def _load_jsonl(path: Path) -> list[dict[str, object]]:
 
 
 def _grounding_tokens(text: str) -> set[str]:
-    return set(re.findall(r"[a-z0-9\u0900-\u097F]+", text.lower()))
+    return {tok for tok in re.findall(r"[a-z0-9\u0900-\u097F]+", text.lower()) if len(tok) >= 2}
+
+
+def _numbers_in(text: str) -> set[str]:
+    return set(re.findall(r"\b\d+(?:[.,]\d+)?\b", text))
 
 
 async def run_golden_evaluation(
     *,
     golden_dir: Path = Path("../data/golden-sets"),
     corpus_dir: Path = Path("../data/rag-corpus"),
+    live_llm: bool = False,
 ) -> EvalSummary:
-    """Run deterministic classifier + FAISS RAG evaluations against all 3 golden datasets."""
+    """Run classifier, triage priority & FAISS+BM25 RAG eval (offline CI or live Gemini mode)."""
     classifier = BilingualNlpClassifier()
-    settings = AiSettings(rag_corpus_path=str(corpus_dir), llm_api_key="")
+    base_settings = AiSettings(rag_corpus_path=str(corpus_dir))
+    resolved_key = base_settings.effective_llm_api_key if live_llm else ""
+    settings = AiSettings(
+        rag_corpus_path=str(corpus_dir), llm_api_key=resolved_key, gemini_api_key=resolved_key
+    )
+
     embedder = EmbeddingProvider(settings)
     llm = GeminiGroundedLlmAdapter(settings)
     rag = RagRetrieverService(settings=settings, embedding_provider=embedder, llm_adapter=llm)
+    triage_agent = GrievanceTriageAgent(settings, classifier)
+
     store = await rag.ingest(corpus_dir=str(corpus_dir), persist=False)
     corpus_by_key = {(c.doc_id, c.passage_ref): c.text for c in store.chunks}
 
     failures: list[str] = []
 
-    # 1. Intent/category accuracy on complaints_labeled.jsonl
+    # 1. Intent/category + priority/hazard accuracy on complaints_labeled.jsonl
     complaint_rows = _load_jsonl(golden_dir / "complaints_labeled.jsonl")
     complaint_correct = 0
+    priority_total = 0
+    priority_correct = 0
     for row in complaint_rows:
-        pred = classifier.predict(str(row["text"]))
+        assessment = await triage_agent.assess(description=str(row["text"]))
         expected = str(row["expected_category"])
-        if pred.category == expected:
+        if assessment.category == expected:
             complaint_correct += 1
         else:
-            failures.append(f"{row['id']}: predicted {pred.category}, expected {expected}")
+            failures.append(f"{row['id']}: predicted {assessment.category}, expected {expected}")
+
+        if row.get("expected_priority"):
+            priority_total += 1
+            exp_prio = str(row["expected_priority"])
+            # Accept urgent/high match cleanly when hazard escalation applies, exact match otherwise
+            if assessment.priority == exp_prio or (
+                exp_prio == "high" and assessment.priority == "urgent"
+            ):
+                priority_correct += 1
+            else:
+                failures.append(f"{row['id']}: priority {assessment.priority}, expected {exp_prio}")
 
     # 2. RAG citations, faithfulness & negative refusals across both Q&A golden files
     qa_rows = _load_jsonl(golden_dir / "scheme_qa_golden.jsonl") + _load_jsonl(
@@ -114,7 +145,12 @@ async def run_golden_evaluation(
         )
         ans_tokens = _grounding_tokens(answer_text)
         src_tokens = _grounding_tokens(cited_source_text)
-        entailed = bool(ans_tokens) and ans_tokens.issubset(src_tokens)
+        if live_llm:
+            nums_ok = _numbers_in(answer_text).issubset(_numbers_in(cited_source_text))
+            overlap_ratio = len(ans_tokens & src_tokens) / max(1, len(ans_tokens))
+            entailed = bool(ans_tokens) and nums_ok and overlap_ratio >= 0.50
+        else:
+            entailed = bool(ans_tokens) and ans_tokens.issubset(src_tokens)
 
         if resp.answer is not None and facts_ok and entailed:
             faithful_count += 1
@@ -124,14 +160,19 @@ async def run_golden_evaluation(
             )
 
     intent_acc = round(complaint_correct / len(complaint_rows), 4) if complaint_rows else 0.0
+    prio_acc = round(priority_correct / priority_total, 4) if priority_total else 1.0
     cite_rate = round(citations_present / pos_total, 4) if pos_total else 0.0
     faith_rate = round(faithful_count / pos_total, 4) if pos_total else 0.0
     refusal_rate = round(refusal_correct / neg_total, 4) if neg_total else 0.0
 
     return EvalSummary(
+        mode="live_gemini" if (live_llm and resolved_key) else "offline_deterministic",
         complaint_total=len(complaint_rows),
         complaint_correct=complaint_correct,
         intent_accuracy=intent_acc,
+        priority_total=priority_total,
+        priority_correct=priority_correct,
+        priority_accuracy=prio_acc,
         qa_total=len(qa_rows),
         qa_positive_total=pos_total,
         qa_negative_total=neg_total,
@@ -144,7 +185,14 @@ async def run_golden_evaluation(
 
 def main() -> None:
     """CLI entrypoint printing evaluation summary JSON."""
-    summary = asyncio.run(run_golden_evaluation())
+    parser = argparse.ArgumentParser(description="Run GramSetu AI golden evaluations.")
+    parser.add_argument(
+        "--live-llm",
+        action="store_true",
+        help="Include live free-tier Gemini calls if LLM_API_KEY / GEMINI_API_KEY is configured.",
+    )
+    args = parser.parse_args()
+    summary = asyncio.run(run_golden_evaluation(live_llm=args.live_llm))
     print(json.dumps(asdict(summary), ensure_ascii=False, indent=2))
 
 

@@ -6,15 +6,19 @@
 3. Retrieval-augmented Q&A over **curated, verified** documents with citations.
 Not allowed: medical diagnosis, chemical/pesticide prescriptions, statutory approvals/eligibility decisions as final, any answer without a source.
 
-## RAG pipeline (pilot sector: Water & Sanitation; MVP languages: Hindi + English)
-1. Ingest official PDFs/pages from `data/rag-corpus/` with metadata (publisher, publication date, verified_at, verified_by, language, sector).
-2. Chunk, embed (Gemini API embeddings with local TF-IDF/`MiniLM` fallback), and store in `FAISS` inside `ai-service` (with verified metadata in PostgreSQL).
-3. Query: ASR (BHASHINI adapter or interim open-source fallback) → (translate if needed) → retrieve top-k from `FAISS` → threshold check → grounded summarisation via Gemini API (free tier) constrained strictly to retrieved passages → translate back → TTS.
-4. Output: answer + citations + verification timestamps + confidence. If retrieval confidence is below threshold or no source: refuse and show escalation (human official/helpline).
-5. PII scrubbing (regex + NER for Indian phone numbers, Aadhaar-like digits, names/addresses) before any external API call (BHASHINI / Gemini).
+## RAG pipeline (Water & Sanitation default corpus + expandable admin sectors; Hindi + English)
+1. Ingest official PDFs (via `POST /v1/rag/extract-document` / `pymupdf`), URLs, or text circulars into PostgreSQL (`scheme_document` + `scheme_document_chunk`) with publisher, publication date, `verified_at`, `verified_by`, `language`, `sector`, and `content_sha256` checksums. Default bootstrap data remains `data/rag-corpus/water_sanitation_corpus.json`.
+2. Sync verified PostgreSQL chunks into `ai-service` (`POST /v1/rag/ingest`), building a hybrid **FAISS (`IndexFlatIP`, 768d) + `rank-bm25`** index using `google-genai` `gemini-embedding-001` (`RETRIEVAL_DOCUMENT`) or deterministic local fallback (`local-bilingual-h768`), reloading persisted `corpus.faiss` cleanly at startup.
+3. Query: ASR (BHASHINI adapter or interim fallback) → prompt-injection & safety guard (`safety.py`) + bilingual PII scrubbing (`pii/scrubber.py`) → optional BHASHINI NMT dual-language expansion → Reciprocal Rank Fusion (dense + BM25, without exact `token_hits >= 1` barriers) → threshold check → structured JSON grounded synthesis via `google-genai` (`gemini-3.5-flash-lite` free tier, omitting deprecated sampling params) → deterministic post-generation citation & numeric verifier (`grounding_verifier.py`) → translate back → TTS.
+4. Output: grounded claims + verified citations (`doc_id`, `verified_at`, `passage_ref`) + confidence. If grounding confidence or citation verification fails: refuse and show escalation (human official/helpline).
+5. PII scrubbing (Aadhaar, mobile, PAN, voter/ration patterns, bilingual/Hinglish name & address tags) runs before **all** external Gemini LLM, Gemini Embedding, and BHASHINI API calls.
 
-## Grievance classifier & duplicate detection
-Phase 5 starts with deterministic keyword/rule classification and PostGIS radius + time-window candidate filtering so core grievances never depend on AI availability. Phase 6 wires the NLP text classifier and `pgvector` cosine-similarity embeddings (`grievance_embedding`) for duplicate detection against nearby open grievances (falling back to text-only cosine similarity when optional GPS is omitted).
+## Grievance classifier, triage agent & auto-forwarding
+Phase 5 deterministic keyword/rule classification and PostGIS spatial checks remain intact so core submission never blocks on AI availability. After idempotent persistence (and asynchronous voice transcription via `voice_worker.py` for pending `audio_asset_id` complaints), `ai-service POST /v1/ai/triage-grievance` runs a bounded multi-stage agent:
+1. Deterministic life-safety/hazard pre-screen (`urgent` override for live wires, water contamination outbreaks, structural collapse).
+2. Expanded bilingual + Hinglish classifier (`data/classifier/complaints_train.jsonl`, scikit-learn TF-IDF + calibrated `LogisticRegression`).
+3. Conditional free-tier `gemini-3.5-flash-lite` structured JSON triage (`TriageResult` via `google-genai`) when ML confidence `< 0.78` or multi-issue cues appear.
+Backend `routing_service.py` pairs triage output with `grievance_embedding` (`embedding_model`-matched `pgvector` cosine >= `0.86` + PostGIS 500m clustering), assigns `department_id`, least-loaded `FIELD_WORKER` `assignee_id`, `priority`, and `sla_due_at` when confidence `>= 0.80` (`SUBMITTED -> ASSIGNED`), creates urgent/clustered `InspectionTask`s, and captures official overrides in `ai_feedback_event`.
 
 ## Hardware tiering
 See `OVERVIEW.md`. Voice input is push-to-talk with voice activity detection; critical inputs use constrained vocabularies; mandatory audio/text read-back before submission.

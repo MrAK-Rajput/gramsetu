@@ -25,7 +25,11 @@ from app.schemas.sync import (
     SyncBatchResponse,
     SyncBatchResultItem,
 )
-from app.services.ai_client import AiClassificationPrediction, AiServiceClient
+from app.services.ai_client import (
+    AiClassificationPrediction,
+    AiServiceClient,
+    AiTriageResult,
+)
 
 PUBLIC_DELTA_RESOURCES: frozenset[str] = frozenset(
     {"notices", "directory", "works", "schemes", "feeds"}
@@ -93,16 +97,30 @@ class SyncService:
 
     async def _enrich_with_ai(
         self, payload: GrievanceCreateRequest
-    ) -> tuple[AiClassificationPrediction | None, list[float] | None]:
+    ) -> tuple[
+        AiClassificationPrediction | None,
+        AiTriageResult | None,
+        list[float] | None,
+        str,
+    ]:
         if self._ai_client is None:
-            return None, None
+            return None, None, None, "local-bilingual-h768"
+
+        triage_res = await self._ai_client.triage_grievance(
+            payload.description,
+            channel=payload.channel,
+        )
         ml_pred = (
             await self._ai_client.classify_grievance(payload.description)
-            if payload.category.strip().lower() == "auto"
+            if triage_res is None and payload.category.strip().lower() == "auto"
             else None
         )
-        embedding_vec = await self._ai_client.embed_text(payload.description)
-        return ml_pred, embedding_vec
+        emb_pair = await self._ai_client.embed_text_with_model(payload.description)
+        if emb_pair is not None:
+            embedding_vec, embedding_model = emb_pair
+        else:
+            embedding_vec, embedding_model = None, "local-bilingual-h768"
+        return ml_pred, triage_res, embedding_vec, embedding_model
 
     async def submit_grievance(
         self,
@@ -126,14 +144,16 @@ class SyncService:
                 detail="Idempotency-Key header must match payload client_uuid.",
                 error_type="https://gramsetu.local/problems/idempotency-key-mismatch",
             )
-        ml_pred, embedding_vec = await self._enrich_with_ai(payload)
+        ml_pred, triage_res, embedding_vec, embedding_model = await self._enrich_with_ai(payload)
         return await self._sync_repo.create_grievance_idempotent(
             tenant_id=auth.tenant_id,
             actor_id=auth.user_id,
             is_sahayak=auth.role == Role.SAHAYAK,
             payload=payload,
             ml_prediction=ml_pred,
+            triage_result=triage_res,
             embedding_vector=embedding_vec,
+            embedding_model=embedding_model,
         )
 
     async def process_batch(
@@ -170,14 +190,18 @@ class SyncService:
                         error_type="https://gramsetu.local/problems/forbidden-role",
                     )
                 grievance_req = self._parse_grievance_item(item.client_uuid, item.payload)
-                ml_pred, embedding_vec = await self._enrich_with_ai(grievance_req)
+                ml_pred, triage_res, embedding_vec, embedding_model = await self._enrich_with_ai(
+                    grievance_req
+                )
                 created, replayed = await self._sync_repo.create_grievance_idempotent(
                     tenant_id=auth.tenant_id,
                     actor_id=auth.user_id,
                     is_sahayak=auth.role == Role.SAHAYAK,
                     payload=grievance_req,
                     ml_prediction=ml_pred,
+                    triage_result=triage_res,
                     embedding_vector=embedding_vec,
+                    embedding_model=embedding_model,
                 )
                 results.append(
                     SyncBatchResultItem(
@@ -329,9 +353,7 @@ class SyncService:
             cursor_id=cursor_id,
             limit=limit,
         )
-        next_cursor = (
-            encode_delta_cursor(items[-1].updated_at, items[-1].id) if items else cursor
-        )
+        next_cursor = encode_delta_cursor(items[-1].updated_at, items[-1].id) if items else cursor
         return DeltaChangesResponse(
             resource=resource,
             cursor=next_cursor,

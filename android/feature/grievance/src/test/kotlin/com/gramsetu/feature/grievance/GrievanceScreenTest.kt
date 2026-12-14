@@ -164,6 +164,38 @@ class GrievanceScreenTest {
         composeRule.onNodeWithText("SUBMITTED", substring = true).performScrollTo().assertIsDisplayed()
     }
 
+    @Test
+    fun `auto and electricity category chips are selectable for smart AI triage`() {
+        var selectedCat = "water"
+        val state =
+            mutableStateOf(
+                GrievanceUiState(
+                    language = LanguageCode.ENGLISH,
+                    sessionMode = SessionMode.Resident(sampleProfile()),
+                    category = "water",
+                ),
+            )
+        composeRule.setContent {
+            GramSetuTheme {
+                GrievanceScreen(
+                    state = state.value,
+                    actions =
+                        noopActions().copy(
+                            onSelectCategory = { cat ->
+                                selectedCat = cat
+                                state.value = state.value.copy(category = cat)
+                            },
+                        ),
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("grievance_cat_auto").performScrollTo().performClick()
+        assertTrue(selectedCat == "auto")
+        composeRule.onNodeWithTag("grievance_cat_electricity").performScrollTo().performClick()
+        assertTrue(selectedCat == "electricity")
+    }
+
     private fun sampleProfile() =
         UserProfile(
             id = "res-1",

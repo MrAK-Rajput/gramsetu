@@ -1,20 +1,31 @@
-"""Verified corpus ingest and FAISS IndexFlatIP builder."""
+"""Verified-only FAISS + BM25 RAG corpus ingestion from Postgres payloads or local JSON files."""
 
 import json
+import re
+import unicodedata
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
 import faiss
 import numpy as np
+from rank_bm25 import BM25Okapi
 
 from app.core.config import AiSettings
 from app.embeddings.provider import EmbeddingProvider
 
+_TOKEN_RE = re.compile(r"[a-z0-9\u0900-\u097F]+")
+
+
+def tokenize_for_bm25(text: str) -> list[str]:
+    """Tokenize NFC-normalized bilingual Hindi/English text cleanly for BM25."""
+    normalized = unicodedata.normalize("NFC", text).lower()
+    return _TOKEN_RE.findall(normalized)
+
 
 @dataclass(frozen=True)
 class IndexedChunk:
-    """Verified corpus passage indexed into FAISS."""
+    """Single verified chunk stored alongside its FAISS vector & BM25 entry."""
 
     doc_id: str
     title: str
@@ -29,96 +40,152 @@ class IndexedChunk:
 
 
 @dataclass
-class LoadedFaissStore:
-    """In-memory FAISS IndexFlatIP index paired with verified passage metadata."""
+class IngestedStore:
+    """Loaded FAISS + BM25 hybrid index and verified chunk metadata."""
 
-    index: Any
+    index: faiss.Index
+    bm25: BM25Okapi | None
     chunks: list[IndexedChunk]
-    embedding_model: str
     indexed_documents: int
     skipped_unverified_documents: int
+    embedding_model: str
     index_path: str
 
 
-async def build_faiss_store(
+def _build_bm25(chunks: list[IndexedChunk]) -> BM25Okapi | None:
+    if not chunks:
+        return None
+    tokenized = [tokenize_for_bm25(f"{c.title} {c.sector} {c.text}") for c in chunks]
+    return BM25Okapi(tokenized)
+
+
+def load_verified_chunks_from_dir(corpus_dir: Path) -> tuple[list[IndexedChunk], int, int]:
+    """Load verified passages from `*.json` corpus files, rejecting unverified entries."""
+    chunks: list[IndexedChunk] = []
+    indexed_docs = 0
+    skipped_docs = 0
+    if not corpus_dir.exists():
+        return chunks, indexed_docs, skipped_docs
+
+    for json_path in sorted(corpus_dir.glob("*.json")):
+        payload = json.loads(json_path.read_text(encoding="utf-8"))
+        documents = payload if isinstance(payload, list) else payload.get("documents", [])
+        for doc in documents:
+            status = str(doc.get("status", "")).lower()
+            verified_at = doc.get("verified_at")
+            if status != "verified" or not verified_at:
+                skipped_docs += 1
+                continue
+            indexed_docs += 1
+            passages = doc.get("passages", [])
+            for passage in passages:
+                text = unicodedata.normalize("NFC", str(passage.get("text", ""))).strip()
+                if not text:
+                    continue
+                chunks.append(
+                    IndexedChunk(
+                        doc_id=str(doc["doc_id"]),
+                        title=str(doc["title"]),
+                        url=str(doc["url"]),
+                        published_at=doc.get("published_at"),
+                        verified_at=str(verified_at),
+                        verified_by=str(doc.get("verified_by", "verifier")),
+                        language=str(doc.get("language", "en")),
+                        sector=str(doc.get("sector", "Water & Sanitation")),
+                        passage_ref=str(passage["passage_ref"]),
+                        text=text,
+                    )
+                )
+    return chunks, indexed_docs, skipped_docs
+
+
+def try_load_persisted_store(settings: AiSettings) -> IngestedStore | None:
+    """Reload persisted `corpus.faiss` + `chunks.json` if present and dimensionally valid."""
+    out_dir = Path(settings.faiss_index_path)
+    faiss_file = out_dir / "corpus.faiss"
+    chunks_file = out_dir / "chunks.json"
+    if not (faiss_file.exists() and chunks_file.exists()):
+        return None
+    try:
+        raw_meta: dict[str, Any] = json.loads(chunks_file.read_text(encoding="utf-8"))
+        raw_chunks = raw_meta.get("chunks", [])
+        chunks = [IndexedChunk(**item) for item in raw_chunks]
+        index = faiss.read_index(str(faiss_file))
+        if index.d != settings.embedding_dimensions or index.ntotal != len(chunks):
+            return None
+        return IngestedStore(
+            index=index,
+            bm25=_build_bm25(chunks),
+            chunks=chunks,
+            indexed_documents=int(
+                raw_meta.get("indexed_documents", len({c.doc_id for c in chunks}))
+            ),
+            skipped_unverified_documents=int(raw_meta.get("skipped_unverified_documents", 0)),
+            embedding_model=str(raw_meta.get("embedding_model", "local-bilingual-h768")),
+            index_path=str(faiss_file),
+        )
+    except Exception:  # noqa: BLE001 — rebuild cleanly if persisted artifacts are corrupted/stale
+        return None
+
+
+async def build_and_persist_faiss_index(
     *,
     settings: AiSettings,
     embedding_provider: EmbeddingProvider,
     corpus_dir: str | None = None,
+    verified_chunks: list[IndexedChunk] | None = None,
+    skipped_unverified_documents: int = 0,
     persist: bool = True,
-) -> LoadedFaissStore:
-    """Ingest verified corpus documents only, embed chunks, and build FAISS IndexFlatIP."""
-    resolved_corpus = Path(corpus_dir or settings.rag_corpus_path)
-    chunks: list[IndexedChunk] = []
-    verified_doc_count = 0
-    skipped_count = 0
-
-    if resolved_corpus.exists():
-        for json_file in sorted(resolved_corpus.glob("*.json")):
-            raw_docs = json.loads(json_file.read_text(encoding="utf-8"))
-            if not isinstance(raw_docs, list):
-                continue
-            for doc in raw_docs:
-                if not isinstance(doc, dict):
-                    continue
-                status = str(doc.get("status", "")).strip().lower()
-                verified_at = doc.get("verified_at")
-                if status != "verified" or not verified_at:
-                    skipped_count += 1
-                    continue
-                verified_doc_count += 1
-                passages = doc.get("passages", [])
-                if not isinstance(passages, list):
-                    continue
-                for idx, passage in enumerate(passages, start=1):
-                    if not isinstance(passage, dict):
-                        continue
-                    text = str(passage.get("text", "")).strip()
-                    if not text:
-                        continue
-                    chunks.append(
-                        IndexedChunk(
-                            doc_id=str(doc["doc_id"]),
-                            title=str(doc["title"]),
-                            url=str(doc["url"]),
-                            published_at=(
-                                str(doc["published_at"]) if doc.get("published_at") else None
-                            ),
-                            verified_at=str(verified_at),
-                            verified_by=str(doc.get("verified_by", "verifier")),
-                            language=str(doc.get("language", "en")),
-                            sector=str(doc.get("sector", "Water & Sanitation")),
-                            passage_ref=str(passage.get("passage_ref") or f"chunk-{idx}"),
-                            text=text,
-                        )
-                    )
+) -> IngestedStore:
+    """Embed verified passages (from DB payload or corpus JSON), build FAISS+BM25, and persist."""
+    if verified_chunks is not None:
+        chunks = [chunk for chunk in verified_chunks if chunk.verified_at and chunk.text.strip()]
+        indexed_docs = len({c.doc_id for c in chunks})
+        skipped_docs = skipped_unverified_documents
+    else:
+        resolved_corpus = Path(corpus_dir or settings.rag_corpus_path)
+        chunks, indexed_docs, skipped_docs = load_verified_chunks_from_dir(resolved_corpus)
 
     dims = settings.embedding_dimensions
     index = faiss.IndexFlatIP(dims)
-    model_name = "local-bilingual-h768"
+    embedding_model = "none"
 
     if chunks:
-        texts = [f"{c.title}. {c.text}" for c in chunks]
-        vectors, model_name = await embedding_provider.embed_texts(texts)
+        texts_to_embed = [f"{c.title} | {c.sector} | {c.text}" for c in chunks]
+        vectors, embedding_model = await embedding_provider.embed_texts(
+            texts_to_embed,
+            task_type="RETRIEVAL_DOCUMENT",
+        )
         matrix = np.asarray(vectors, dtype=np.float32)
-        faiss.normalize_L2(matrix)
-        index.add(matrix)
+        if matrix.ndim == 2 and matrix.shape[0] > 0:
+            index.add(matrix)
 
-    index_dir = Path(settings.faiss_index_path)
+    out_dir = Path(settings.faiss_index_path)
+    faiss_file = out_dir / "corpus.faiss"
+    chunks_file = out_dir / "chunks.json"
     if persist:
-        index_dir.mkdir(parents=True, exist_ok=True)
-        faiss.write_index(index, str(index_dir / "corpus.faiss"))
-        meta_path = index_dir / "chunks.json"
-        meta_path.write_text(
-            json.dumps([asdict(c) for c in chunks], ensure_ascii=False, indent=2),
+        out_dir.mkdir(parents=True, exist_ok=True)
+        faiss.write_index(index, str(faiss_file))
+        chunks_file.write_text(
+            json.dumps(
+                {
+                    "indexed_documents": indexed_docs,
+                    "skipped_unverified_documents": skipped_docs,
+                    "embedding_model": embedding_model,
+                    "chunks": [asdict(chunk) for chunk in chunks],
+                },
+                ensure_ascii=False,
+                indent=2,
+            ),
             encoding="utf-8",
         )
 
-    return LoadedFaissStore(
+    return IngestedStore(
         index=index,
+        bm25=_build_bm25(chunks),
         chunks=chunks,
-        embedding_model=model_name,
-        indexed_documents=verified_doc_count,
-        skipped_unverified_documents=skipped_count,
-        index_path=str(index_dir),
+        indexed_documents=indexed_docs,
+        skipped_unverified_documents=skipped_docs,
+        embedding_model=embedding_model,
+        index_path=str(faiss_file),
     )

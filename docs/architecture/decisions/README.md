@@ -13,3 +13,5 @@ Status flow: Proposed → Accepted (human) → Superseded/Deprecated. Use `ADR-T
 | 0008 | Resident authentication, shared-device PINs, guest mode, and RBAC | Proposed |
 | 0009 | Android client tech stack, module structure, and MapLibre tiles | Proposed |
 | 0010 | AI service architecture, RAG stores, embeddings, speech adapters, and phase ordering | Proposed |
+| 0011 | Grievance media attachments and live auth/sync wiring | Accepted |
+| 0012 | Agentic grievance triage, SLA auto-forwarding, free-tier Gemini SDK, and Postgres-synced RAG | Accepted |

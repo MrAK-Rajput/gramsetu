@@ -59,10 +59,11 @@ async def db_session_factory(
         async with manager.session_factory() as session:
             await session.execute(
                 text(
-                    "TRUNCATE TABLE audit_log, sync_receipt, inspection_report, inspection_task, "
-                    "grievance_embedding, grievance_event, grievance, department, "
-                    "scheme_document, public_feed_cache, public_work, directory_entry, "
-                    "notice, media_asset, consent_log, resident_profile, \"user\", "
+                    "TRUNCATE TABLE audit_log, ai_feedback_event, sync_receipt, "
+                    "inspection_report, inspection_task, grievance_embedding, grievance_event, "
+                    "grievance, department, scheme_document_chunk, scheme_document, "
+                    "public_feed_cache, public_work, directory_entry, "
+                    'notice, media_asset, consent_log, resident_profile, "user", '
                     "gram_panchayat CASCADE"
                 )
             )

@@ -18,7 +18,7 @@ class AiSettings(BaseSettings):
 
     app_env: Literal["development", "staging", "production"] = "development"
     app_name: str = "GramSetu AI Service"
-    app_version: str = "0.1.0"
+    app_version: str = "0.2.0"
     api_v1_prefix: str = "/v1"
 
     ai_service_api_key: str = "change-me"
@@ -31,9 +31,22 @@ class AiSettings(BaseSettings):
     embedding_dimensions: int = 768
     faiss_index_path: str = "../data/faiss_index"
     rag_corpus_path: str = "../data/rag-corpus"
+    classifier_train_path: str = "../data/classifier/complaints_train.jsonl"
+
     llm_provider: Literal["gemini", "extractive_fallback"] = "gemini"
     llm_api_key: str = ""
-    llm_model_name: str = "gemini-2.0-flash"
+    gemini_api_key: str = ""
+    llm_model_name: str = "gemini-3.5-flash-lite"
+    triage_model_name: str = "gemini-3.5-flash-lite"
+
+    rag_cache_ttl_seconds: int = 300
+    gemini_max_retries: int = 2
+    triage_llm_confidence_threshold: float = 0.78
+
+    @property
+    def effective_llm_api_key(self) -> str:
+        """Resolve free-tier Gemini API key from LLM_API_KEY or GEMINI_API_KEY."""
+        return self.llm_api_key.strip() or self.gemini_api_key.strip()
 
     @model_validator(mode="after")
     def validate_non_dev_secret(self) -> "AiSettings":

@@ -6,9 +6,12 @@
     <string name="grievance_guest_blocked">अतिथि मोड केवल पढ़ने के लिए है। शिकायत दर्ज करने के लिए कृपया अपनी प्रोफ़ाइल खोलें। आप स्थिति टैब में ट्रैकिंग आईडी देख सकते हैं।</string>
     <string name="grievance_switch_profile">निवासी प्रोफ़ाइल चुनें</string>
     <string name="grievance_category_label">श्रेणी</string>
+    <string name="grievance_cat_auto">स्वतः (AI चुनें)</string>
     <string name="grievance_cat_water">पेयजल</string>
     <string name="grievance_cat_sanitation">स्वच्छता</string>
     <string name="grievance_cat_roads">सड़क / नाली</string>
+    <string name="grievance_cat_electricity">बिजली</string>
+    <string name="grievance_cat_health">स्वास्थ्य</string>
     <string name="grievance_cat_other">अन्य</string>
     <string name="grievance_channel_voice">आवाज़ / ऑडियो</string>
     <string name="grievance_channel_text">लिखकर</string>

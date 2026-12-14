@@ -206,9 +206,7 @@ async def test_notices_rbac_audit_expiry_and_archive_tombstones(
         await session.commit()
 
     # Guest lists only non-expired Alpha notice
-    list_resp = await client.get(
-        "/v1/notices", headers={"Authorization": f"Bearer {guest_token}"}
-    )
+    list_resp = await client.get("/v1/notices", headers={"Authorization": f"Bearer {guest_token}"})
     assert list_resp.status_code == 200
     assert [n["id"] for n in list_resp.json()["items"]] == [str(notice_id)]
 
@@ -330,9 +328,7 @@ async def test_server_tts_hook_synthesizes_to_minio_and_degrades_gracefully(
                 async with db_session_factory() as session:
                     asset = (
                         await session.execute(
-                            select(MediaAsset).where(
-                                MediaAsset.id == UUID(body["audio_asset_id"])
-                            )
+                            select(MediaAsset).where(MediaAsset.id == UUID(body["audio_asset_id"]))
                         )
                     ).scalar_one()
                     assert asset.mime == "audio/wav"

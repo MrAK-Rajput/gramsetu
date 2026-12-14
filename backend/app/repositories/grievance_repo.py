@@ -7,13 +7,14 @@ from uuid import UUID, uuid4
 
 from fastapi import status
 from geoalchemy2 import Geometry
-from sqlalchemy import cast, func, literal_column, or_, select
+from sqlalchemy import and_, case, cast, func, literal_column, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.auth.roles import OFFICIAL_ROLES, Role
 from app.core.errors import ProblemDetailError
 from app.models.core import (
+    AiFeedbackEvent,
     AuditLog,
     Department,
     Grievance,
@@ -26,6 +27,10 @@ from app.models.core import (
 )
 from app.schemas.grievance import (
     AdminMetricsResponse,
+    AssignableUserItem,
+    AssignableUserListResponse,
+    DepartmentCreateRequest,
+    DepartmentListResponse,
     DepartmentSummaryItem,
     DuplicateCandidateItem,
     DuplicateCheckRequest,
@@ -40,7 +45,11 @@ from app.schemas.grievance import (
     GrievanceVerifyRequest,
     PublicGrievanceTrackingResponse,
     PublicTrackingEventResponse,
+    SlaBreachCheckResponse,
 )
+from app.services.ai_client import AiTriageResult
+from app.services.classifier_service import recommended_department_name
+from app.services.routing_service import SLA_HOURS_BY_PRIORITY, compute_routing_decision
 
 ALLOWED_STATUS_TRANSITIONS: dict[str, frozenset[str]] = {
     "SUBMITTED": frozenset({"ASSIGNED", "IN_PROGRESS"}),
@@ -57,9 +66,12 @@ def _snapshot(grievance: Grievance) -> dict[str, Any]:
         "id": str(grievance.id),
         "tracking_id": grievance.tracking_id,
         "tenant_id": str(grievance.tenant_id),
+        "category": grievance.category,
         "department_id": str(grievance.department_id) if grievance.department_id else None,
+        "assignee_id": str(grievance.assignee_id) if grievance.assignee_id else None,
         "status": grievance.status,
         "priority": grievance.priority,
+        "sla_due_at": grievance.sla_due_at.isoformat() if grievance.sla_due_at else None,
     }
 
 
@@ -79,12 +91,17 @@ def _to_summary(
         channel=grievance.channel,
         category=grievance.category,
         department_id=grievance.department_id,
+        assignee_id=grievance.assignee_id,
         description=grievance.description,
         audio_asset_id=grievance.audio_asset_id,
         media_asset_ids=[UUID(raw) for raw in grievance.media_asset_ids],
         transcript_status=grievance.transcript_status,
         status=grievance.status,
         priority=grievance.priority,
+        urgency_score=grievance.urgency_score,
+        sla_due_at=grievance.sla_due_at,
+        cluster_id=grievance.cluster_id,
+        ai_triage=grievance.triage_metadata_json,
         latitude=lat,
         longitude=lon,
         created_at=grievance.created_at,
@@ -172,9 +189,7 @@ class SqlAlchemyGrievanceRepository:
         now = datetime.now(UTC)
         async with self._session_factory() as session:
             grievances = (
-                await session.scalars(
-                    select(Grievance).where(Grievance.tenant_id == tenant_id)
-                )
+                await session.scalars(select(Grievance).where(Grievance.tenant_id == tenant_id))
             ).all()
             by_status: dict[str, int] = {}
             by_category: dict[str, int] = {}
@@ -214,9 +229,7 @@ class SqlAlchemyGrievanceRepository:
             )
             pending_docs = (
                 await session.scalar(
-                    select(func.count(SchemeDocument.id)).where(
-                        SchemeDocument.status == "pending"
-                    )
+                    select(func.count(SchemeDocument.id)).where(SchemeDocument.status == "pending")
                 )
                 or 0
             )
@@ -250,6 +263,7 @@ class SqlAlchemyGrievanceRepository:
         tenant_id: UUID,
         payload: DuplicateCheckRequest,
         query_vector: list[float] | None = None,
+        query_model: str | None = None,
     ) -> DuplicateCheckResponse:
         """Find nearby/similar open grievances via PostGIS ST_DWithin + pgvector + text."""
         cutoff = datetime.now(UTC) - timedelta(days=payload.window_days)
@@ -265,6 +279,14 @@ class SqlAlchemyGrievanceRepository:
             if query_vector is not None
             else literal_column("NULL")
         )
+        emb_join_cond = (
+            and_(
+                GrievanceEmbedding.grievance_id == Grievance.id,
+                GrievanceEmbedding.embedding_model == query_model,
+            )
+            if query_model
+            else (GrievanceEmbedding.grievance_id == Grievance.id)
+        )
 
         async with self._session_factory() as session:
             if has_gps:
@@ -274,9 +296,7 @@ class SqlAlchemyGrievanceRepository:
                 dist_expr = func.ST_Distance(Grievance.location, center)
                 stmt = select(Grievance, dist_expr, cos_expr)
                 if query_vector is not None:
-                    stmt = stmt.outerjoin(
-                        GrievanceEmbedding, GrievanceEmbedding.grievance_id == Grievance.id
-                    )
+                    stmt = stmt.outerjoin(GrievanceEmbedding, emb_join_cond)
                 stmt = stmt.where(
                     Grievance.tenant_id == tenant_id,
                     Grievance.status != "VERIFIED_CLOSED",
@@ -331,9 +351,7 @@ class SqlAlchemyGrievanceRepository:
 
             text_stmt = select(Grievance, cos_expr)
             if query_vector is not None:
-                text_stmt = text_stmt.outerjoin(
-                    GrievanceEmbedding, GrievanceEmbedding.grievance_id == Grievance.id
-                )
+                text_stmt = text_stmt.outerjoin(GrievanceEmbedding, emb_join_cond)
             text_stmt = text_stmt.where(
                 Grievance.tenant_id == tenant_id,
                 Grievance.status != "VERIFIED_CLOSED",
@@ -390,6 +408,7 @@ class SqlAlchemyGrievanceRepository:
         role: Role,
         status_filter: str | None = None,
         category: str | None = None,
+        sort: str = "priority_sla",
     ) -> list[GrievanceSummaryResponse]:
         """List grievances scoped strictly to tenant and caller RBAC visibility."""
         async with self._session_factory() as session:
@@ -409,7 +428,21 @@ class SqlAlchemyGrievanceRepository:
             if category is not None:
                 stmt = stmt.where(Grievance.category == category.strip().lower())
 
-            stmt = stmt.order_by(Grievance.created_at.desc())
+            if sort == "priority_sla":
+                priority_rank = case(
+                    (Grievance.priority == "urgent", 4),
+                    (Grievance.priority == "high", 3),
+                    (Grievance.priority == "normal", 2),
+                    else_=1,
+                )
+                stmt = stmt.order_by(
+                    priority_rank.desc(),
+                    Grievance.urgency_score.desc().nullslast(),
+                    Grievance.sla_due_at.asc().nullslast(),
+                    Grievance.created_at.desc(),
+                )
+            else:
+                stmt = stmt.order_by(Grievance.created_at.desc())
             rows = (await session.execute(stmt)).all()
             return [
                 _to_summary(
@@ -678,12 +711,16 @@ class SqlAlchemyGrievanceRepository:
         grievance_id: UUID,
         payload: GrievanceAssignRequest,
     ) -> GrievanceSummaryResponse:
-        """Assign grievance department/assignee/priority and record event + audit_log."""
+        """Assign/override grievance forwarding, category, priority, SLA & status + audit_log."""
         async with self._session_factory() as session:
             grievance, lat, lon = await self._load_with_coords(
                 session, tenant_id=tenant_id, grievance_id=grievance_id
             )
             before = _snapshot(grievance)
+            now = datetime.now(UTC)
+
+            if payload.category is not None:
+                grievance.category = payload.category.strip().lower()
 
             if payload.department_id is not None:
                 dept_tenant = (
@@ -713,47 +750,357 @@ class SqlAlchemyGrievanceRepository:
                         detail="Referenced assignee_id does not exist in this Gram Panchayat.",
                         error_type="https://gramsetu.local/problems/assignee-not-found",
                     )
+                grievance.assignee_id = payload.assignee_id
 
             if payload.priority is not None:
                 grievance.priority = payload.priority
+                if payload.sla_due_at is None:
+                    sla_hours = SLA_HOURS_BY_PRIORITY.get(payload.priority, 72)
+                    grievance.sla_due_at = now + timedelta(hours=sla_hours)
 
-            now = datetime.now(UTC)
+            if payload.sla_due_at is not None:
+                grievance.sla_due_at = payload.sla_due_at
+
             prev_status = grievance.status
-            if prev_status in {"SUBMITTED", "REOPENED"}:
+            if payload.status is not None and payload.status != prev_status:
+                allowed = ALLOWED_STATUS_TRANSITIONS.get(prev_status, frozenset())
+                if payload.status not in allowed:
+                    raise ProblemDetailError(
+                        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                        title="Invalid Status Transition",
+                        detail=(f"Transition {prev_status} -> {payload.status} is not permitted."),
+                        error_type="https://gramsetu.local/problems/invalid-status-transition",
+                    )
+                grievance.status = payload.status
+            elif prev_status in {"SUBMITTED", "REOPENED"}:
                 grievance.status = "ASSIGNED"
+
             grievance.updated_at = now
             after = _snapshot(grievance)
 
             note_parts = [payload.note.strip()] if payload.note else []
             if payload.assignee_id is not None:
                 note_parts.append(f"Assigned responder {payload.assignee_id}")
+            events_to_add: list[Any] = [
+                GrievanceEvent(
+                    id=uuid4(),
+                    tenant_id=tenant_id,
+                    grievance_id=grievance.id,
+                    from_status=prev_status,
+                    to_status=grievance.status,
+                    actor_id=actor_id,
+                    note="; ".join(note_parts) if note_parts else "Assigned by official",
+                    created_at=now,
+                ),
+                AuditLog(
+                    id=uuid4(),
+                    tenant_id=tenant_id,
+                    actor_id=actor_id,
+                    action="grievance.assign",
+                    entity_type="grievance",
+                    entity_id=grievance.id,
+                    before_json=before,
+                    after_json=after,
+                    created_at=now,
+                ),
+            ]
+            # Capture human-override feedback telemetry for closed-loop ML improvement
+            changed_keys = [
+                k
+                for k in ("category", "department_id", "priority")
+                if before.get(k) != after.get(k)
+            ]
+            if changed_keys:
+                events_to_add.append(
+                    AiFeedbackEvent(
+                        id=uuid4(),
+                        tenant_id=tenant_id,
+                        grievance_id=grievance.id,
+                        actor_id=actor_id,
+                        entity_type="grievance_triage",
+                        predicted_json={k: before.get(k) for k in changed_keys},
+                        corrected_json={k: after.get(k) for k in changed_keys},
+                        redacted_text=grievance.description[:1500],
+                        created_at=now,
+                    )
+                )
+            session.add_all(events_to_add)
+            await session.commit()
+            return _to_summary(grievance, lat, lon)
+
+    async def apply_retriage_with_audit(
+        self,
+        *,
+        tenant_id: UUID,
+        actor_id: UUID,
+        grievance_id: UUID,
+        triage_result: AiTriageResult | None,
+        embedding_vector: list[float] | None,
+        embedding_model: str | None,
+    ) -> GrievanceSummaryResponse:
+        """Recompute AI triage, SLA, clustering, and optional forwarding on demand."""
+        async with self._session_factory() as session:
+            grievance, lat, lon = await self._load_with_coords(
+                session, tenant_id=tenant_id, grievance_id=grievance_id
+            )
+            before = _snapshot(grievance)
+            now = datetime.now(UTC)
+
+            if triage_result is not None:
+                grievance.category = triage_result.category
+                target_dept = recommended_department_name(triage_result.category)
+                dept_id = await session.scalar(
+                    select(Department.id).where(
+                        Department.tenant_id == tenant_id,
+                        Department.name == target_dept,
+                    )
+                )
+                if dept_id is not None:
+                    grievance.department_id = dept_id
+
+            routing = await compute_routing_decision(
+                session,
+                tenant_id=tenant_id,
+                description=grievance.description,
+                channel=grievance.channel,
+                resolved_category=grievance.category,
+                department_id=grievance.department_id,
+                latitude=lat,
+                longitude=lon,
+                triage_result=triage_result,
+                embedding_vector=embedding_vector,
+                embedding_model=embedding_model,
+                now=now,
+            )
+            grievance.priority = routing.priority
+            grievance.urgency_score = routing.urgency_score
+            grievance.sla_due_at = routing.sla_due_at
+            grievance.cluster_id = routing.cluster_id
+            grievance.triage_metadata_json = routing.triage_metadata
+            if grievance.assignee_id is None and routing.auto_assigned and routing.assignee_id:
+                grievance.assignee_id = routing.assignee_id
+                if grievance.status == "SUBMITTED":
+                    grievance.status = "ASSIGNED"
+            grievance.updated_at = now
+
+            if embedding_vector is not None and embedding_model:
+                existing_emb = await session.scalar(
+                    select(GrievanceEmbedding).where(
+                        GrievanceEmbedding.grievance_id == grievance.id
+                    )
+                )
+                if existing_emb is not None:
+                    existing_emb.vector = embedding_vector
+                    existing_emb.embedding_model = embedding_model
+                else:
+                    session.add(
+                        GrievanceEmbedding(
+                            grievance_id=grievance.id,
+                            tenant_id=tenant_id,
+                            embedding_model=embedding_model,
+                            vector=embedding_vector,
+                        )
+                    )
+
             session.add_all(
                 [
                     GrievanceEvent(
                         id=uuid4(),
                         tenant_id=tenant_id,
                         grievance_id=grievance.id,
-                        from_status=prev_status,
+                        from_status=before["status"],
                         to_status=grievance.status,
                         actor_id=actor_id,
-                        note="; ".join(note_parts) if note_parts else "Assigned by official",
+                        note=(
+                            f"AI re-triaged (priority={grievance.priority}, "
+                            f"urgency={grievance.urgency_score})"
+                        ),
                         created_at=now,
                     ),
                     AuditLog(
                         id=uuid4(),
                         tenant_id=tenant_id,
                         actor_id=actor_id,
-                        action="grievance.assign",
+                        action="grievance.retriage",
                         entity_type="grievance",
                         entity_id=grievance.id,
                         before_json=before,
-                        after_json=after,
+                        after_json=_snapshot(grievance),
                         created_at=now,
                     ),
                 ]
             )
             await session.commit()
             return _to_summary(grievance, lat, lon)
+
+    async def check_sla_breaches(
+        self,
+        *,
+        tenant_id: UUID,
+        actor_id: UUID,
+    ) -> SlaBreachCheckResponse:
+        """Escalate active tickets past `sla_due_at` one priority tier and record SLA events."""
+        now = datetime.now(UTC)
+        escalation_map = {"low": "normal", "normal": "high", "high": "urgent", "urgent": "urgent"}
+        escalated_ids: list[UUID] = []
+        async with self._session_factory() as session:
+            overdue = (
+                await session.scalars(
+                    select(Grievance).where(
+                        Grievance.tenant_id == tenant_id,
+                        Grievance.status.in_(("SUBMITTED", "ASSIGNED", "IN_PROGRESS", "REOPENED")),
+                        Grievance.sla_due_at.is_not(None),
+                        Grievance.sla_due_at < now,
+                    )
+                )
+            ).all()
+            for g in overdue:
+                meta = dict(g.triage_metadata_json or {})
+                if meta.get("sla_breached_at"):
+                    continue
+                before = _snapshot(g)
+                prev_prio = g.priority
+                g.priority = escalation_map.get(prev_prio, "high")
+                g.urgency_score = max(g.urgency_score or 50, 88 if g.priority == "urgent" else 75)
+                meta["sla_breached_at"] = now.isoformat()
+                g.triage_metadata_json = meta
+                g.updated_at = now
+                escalated_ids.append(g.id)
+                session.add_all(
+                    [
+                        GrievanceEvent(
+                            id=uuid4(),
+                            tenant_id=tenant_id,
+                            grievance_id=g.id,
+                            from_status=g.status,
+                            to_status=g.status,
+                            actor_id=actor_id,
+                            note=f"SLA breached — escalated priority {prev_prio} -> {g.priority}",
+                            created_at=now,
+                        ),
+                        AuditLog(
+                            id=uuid4(),
+                            tenant_id=tenant_id,
+                            actor_id=actor_id,
+                            action="grievance.sla_escalate",
+                            entity_type="grievance",
+                            entity_id=g.id,
+                            before_json=before,
+                            after_json=_snapshot(g),
+                            created_at=now,
+                        ),
+                    ]
+                )
+            if escalated_ids:
+                await session.commit()
+        return SlaBreachCheckResponse(
+            checked_at=now,
+            breached_count=len(escalated_ids),
+            escalated_ids=escalated_ids,
+        )
+
+    async def list_departments(self, *, tenant_id: UUID) -> DepartmentListResponse:
+        """List routing departments configured inside the caller's Gram Panchayat."""
+        async with self._session_factory() as session:
+            rows = (
+                await session.scalars(
+                    select(Department)
+                    .where(Department.tenant_id == tenant_id)
+                    .order_by(Department.name.asc())
+                )
+            ).all()
+            return DepartmentListResponse(
+                items=[DepartmentSummaryItem(id=d.id, name=d.name, contact=d.contact) for d in rows]
+            )
+
+    async def create_department(
+        self,
+        *,
+        tenant_id: UUID,
+        actor_id: UUID,
+        payload: DepartmentCreateRequest,
+    ) -> DepartmentSummaryItem:
+        """Create a new Gram Panchayat routing department with uniqueness check & audit log."""
+        now = datetime.now(UTC)
+        clean_name = payload.name.strip()
+        async with self._session_factory() as session:
+            existing = await session.scalar(
+                select(Department).where(
+                    Department.tenant_id == tenant_id,
+                    func.lower(Department.name) == clean_name.lower(),
+                )
+            )
+            if existing is not None:
+                raise ProblemDetailError(
+                    status_code=status.HTTP_409_CONFLICT,
+                    title="Department Already Exists",
+                    detail=f"Department '{clean_name}' already exists in this Gram Panchayat.",
+                    error_type="https://gramsetu.local/problems/duplicate-department",
+                )
+            dept = Department(
+                id=uuid4(),
+                tenant_id=tenant_id,
+                name=clean_name,
+                contact=payload.contact.strip(),
+                created_at=now,
+            )
+            session.add_all(
+                [
+                    dept,
+                    AuditLog(
+                        id=uuid4(),
+                        tenant_id=tenant_id,
+                        actor_id=actor_id,
+                        action="department.create",
+                        entity_type="department",
+                        entity_id=dept.id,
+                        before_json=None,
+                        after_json={"name": dept.name, "contact": dept.contact},
+                        created_at=now,
+                    ),
+                ]
+            )
+            await session.commit()
+            return DepartmentSummaryItem(id=dept.id, name=dept.name, contact=dept.contact)
+
+    async def list_assignable_users(self, *, tenant_id: UUID) -> AssignableUserListResponse:
+        """List active field workers & officials in the tenant ordered by lowest active workload."""
+        async with self._session_factory() as session:
+            open_counts = (
+                select(
+                    Grievance.assignee_id.label("uid"),
+                    func.count(Grievance.id).label("cnt"),
+                )
+                .where(
+                    Grievance.tenant_id == tenant_id,
+                    Grievance.assignee_id.is_not(None),
+                    Grievance.status.in_(("SUBMITTED", "ASSIGNED", "IN_PROGRESS", "REOPENED")),
+                )
+                .group_by(Grievance.assignee_id)
+                .subquery()
+            )
+            stmt = (
+                select(User.id, User.username, User.role, func.coalesce(open_counts.c.cnt, 0))
+                .outerjoin(open_counts, open_counts.c.uid == User.id)
+                .where(
+                    User.tenant_id == tenant_id,
+                    User.status == "active",
+                    User.role.in_((Role.FIELD_WORKER.value, Role.OFFICIAL.value, Role.ADMIN.value)),
+                )
+                .order_by(func.coalesce(open_counts.c.cnt, 0).asc(), User.username.asc())
+            )
+            rows = (await session.execute(stmt)).all()
+            return AssignableUserListResponse(
+                items=[
+                    AssignableUserItem(
+                        id=r[0],
+                        username=str(r[1]),
+                        role=str(r[2]),
+                        active_grievances=int(r[3] or 0),
+                    )
+                    for r in rows
+                ]
+            )
 
     async def verify_resolution_idempotent(
         self,
@@ -863,9 +1210,7 @@ class SqlAlchemyGrievanceRepository:
                 raise ProblemDetailError(
                     status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                     title="Invalid Status Transition",
-                    detail=(
-                        f"Transition {prev_status} -> {payload.to_status} is not permitted."
-                    ),
+                    detail=(f"Transition {prev_status} -> {payload.to_status} is not permitted."),
                     error_type="https://gramsetu.local/problems/invalid-status-transition",
                 )
             now = datetime.now(UTC)
@@ -945,9 +1290,7 @@ class SqlAlchemyGrievanceRepository:
             error_type="https://gramsetu.local/problems/forbidden-grievance",
         )
 
-    def _assert_owner_or_sahayak(
-        self, grievance: Grievance, *, user_id: UUID, role: Role
-    ) -> None:
+    def _assert_owner_or_sahayak(self, grievance: Grievance, *, user_id: UUID, role: Role) -> None:
         is_owner = grievance.reporter_id == user_id
         is_assisting_sahayak = role == Role.SAHAYAK and grievance.operator_id == user_id
         if not (is_owner or is_assisting_sahayak):

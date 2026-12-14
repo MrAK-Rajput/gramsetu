@@ -224,9 +224,7 @@ class SpeechProvider:
             data = resp.json()
         return str(data["pipelineResponse"][0]["output"][0]["source"])
 
-    async def _bhashini_nmt(
-        self, *, text: str, source_language: str, target_language: str
-    ) -> str:
+    async def _bhashini_nmt(self, *, text: str, source_language: str, target_language: str) -> str:
         payload = {
             "pipelineTasks": [
                 {

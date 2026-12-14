@@ -1,4 +1,4 @@
-"""Regex + structural PII scrubber for Indian phone, Aadhaar, PAN, email, name & address."""
+"""Bilingual regex + structural PII scrubber for Indian civic text before external API calls."""
 
 import re
 from dataclasses import dataclass
@@ -20,18 +20,37 @@ _PII_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
         "[REDACTED_PAN]",
     ),
     (
+        "voter_id",
+        re.compile(r"\b[A-Z]{3}\d{7}\b"),
+        "[REDACTED_VOTER_ID]",
+    ),
+    (
+        "ifsc",
+        re.compile(r"\b[A-Z]{4}0[A-Z0-9]{6}\b"),
+        "[REDACTED_IFSC]",
+    ),
+    (
+        "bank_account",
+        re.compile(r"(?i)(?:a/c|acct|account|khata|खाता)\s*(?:no\.?|नं\.?)?\s*[:\-]?\s*\d{9,18}"),
+        "[REDACTED_ACCOUNT]",
+    ),
+    (
         "email",
         re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}"),
         "[REDACTED_EMAIL]",
     ),
     (
         "name",
-        re.compile(r"(?i)(?:name|naam|नाम)\s*[:\-]\s*[^\n,;।]{2,40}"),
+        re.compile(
+            r"(?i)(?:name|naam|नाम|pita|father|s/o|w/o|d/o|पति|पिता)\s*[:\-]\s*[^\n,;।]{2,45}"
+        ),
         "[REDACTED_NAME]",
     ),
     (
         "address",
-        re.compile(r"(?i)(?:address|pata|पता|house\s*no|मकान\s*नं\.?)\s*[:\-]\s*[^\n;।]{3,80}"),
+        re.compile(
+            r"(?i)(?:address|pata|पता|house\s*no|makan\s*no|मकान\s*नं\.?)\s*[:\-]\s*[^\n;।]{3,80}"
+        ),
         "[REDACTED_ADDRESS]",
     ),
 )
@@ -39,7 +58,7 @@ _PII_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
 
 @dataclass(frozen=True)
 class ScrubResult:
-    """Result of PII scrubbing prior to external LLM or speech/NMT API calls."""
+    """Result of PII scrubbing prior to external LLM, embedding, or speech/NMT API calls."""
 
     scrubbed_text: str
     redacted_types: list[str]

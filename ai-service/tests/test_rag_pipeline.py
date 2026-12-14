@@ -1,9 +1,7 @@
 """Tests for verified-only FAISS corpus ingest, grounded citations, PII scrubbing & refusal."""
 
 from pathlib import Path
-from typing import Any
 
-import httpx
 import pytest
 from httpx import ASGITransport, AsyncClient
 
@@ -105,40 +103,42 @@ async def test_rag_ingest_verified_only_grounded_citations_and_refusals(tmp_path
             assert body["escalation"]["needed"] is True
 
 
-async def test_gemini_adapter_scrubs_pii_before_outbound_http(
+async def test_gemini_adapter_scrubs_pii_before_outbound_sdk_call(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Confirm PII is redacted before calling external Gemini API."""
+    """Confirm PII is redacted before calling google-genai SDK and citations verify cleanly."""
+    from types import SimpleNamespace
+
+    from google.genai import types
+
     captured_prompts: list[str] = []
 
-    class _FakeResp:
-        def raise_for_status(self) -> None:
-            return None
+    class _FakeAsyncModels:
+        async def generate_content(
+            self,
+            *,
+            model: str,
+            contents: str,
+            config: types.GenerateContentConfig,
+        ) -> SimpleNamespace:
+            assert "gemini-3.5-flash-lite" in model
+            assert config.response_mime_type == "application/json"
+            assert config.system_instruction is not None
+            captured_prompts.append(contents)
+            return SimpleNamespace(
+                text=(
+                    '{"cannot_answer": false, "refusal_reason": null, '
+                    '"claims": [{"statement": "Minor handpump repairs target 72 hours.", '
+                    '"passage_ref": "JJM-1"}]}'
+                )
+            )
 
-        def json(self) -> dict[str, Any]:
-            return {
-                "candidates": [
-                    {
-                        "content": {
-                            "parts": [{"text": "Handpump repairs target a 72-hour turnaround."}]
-                        }
-                    }
-                ]
-            }
+    class _FakeClient:
+        def __init__(self, *, api_key: str) -> None:
+            assert api_key == "fake-gemini-key"
+            self.aio = SimpleNamespace(models=_FakeAsyncModels())
 
-    async def _fake_post(
-        _self: httpx.AsyncClient,
-        _url: str,
-        *,
-        params: dict[str, str] | None = None,
-        json: dict[str, Any] | None = None,
-    ) -> _FakeResp:
-        assert params == {"key": "fake-gemini-key"}
-        assert json is not None
-        captured_prompts.append(str(json["contents"][0]["parts"][0]["text"]))
-        return _FakeResp()
-
-    monkeypatch.setattr(httpx.AsyncClient, "post", _fake_post)
+    monkeypatch.setattr("app.rag.llm_adapter.genai.Client", _FakeClient)
 
     adapter = GeminiGroundedLlmAdapter(
         AiSettings(llm_provider="gemini", llm_api_key="fake-gemini-key")
@@ -166,3 +166,4 @@ async def test_gemini_adapter_scrubs_pii_before_outbound_http(
     assert len(captured_prompts) == 1
     assert "9876543210" not in captured_prompts[0]
     assert "[REDACTED_PHONE]" in captured_prompts[0]
+    assert "[JJM-1]" in (res.answer or "")

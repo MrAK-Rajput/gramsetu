@@ -1,8 +1,8 @@
 # Project State
-_Last updated: 2026-12-14 by Antigravity (T-087 complete)_
+_Last updated: 2026-12-14 by Antigravity (ADR-0012 AI triage, auto-forwarding & Postgres-synced RAG complete)_
 
-**Phase:** Phase 8, audit follow-ups (`T-083`–`T-086`), and live readiness + `RMX2156` physical device verification (`T-087`) complete; next Phase 9 (`T-090`)
-**Code status:** `infra/` (Docker Postgres+PostGIS+pgvector & MinIO verified live), `backend/` (`0002` Alembic migration, `media_asset_ids`, DPDP fixes; `52 passed`), `ai-service/` (`8 passed`, live FAISS RAG verified), `data/{seed,rag-corpus,golden-sets}/`, `android/` (Room v8 `MIGRATION_7_8`, live auth/refresh/consent outbox, real Camera/Gallery/WAV/GPS capture, Material 3 `NavigationBar` shell; verified live on `RMX2156`), and `web-admin/` (`5 passed`, 0 advisories).
+**Phase:** Phase 8, live readiness (`T-087`), and AI/RAG/triage production upgrade (`ADR-0012`) complete; next Phase 9 (`T-090`)
+**Code status:** `infra/` (Docker Postgres+PostGIS+pgvector & MinIO verified), `backend/` (`0003` Alembic migration, Option A auto-forwarding, SLA/cluster engine, `voice_worker`, Postgres RAG sync; `53 passed`), `ai-service/` (`google-genai` free-tier `gemini-3.5-flash-lite` + `gemini-embedding-001`, `pymupdf` PDF ingest, hybrid `FAISS+BM25` RRF, `GrievanceTriageAgent`; `11 passed`, `100%` evals), `data/{seed,rag-corpus,classifier,golden-sets}/`, `android/` (`feature:grievance` auto/AI triage UI tested), and `web-admin/` (SLA queue, responder forwarding, department builder, PDF upload/chunk preview; `5 passed`).
 **Docs status:** v0.2 reconciled (`T-001`), `D-001`…`D-013` & `ADR-0007`…`ADR-0010` (`T-002`), and Phases 1–7 documented.
 
 ## Done

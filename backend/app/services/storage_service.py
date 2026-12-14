@@ -92,6 +92,25 @@ class ObjectStorageService:
 
         await asyncio.to_thread(_send)
 
+    async def get_object_bytes(self, *, object_key: str) -> bytes:
+        """Download raw bytes from internal object storage endpoint via presigned GET."""
+        internal_url = self._presign(
+            method="GET",
+            object_key=object_key,
+            content_type=None,
+            expires_in=300,
+            base_url=self._endpoint_base,
+        )
+        req = Request(internal_url, method="GET")
+
+        def _fetch() -> bytes:
+            with urlopen(req, timeout=8.0) as resp:  # noqa: S310
+                if resp.status < 200 or resp.status >= 300:
+                    raise OSError(f"Object storage GET failed with status {resp.status}")
+                return bytes(resp.read())
+
+        return await asyncio.to_thread(_fetch)
+
     def presign_delete(
         self,
         *,

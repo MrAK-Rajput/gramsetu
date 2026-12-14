@@ -227,9 +227,9 @@ async def test_grievance_rbac_and_cross_tenant_denial(
     beta_off, _ = await _create_and_login(
         client, db_session_factory, tenant_id=GP_BETA_ID, username="b_off", role=Role.OFFICIAL
     )
-    guest_tok = (
-        await client.post("/v1/auth/guest", json={"tenant_id": str(GP_ALPHA_ID)})
-    ).json()["access_token"]
+    guest_tok = (await client.post("/v1/auth/guest", json={"tenant_id": str(GP_ALPHA_ID)})).json()[
+        "access_token"
+    ]
 
     cid = uuid4()
     created = await client.post(
@@ -249,9 +249,7 @@ async def test_grievance_rbac_and_cross_tenant_denial(
         await client.get("/v1/grievances", headers={"Authorization": f"Bearer {guest_tok}"})
     ).status_code == 403
     assert (
-        await client.get(
-            f"/v1/grievances/{gid}", headers={"Authorization": f"Bearer {guest_tok}"}
-        )
+        await client.get(f"/v1/grievances/{gid}", headers={"Authorization": f"Bearer {guest_tok}"})
     ).status_code == 403
 
     # Resident denied on admin assign/status
@@ -265,9 +263,7 @@ async def test_grievance_rbac_and_cross_tenant_denial(
 
     # Beta official cannot inspect or mutate Alpha grievance
     assert (
-        await client.get(
-            f"/v1/grievances/{gid}", headers={"Authorization": f"Bearer {beta_off}"}
-        )
+        await client.get(f"/v1/grievances/{gid}", headers={"Authorization": f"Bearer {beta_off}"})
     ).status_code == 404
     assert (
         await client.post(

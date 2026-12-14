@@ -29,6 +29,7 @@ EXPECTED_TABLES = {
     "public_work",
     "public_feed_cache",
     "scheme_document",
+    "scheme_document_chunk",
     "department",
     "grievance",
     "grievance_event",
@@ -37,6 +38,7 @@ EXPECTED_TABLES = {
     "inspection_report",
     "sync_receipt",
     "audit_log",
+    "ai_feedback_event",
 }
 
 
@@ -48,10 +50,7 @@ async def test_core_tables_and_extensions_exist(
         ext_rows: list[str] = list(
             (
                 await session.execute(
-                    text(
-                        "SELECT extname FROM pg_extension "
-                        "WHERE extname IN ('postgis', 'vector')"
-                    )
+                    text("SELECT extname FROM pg_extension WHERE extname IN ('postgis', 'vector')")
                 )
             )
             .scalars()

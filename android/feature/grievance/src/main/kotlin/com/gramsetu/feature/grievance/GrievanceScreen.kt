@@ -227,9 +227,12 @@ private fun GrievanceDraftFormCard(
 ) {
     val categories =
         listOf(
+            "auto" to R.string.grievance_cat_auto,
             "water" to R.string.grievance_cat_water,
             "sanitation" to R.string.grievance_cat_sanitation,
             "roads" to R.string.grievance_cat_roads,
+            "electricity" to R.string.grievance_cat_electricity,
+            "health" to R.string.grievance_cat_health,
             "other" to R.string.grievance_cat_other,
         )
     Text(text = stringResource(id = R.string.grievance_category_label), style = MaterialTheme.typography.labelLarge)

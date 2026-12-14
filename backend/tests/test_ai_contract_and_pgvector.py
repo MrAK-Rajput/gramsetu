@@ -22,9 +22,7 @@ class _StubAiClient(AiServiceClient):
         super().__init__(Settings())
         self.available = available
 
-    async def classify_grievance(
-        self, description: str
-    ) -> AiClassificationPrediction | None:
+    async def classify_grievance(self, description: str) -> AiClassificationPrediction | None:
         if not self.available:
             return None
         return AiClassificationPrediction(

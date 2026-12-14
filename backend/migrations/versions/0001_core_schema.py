@@ -604,9 +604,7 @@ def upgrade() -> None:
             ondelete="RESTRICT",
         ),
         sa.PrimaryKeyConstraint("id", name="pk_inspection_report"),
-        sa.UniqueConstraint(
-            "tenant_id", "client_uuid", name="uq_inspection_report_tenant_client"
-        ),
+        sa.UniqueConstraint("tenant_id", "client_uuid", name="uq_inspection_report_tenant_client"),
     )
     op.create_index(
         "ix_inspection_report_location",

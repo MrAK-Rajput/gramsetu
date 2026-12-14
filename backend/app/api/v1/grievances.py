@@ -10,6 +10,10 @@ from app.auth.roles import OFFICIAL_ROLES, Role
 from app.auth.schemas import AuthContext
 from app.schemas.grievance import (
     AdminMetricsResponse,
+    AssignableUserListResponse,
+    DepartmentCreateRequest,
+    DepartmentListResponse,
+    DepartmentSummaryItem,
     DuplicateCheckRequest,
     DuplicateCheckResponse,
     GrievanceAssignRequest,
@@ -24,10 +28,12 @@ from app.schemas.grievance import (
     GrievanceSummaryResponse,
     GrievanceVerifyRequest,
     PublicGrievanceTrackingResponse,
+    SlaBreachCheckResponse,
 )
 from app.schemas.sync import GrievanceCreateRequest, GrievanceCreateResponse
 from app.services.grievance_service import GRIEVANCE_READ_ROLES, GrievanceService
 from app.services.sync_service import SyncService, parse_idempotency_key
+from app.services.voice_worker import process_pending_voice_grievances
 
 router = APIRouter(tags=["grievances"])
 
@@ -99,10 +105,11 @@ async def list_grievances(
     service: Annotated[GrievanceService, Depends(get_grievance_service)],
     status_filter: str | None = None,
     category: str | None = None,
+    sort: str = "priority_sla",
 ) -> GrievanceListResponse:
-    """List tenant-scoped grievances visible to caller's role."""
+    """List tenant-scoped grievances ordered by priority/SLA or newest."""
     return await service.list_grievances(
-        auth=auth, status_filter=status_filter, category=category
+        auth=auth, status_filter=status_filter, category=category, sort=sort
     )
 
 
@@ -217,9 +224,7 @@ async def assign_grievance(
     service: Annotated[GrievanceService, Depends(get_grievance_service)],
 ) -> GrievanceSummaryResponse:
     """Assign grievance department/responder/priority (official/admin only, audit-logged)."""
-    return await service.assign_grievance(
-        auth=auth, grievance_id=grievance_id, payload=payload
-    )
+    return await service.assign_grievance(auth=auth, grievance_id=grievance_id, payload=payload)
 
 
 @router.post("/admin/grievances/{grievance_id}/status", response_model=GrievanceSummaryResponse)
@@ -230,9 +235,7 @@ async def update_grievance_status(
     service: Annotated[GrievanceService, Depends(get_grievance_service)],
 ) -> GrievanceSummaryResponse:
     """Update grievance workflow status (official/admin only, audit-logged)."""
-    return await service.update_status(
-        auth=auth, grievance_id=grievance_id, payload=payload
-    )
+    return await service.update_status(auth=auth, grievance_id=grievance_id, payload=payload)
 
 
 @router.get("/admin/metrics", response_model=AdminMetricsResponse)
@@ -242,3 +245,69 @@ async def get_admin_metrics(
 ) -> AdminMetricsResponse:
     """Return tenant-scoped grievance counts, resolution time, notices, and departments."""
     return await service.get_metrics(auth=auth)
+
+
+@router.post("/admin/grievances/{grievance_id}/retriage", response_model=GrievanceSummaryResponse)
+async def retriage_grievance(
+    grievance_id: UUID,
+    auth: Annotated[AuthContext, Depends(require_roles(*OFFICIAL_ROLES))],
+    service: Annotated[GrievanceService, Depends(get_grievance_service)],
+) -> GrievanceSummaryResponse:
+    """Re-run deep AI triage and SLA/cluster scoring for one grievance."""
+    return await service.retriage_grievance(auth=auth, grievance_id=grievance_id)
+
+
+@router.post("/admin/sla/check-breaches", response_model=SlaBreachCheckResponse)
+async def check_sla_breaches(
+    auth: Annotated[AuthContext, Depends(require_roles(*OFFICIAL_ROLES))],
+    service: Annotated[GrievanceService, Depends(get_grievance_service)],
+) -> SlaBreachCheckResponse:
+    """Escalate overdue open grievances one priority tier with audit logs."""
+    return await service.check_sla_breaches(auth=auth)
+
+
+@router.get("/admin/departments", response_model=DepartmentListResponse)
+async def list_admin_departments(
+    auth: Annotated[AuthContext, Depends(require_roles(*OFFICIAL_ROLES, Role.VERIFIER))],
+    service: Annotated[GrievanceService, Depends(get_grievance_service)],
+) -> DepartmentListResponse:
+    """List routing departments in caller's Gram Panchayat."""
+    return await service.list_departments(auth=auth)
+
+
+@router.post(
+    "/admin/departments",
+    response_model=DepartmentSummaryItem,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_admin_department(
+    payload: DepartmentCreateRequest,
+    auth: Annotated[AuthContext, Depends(require_roles(*OFFICIAL_ROLES))],
+    service: Annotated[GrievanceService, Depends(get_grievance_service)],
+) -> DepartmentSummaryItem:
+    """Create a new Gram Panchayat department for grievance forwarding & RAG alignment."""
+    return await service.create_department(auth=auth, payload=payload)
+
+
+@router.get("/admin/users/assignable", response_model=AssignableUserListResponse)
+async def list_assignable_users(
+    auth: Annotated[AuthContext, Depends(require_roles(*OFFICIAL_ROLES))],
+    service: Annotated[GrievanceService, Depends(get_grievance_service)],
+) -> AssignableUserListResponse:
+    """List active field workers/officials sorted by lowest open workload."""
+    return await service.list_assignable_users(auth=auth)
+
+
+@router.post("/admin/grievances/process-voice")
+async def process_pending_voice_queue(
+    request: Request,
+    auth: Annotated[AuthContext, Depends(require_roles(*OFFICIAL_ROLES))],
+) -> dict[str, int]:
+    """Trigger immediate transcription and AI triage for pending voice grievances."""
+    count = await process_pending_voice_grievances(
+        session_factory=request.app.state.db_manager.session_factory,
+        ai_client=request.app.state.ai_client,
+        storage_service=request.app.state.storage_service,
+        tenant_id=auth.tenant_id,
+    )
+    return {"processed": count}

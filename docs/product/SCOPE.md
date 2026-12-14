@@ -16,7 +16,7 @@ eSanjeevani/ABDM health triage · DigiLocker document wallet · SHG micro-saving
 ## Explicit boundaries
 - No write integrations with state portals (these typically require MoUs). Use adapters, official deep-links and public datasets (IMD weather, Agmarknet prices) — included in MVP as read-only cached cards/deep-links (ADR-0006, D-013).
 - AI is limited to RAG over verified documents, speech-to-text/translation, and complaint categorisation. No autonomous medical diagnosis, chemical prescriptions or statutory approvals.
-- One pilot RAG sector only: **water and sanitation** (Jal Jeevan Mission, Swachh Bharat Mission-Gramin, handpump/water-quality advisories) (`D-001`).
+- Default pre-seeded pilot RAG corpus: **water and sanitation** (Jal Jeevan Mission, Swachh Bharat Mission-Gramin, handpump/water-quality advisories) (`D-001`), while Admins and Verifiers may add Panchayat departments and ingest verified documents/PDFs for additional civic sectors via Web Admin moderation (`ADR-0012`).
 - Minimum viable language set: **Hindi + English** (`D-002`); additional Indic languages added through config, not code forks.
 
 ## Change control

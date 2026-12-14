@@ -1,7 +1,9 @@
 """FastAPI application entrypoint and factory."""
 
+import asyncio
+import logging
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -28,6 +30,9 @@ from app.repositories.sync_repo import SqlAlchemySyncRepository
 from app.services.ai_client import AiServiceClient
 from app.services.hub_adapters import NoticeTtsSynthesizer, PublicFeedAdapter
 from app.services.storage_service import ObjectStorageService
+from app.services.voice_worker import process_pending_voice_grievances
+
+logger = logging.getLogger(__name__)
 
 
 def create_app(
@@ -87,9 +92,30 @@ def create_app(
         application.state.scheme_repo = resolved_scheme_repo
         application.state.inspection_repo = resolved_inspection_repo
         application.state.ai_client = resolved_ai_client
+        bg_task: asyncio.Task[None] | None = None
+        if resolved_settings.enable_background_workers:
+
+            async def _worker_loop() -> None:
+                interval = max(5, resolved_settings.background_worker_interval_seconds)
+                while True:
+                    try:
+                        await process_pending_voice_grievances(
+                            session_factory=db_manager.session_factory,
+                            ai_client=resolved_ai_client,
+                            storage_service=resolved_storage,
+                        )
+                    except Exception as exc:  # noqa: BLE001
+                        logger.warning("Background voice worker iteration failed: %s", exc)
+                    await asyncio.sleep(interval)
+
+            bg_task = asyncio.create_task(_worker_loop())
         try:
             yield
         finally:
+            if bg_task is not None:
+                bg_task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await bg_task
             await db_manager.dispose()
 
     application = FastAPI(

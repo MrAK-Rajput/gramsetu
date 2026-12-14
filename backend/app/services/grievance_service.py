@@ -11,6 +11,10 @@ from app.core.errors import ProblemDetailError
 from app.repositories.grievance_repo import SqlAlchemyGrievanceRepository
 from app.schemas.grievance import (
     AdminMetricsResponse,
+    AssignableUserListResponse,
+    DepartmentCreateRequest,
+    DepartmentListResponse,
+    DepartmentSummaryItem,
     DuplicateCheckRequest,
     DuplicateCheckResponse,
     GrievanceAssignRequest,
@@ -24,6 +28,7 @@ from app.schemas.grievance import (
     GrievanceSummaryResponse,
     GrievanceVerifyRequest,
     PublicGrievanceTrackingResponse,
+    SlaBreachCheckResponse,
 )
 from app.services.ai_client import AiServiceClient
 from app.services.classifier_service import classify_grievance_text, recommended_department_name
@@ -48,6 +53,7 @@ class GrievanceService:
         auth: AuthContext,
         status_filter: str | None = None,
         category: str | None = None,
+        sort: str = "priority_sla",
     ) -> GrievanceListResponse:
         """List grievances scoped to caller's tenant and RBAC role."""
         actor_id = self._require_reader(auth)
@@ -57,6 +63,7 @@ class GrievanceService:
             role=auth.role,
             status_filter=status_filter,
             category=category,
+            sort=sort,
         )
         return GrievanceListResponse(items=items, server_time=datetime.now(UTC))
 
@@ -132,15 +139,18 @@ class GrievanceService:
     ) -> DuplicateCheckResponse:
         """Find nearby/similar open grievances using PostGIS + pgvector cosine + token overlap."""
         self._require_reader(auth)
-        query_vector = (
-            await self._ai_client.embed_text(payload.description)
+        emb_pair = (
+            await self._ai_client.embed_text_with_model(payload.description)
             if self._ai_client is not None
             else None
         )
+        query_vector = emb_pair[0] if emb_pair is not None else None
+        query_model = emb_pair[1] if emb_pair is not None else None
         return await self._repo.find_duplicate_candidates(
             tenant_id=auth.tenant_id,
             payload=payload,
             query_vector=query_vector,
+            query_model=query_model,
         )
 
     async def reopen(
@@ -242,6 +252,72 @@ class GrievanceService:
                 error_type="https://gramsetu.local/problems/forbidden-role",
             )
         return await self._repo.get_admin_metrics(tenant_id=auth.tenant_id)
+
+    async def retriage_grievance(
+        self, *, auth: AuthContext, grievance_id: UUID
+    ) -> GrievanceSummaryResponse:
+        """Re-run deep AI triage and priority/SLA scoring on an existing grievance."""
+        actor_id = self._require_official(auth)
+        current = await self._repo.get_grievance(
+            tenant_id=auth.tenant_id,
+            grievance_id=grievance_id,
+            user_id=actor_id,
+            role=auth.role,
+        )
+        triage = (
+            await self._ai_client.triage_grievance(
+                current.description,
+                channel=current.channel,
+                deep_triage=True,
+            )
+            if self._ai_client is not None
+            else None
+        )
+        emb_pair = (
+            await self._ai_client.embed_text_with_model(current.description)
+            if self._ai_client is not None
+            else None
+        )
+        return await self._repo.apply_retriage_with_audit(
+            tenant_id=auth.tenant_id,
+            actor_id=actor_id,
+            grievance_id=grievance_id,
+            triage_result=triage,
+            embedding_vector=emb_pair[0] if emb_pair else None,
+            embedding_model=emb_pair[1] if emb_pair else None,
+        )
+
+    async def check_sla_breaches(self, *, auth: AuthContext) -> SlaBreachCheckResponse:
+        """Scan overdue active grievances and escalate priority one tier with audit events."""
+        actor_id = self._require_official(auth)
+        return await self._repo.check_sla_breaches(tenant_id=auth.tenant_id, actor_id=actor_id)
+
+    async def list_departments(self, *, auth: AuthContext) -> DepartmentListResponse:
+        """List routing departments configured for the caller's Gram Panchayat."""
+        if auth.user_id is None or auth.role not in (*OFFICIAL_ROLES, Role.VERIFIER):
+            raise ProblemDetailError(
+                status_code=status.HTTP_403_FORBIDDEN,
+                title="Forbidden",
+                detail="Staff role required to view departments.",
+                error_type="https://gramsetu.local/problems/forbidden-role",
+            )
+        return await self._repo.list_departments(tenant_id=auth.tenant_id)
+
+    async def create_department(
+        self, *, auth: AuthContext, payload: DepartmentCreateRequest
+    ) -> DepartmentSummaryItem:
+        """Create a new Gram Panchayat department target for routing/forwarding."""
+        actor_id = self._require_official(auth)
+        return await self._repo.create_department(
+            tenant_id=auth.tenant_id,
+            actor_id=actor_id,
+            payload=payload,
+        )
+
+    async def list_assignable_users(self, *, auth: AuthContext) -> AssignableUserListResponse:
+        """List active field workers & officials in the tenant with open workload counts."""
+        self._require_official(auth)
+        return await self._repo.list_assignable_users(tenant_id=auth.tenant_id)
 
     def _require_reader(self, auth: AuthContext) -> UUID:
         if auth.user_id is None or auth.role not in GRIEVANCE_READ_ROLES:

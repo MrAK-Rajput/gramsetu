@@ -141,12 +141,31 @@ class RagQueryResponse(BaseModel):
     escalation: EscalationInfo
 
 
+class RagIngestChunkInput(BaseModel):
+    """Postgres-sourced verified scheme document chunk synced to FAISS+BM25."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    doc_id: str
+    title: str
+    url: str
+    published_at: str | None = None
+    verified_at: str
+    verified_by: str = "verifier"
+    language: str = "en"
+    sector: str = "water_sanitation"
+    passage_ref: str
+    text: str
+
+
 class RagIngestRequest(BaseModel):
-    """Trigger FAISS index rebuild from verified corpus documents."""
+    """Trigger FAISS+BM25 index rebuild from Postgres verified chunks or local JSON corpus."""
 
     model_config = ConfigDict(extra="forbid")
 
     corpus_dir: str | None = None
+    verified_chunks: list[RagIngestChunkInput] | None = None
+    skipped_unverified_documents: int = 0
 
 
 class RagIngestResponse(BaseModel):
@@ -157,3 +176,65 @@ class RagIngestResponse(BaseModel):
     indexed_chunks: int
     embedding_model: str
     index_path: str
+
+
+class RagExtractRequest(BaseModel):
+    """Extract & chunk a raw PDF (base64) or plain text circular into verified-ready chunks."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    doc_id: str
+    pdf_base64: str | None = Field(default=None, max_length=25_000_000)
+    raw_text: str | None = Field(default=None, max_length=500_000)
+    max_chars: int = Field(default=900, ge=200, le=3000)
+    overlap_chars: int = Field(default=140, ge=0, le=500)
+
+
+class RagExtractChunkItem(BaseModel):
+    """Deterministic normalized text chunk extracted by PyMuPDF + chunker."""
+
+    chunk_index: int
+    passage_ref: str
+    heading: str | None = None
+    content_text: str
+    content_sha256: str
+
+
+class RagExtractResponse(BaseModel):
+    """Extracted document text summary and overlapping chunks."""
+
+    doc_id: str
+    extracted_chars: int
+    chunks: list[RagExtractChunkItem]
+
+
+class TriageRequest(BaseModel):
+    """Input grievance text and channel for multi-stage agentic triage."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    description: str = Field(min_length=3, max_length=4000)
+    channel: str = Field(default="app", max_length=32)
+    deep_triage: bool = False
+
+
+class TriageResponse(BaseModel):
+    """Structured triage assessment for backend routing, SLA, and inspection workflows."""
+
+    category: str
+    secondary_categories: list[str]
+    department_name: str
+    priority: str
+    urgency_score: int
+    recommended_sla_hours: int
+    detected_language: str
+    confidence: float
+    sub_issue: str
+    safety_flags: list[str]
+    bilingual_summary_en: str
+    bilingual_summary_hi: str
+    suggested_checklist: list[str]
+    rationale: str
+    triage_provider: str
+    pii_redacted_count: int
+    matched_rules: list[str]

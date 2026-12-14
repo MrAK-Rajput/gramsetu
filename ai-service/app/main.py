@@ -13,13 +13,14 @@ from app.core.logging import configure_logging
 from app.embeddings.provider import EmbeddingProvider
 from app.rag.llm_adapter import GeminiGroundedLlmAdapter
 from app.rag.retriever import RagRetrieverService
+from app.triage.agent import GrievanceTriageAgent
 
 
 def create_ai_app(settings: AiSettings | None = None) -> FastAPI:
     """Construct the isolated AI inference FastAPI application."""
     resolved_settings = settings or get_ai_settings()
     configure_logging(resolved_settings.app_env)
-    classifier = BilingualNlpClassifier()
+    classifier = BilingualNlpClassifier(train_path=resolved_settings.classifier_train_path)
     embedding_provider = EmbeddingProvider(resolved_settings)
     speech_provider = SpeechProvider(resolved_settings)
     llm_adapter = GeminiGroundedLlmAdapter(resolved_settings)
@@ -27,7 +28,9 @@ def create_ai_app(settings: AiSettings | None = None) -> FastAPI:
         settings=resolved_settings,
         embedding_provider=embedding_provider,
         llm_adapter=llm_adapter,
+        speech_provider=speech_provider,
     )
+    triage_agent = GrievanceTriageAgent(resolved_settings, classifier)
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
@@ -36,6 +39,7 @@ def create_ai_app(settings: AiSettings | None = None) -> FastAPI:
         application.state.embedding_provider = embedding_provider
         application.state.speech_provider = speech_provider
         application.state.rag_service = rag_service
+        application.state.triage_agent = triage_agent
         yield
 
     application = FastAPI(
@@ -48,6 +52,7 @@ def create_ai_app(settings: AiSettings | None = None) -> FastAPI:
     application.state.embedding_provider = embedding_provider
     application.state.speech_provider = speech_provider
     application.state.rag_service = rag_service
+    application.state.triage_agent = triage_agent
     application.dependency_overrides[get_ai_settings] = lambda: resolved_settings
     application.include_router(api_v1_router, prefix=resolved_settings.api_v1_prefix)
     return application
