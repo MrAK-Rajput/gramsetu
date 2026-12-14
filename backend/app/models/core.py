@@ -16,6 +16,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
@@ -338,6 +339,9 @@ class Grievance(Base):
     description: Mapped[str] = mapped_column(Text, nullable=False)
     audio_asset_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True), ForeignKey("media_asset.id", ondelete="SET NULL"), nullable=True
+    )
+    media_asset_ids: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
     )
     transcript_status: Mapped[str] = mapped_column(
         String(32), nullable=False, default="not_applicable"

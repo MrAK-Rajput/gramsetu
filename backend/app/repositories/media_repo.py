@@ -69,14 +69,17 @@ class SqlAlchemyMediaRepository:
 
             referenced_ids: set[str] = set()
             grievance_refs = (
-                await session.scalars(
-                    select(Grievance.audio_asset_id).where(
+                await session.execute(
+                    select(Grievance.audio_asset_id, Grievance.media_asset_ids).where(
                         Grievance.tenant_id == tenant_id,
-                        Grievance.audio_asset_id.is_not(None),
                     )
                 )
             ).all()
-            referenced_ids.update(str(uid) for uid in grievance_refs if uid is not None)
+            for audio_uid, media_list in grievance_refs:
+                if audio_uid is not None:
+                    referenced_ids.add(str(audio_uid))
+                for raw_id in media_list or ():
+                    referenced_ids.add(str(raw_id))
 
             notice_refs = (
                 await session.scalars(

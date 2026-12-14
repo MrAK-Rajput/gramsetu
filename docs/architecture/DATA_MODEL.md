@@ -15,7 +15,7 @@ Entities derived from the synopsis and confirmed in T-001/T-002; column-level de
 | public_work | Works status | id, tenant_id, title, status, budget_text, location, updated_at |
 | public_feed_cache | Cached IMD weather / Agmarknet / portal links | id, tenant_id, source_type (weather/mandi/portal), payload_json, fetched_at, expires_at |
 | scheme_document | RAG source metadata | id, title, source_url, publisher, published_at, verified_at, verified_by, language, sector, status |
-| grievance | Complaint | id, tracking_id (human-readable), client_uuid (idempotency), tenant_id, reporter_id, operator_id (nullable, Sahayak), consent_log_id (nullable), channel, category, department_id, description, audio_asset_id (nullable), transcript_status, location (geography, nullable), status, priority, created_at, updated_at |
+| grievance | Complaint | id, tracking_id (human-readable), client_uuid (idempotency), tenant_id, reporter_id, operator_id (nullable, Sahayak), consent_log_id (nullable), channel, category, department_id, description, audio_asset_id (nullable), media_asset_ids (JSONB UUID array), transcript_status, location (geography, nullable), status, priority, created_at, updated_at |
 | grievance_event | Timeline | id, grievance_id, from_status, to_status, actor_id, note, created_at |
 | grievance_embedding | Duplicate detection (`pgvector`) | grievance_id, tenant_id, vector (`Vector(768)`) |
 | media_asset | Compressed photo/audio | id, owner, object_key, mime, size, checksum |
@@ -27,13 +27,13 @@ Entities derived from the synopsis and confirmed in T-001/T-002; column-level de
 ## Client (Room, encrypted)
 | Entity | Notes |
 |---|---|
-| profile | Per-member, username, PIN hash (slow KDF), per-profile encrypted refresh token, language, role mode |
+| profile | Per-member, username, PIN hash (slow KDF), server `user_id` & `tenant_name`, per-profile encrypted access/refresh token, language, role |
 | cached_notice / cached_directory / cached_work / cached_scheme / cached_feed | With `fetched_at` freshness timestamp |
 | grievance_local | `client_uuid`, content, media refs, `sync_status`, `server_tracking_id` |
 | inspection_task_local / inspection_local | Cached assigned tasks + offline evidence capture |
-| outbox | Append-only: id, entity_type, entity_uuid, payload, attempts, next_retry_at, state |
+| outbox | Append-only: id, entity_type, entity_uuid, payload, attempts, next_retry_at, state (`FAILED_PERMANENT` isolated from pending sync queue) |
 | sync_cursor | Last delta sync token per resource |
-| consent_local | Pending consent records |
+| consent_local | Pending/synced consent records (`server_consent_id`, `withdrawn_at_epoch_ms`) |
 
 ## sync_status values
 DRAFT · SAVED_ON_DEVICE ("Saved on Device (Waiting to Sync)") · SYNCING · SERVER_ACKNOWLEDGED · FAILED_RETRY

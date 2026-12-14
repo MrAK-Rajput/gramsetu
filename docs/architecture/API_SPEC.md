@@ -18,7 +18,7 @@ Base path `/v1`. JSON over HTTPS. Auth: OAuth2/JWT bearer (including browse-only
 | Notices (admin) | POST/PATCH/DELETE `/admin/notices`, POST `/admin/notices/expire-stale` | official, admin | Audit-logged; optional uploaded audio or non-blocking server TTS generation via AI adapter |
 | Directory & Feeds | GET `/directory`, `/works`, `/charter`, `/feeds/weather`, `/feeds/mandi`, `/feeds/portals`; POST `/admin/feeds/refresh` | any (incl. guest); refresh official+ | Cached public datasets (IMD, Agmarknet) + official read-only portal deep-links |
 | Schemes | GET `/schemes`, `/schemes/{id}` | any (incl. guest) | Verified metadata + document links |
-| Grievances | POST `/grievances` | resident, sahayak | Idempotent; returns UUID + human-readable `tracking_id`; accepts optional `operator_id` + `consent_log_id` |
+| Grievances | POST `/grievances` | resident, sahayak | Idempotent; returns UUID + human-readable `tracking_id`; accepts optional `operator_id`, `consent_log_id`, `audio_asset_id`, and `media_asset_ids` (up to 5 uploaded photos/files) |
 | | GET `/grievances`, `/grievances/{id}`, `/grievances/{id}/events` | owner, sahayak (own assisted), official, admin | Plus public `GET /grievances/track/{tracking_id}` returning status timeline without PII *(for assisted beneficiaries)* |
 | | POST `/grievances/{id}/reopen`, `/feedback`, `/verify` | owner, sahayak (with consent) | Idempotent; `reopen` returns ticket to queue; `verify` closes `RESOLVED` → `VERIFIED_CLOSED` |
 | | POST `/admin/grievances/{id}/assign`, `/status` | official, admin | Audit-logged workflow matrix validation (`SUBMITTED → ASSIGNED/IN_PROGRESS → RESOLVED → VERIFIED_CLOSED/REOPENED`) |

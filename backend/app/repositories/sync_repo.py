@@ -164,6 +164,7 @@ class SqlAlchemySyncRepository:
                 department_id=resolved_department_id,
                 description=payload.description.strip(),
                 audio_asset_id=payload.audio_asset_id,
+                media_asset_ids=[str(uid) for uid in payload.media_asset_ids],
                 transcript_status=transcript_status,
                 location=point,
                 status="SUBMITTED",
@@ -200,6 +201,7 @@ class SqlAlchemySyncRepository:
                 department_id=resolved_department_id,
                 description=grievance.description,
                 audio_asset_id=payload.audio_asset_id,
+                media_asset_ids=list(payload.media_asset_ids),
                 transcript_status=transcript_status,
                 status="SUBMITTED",
                 priority="normal",
@@ -351,6 +353,23 @@ class SqlAlchemySyncRepository:
                     status_code=status.HTTP_404_NOT_FOUND,
                     title="Media Asset Not Found",
                     detail="Referenced audio_asset_id does not exist in this Gram Panchayat.",
+                    error_type="https://gramsetu.local/problems/media-not-found",
+                )
+        if payload.media_asset_ids:
+            unique_ids = list(dict.fromkeys(payload.media_asset_ids))
+            found_rows = (
+                await session.execute(
+                    select(MediaAsset.id).where(
+                        MediaAsset.tenant_id == tenant_id,
+                        MediaAsset.id.in_(unique_ids),
+                    )
+                )
+            ).scalars().all()
+            if len(found_rows) != len(unique_ids):
+                raise ProblemDetailError(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    title="Media Asset Not Found",
+                    detail="One or more media_asset_ids do not exist in this Gram Panchayat.",
                     error_type="https://gramsetu.local/problems/media-not-found",
                 )
 
@@ -556,6 +575,7 @@ class SqlAlchemySyncRepository:
                             "status": r.status,
                             "priority": r.priority,
                             "transcript_status": r.transcript_status,
+                            "media_asset_ids": r.media_asset_ids,
                         },
                     )
                     for r in rows[:limit]

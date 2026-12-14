@@ -17,6 +17,7 @@ class GrievanceCreateRequest(BaseModel):
     operator_id: UUID | None = None
     consent_log_id: UUID | None = None
     audio_asset_id: UUID | None = None
+    media_asset_ids: list[UUID] = Field(default_factory=list, max_length=5)
     latitude: float | None = Field(default=None, ge=-90.0, le=90.0)
     longitude: float | None = Field(default=None, ge=-180.0, le=180.0)
     client_created_at: datetime | None = None
@@ -43,6 +44,7 @@ class GrievanceCreateResponse(BaseModel):
     department_id: UUID | None = None
     description: str
     audio_asset_id: UUID | None = None
+    media_asset_ids: list[UUID] = Field(default_factory=list)
     transcript_status: str
     status: str
     priority: str

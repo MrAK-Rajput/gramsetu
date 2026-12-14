@@ -81,6 +81,7 @@ def _to_summary(
         department_id=grievance.department_id,
         description=grievance.description,
         audio_asset_id=grievance.audio_asset_id,
+        media_asset_ids=[UUID(raw) for raw in grievance.media_asset_ids],
         transcript_status=grievance.transcript_status,
         status=grievance.status,
         priority=grievance.priority,

@@ -33,6 +33,7 @@ class GrievanceSummaryResponse(BaseModel):
     department_id: UUID | None = None
     description: str
     audio_asset_id: UUID | None = None
+    media_asset_ids: list[UUID] = Field(default_factory=list)
     transcript_status: str
     status: str
     priority: str

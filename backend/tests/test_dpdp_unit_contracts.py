@@ -14,6 +14,7 @@ from app.repositories.auth_repo import (
     TenantRecord,
     UserRecord,
 )
+from app.schemas.sync import GrievanceCreateRequest
 from app.services.auth_service import AuthService
 from app.services.storage_service import ObjectStorageService
 
@@ -92,3 +93,25 @@ def test_presign_delete_builds_signed_delete_url() -> None:
     assert "X-Amz-Algorithm=AWS4-HMAC-SHA256" in url
     assert "X-Amz-Signature=" in url
     assert "tenant-1/user-1/asset.jpg" in url
+
+
+def test_grievance_create_request_accepts_up_to_five_media_asset_ids() -> None:
+    """Verify GrievanceCreateRequest accepts media_asset_ids up to 5 and enforces the cap."""
+    req = GrievanceCreateRequest(
+        client_uuid=uuid4(),
+        channel="app",
+        category="roads",
+        description="Road pothole photo evidence",
+        media_asset_ids=[uuid4(), uuid4()],
+    )
+    assert len(req.media_asset_ids) == 2
+    assert req.audio_asset_id is None
+
+    with pytest.raises(ValueError):
+        GrievanceCreateRequest(
+            client_uuid=uuid4(),
+            channel="app",
+            category="roads",
+            description="Too many photos",
+            media_asset_ids=[uuid4() for _ in range(6)],
+        )

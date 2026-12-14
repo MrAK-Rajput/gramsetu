@@ -13,6 +13,7 @@ from app.models.core import (
     ConsentLog,
     Grievance,
     GrievanceEvent,
+    MediaAsset,
     ResidentProfile,
     SyncReceipt,
     User,
@@ -373,3 +374,69 @@ async def test_batch_sync_mixed_new_and_replay_items(
         )
         assert g_count == 2
         assert c_count == 1
+
+
+async def test_grievance_persists_media_asset_ids_and_rejects_cross_tenant_assets(
+    client: AsyncClient,
+    db_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """Grievances store tenant-owned photo media_asset_ids cleanly and reject cross-tenant refs."""
+    token, user_id = await _register_resident(
+        client, tenant_id=GP_ALPHA_ID, username="photo_reporter"
+    )
+    alpha_photo_id = uuid4()
+    beta_photo_id = uuid4()
+    async with db_session_factory() as session:
+        session.add_all(
+            [
+                MediaAsset(
+                    id=alpha_photo_id,
+                    tenant_id=GP_ALPHA_ID,
+                    owner_id=user_id,
+                    object_key=f"{GP_ALPHA_ID}/{user_id}/photo.jpg",
+                    mime="image/jpeg",
+                    size_bytes=2048,
+                    sha256="a" * 64,
+                ),
+                MediaAsset(
+                    id=beta_photo_id,
+                    tenant_id=GP_BETA_ID,
+                    owner_id=user_id,
+                    object_key=f"{GP_BETA_ID}/{user_id}/other.jpg",
+                    mime="image/jpeg",
+                    size_bytes=2048,
+                    sha256="b" * 64,
+                ),
+            ]
+        )
+        await session.commit()
+
+    valid_uuid = uuid4()
+    resp = await client.post(
+        "/v1/grievances",
+        json={
+            "client_uuid": str(valid_uuid),
+            "channel": "app",
+            "category": "roads",
+            "description": "Broken culvert near pond",
+            "media_asset_ids": [str(alpha_photo_id)],
+        },
+        headers={"Authorization": f"Bearer {token}", "Idempotency-Key": str(valid_uuid)},
+    )
+    assert resp.status_code == 201
+    assert resp.json()["media_asset_ids"] == [str(alpha_photo_id)]
+    assert resp.json()["transcript_status"] == "not_applicable"
+
+    bad_uuid = uuid4()
+    cross_resp = await client.post(
+        "/v1/grievances",
+        json={
+            "client_uuid": str(bad_uuid),
+            "channel": "app",
+            "category": "roads",
+            "description": "Cross tenant asset should fail",
+            "media_asset_ids": [str(beta_photo_id)],
+        },
+        headers={"Authorization": f"Bearer {token}", "Idempotency-Key": str(bad_uuid)},
+    )
+    assert cross_resp.status_code == 404
