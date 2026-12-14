@@ -24,7 +24,7 @@ Measured from `android/app/build/outputs/apk/` via `:app:checkDebugApkSize` and 
 
 ## 3. Interactive Emulator / Physical Device Benchmark Status (`D-008`)
 - **Automated JVM/Robolectric + Gradle verification:** Executed cleanly (`ktlintCheck`, `detekt`, `testDebugUnitTest`, `checkDebugApkSize`, `checkReleaseApkSize` — `BUILD SUCCESSFUL`).
-- **Interactive 2 GB AVD (`-memory 2048`):** Booted `Pixel_10_Pro` headless at `2048 MiB`; `adb` reported `emulator-5554 unauthorized` due to Play Store image interactive USB-debugging confirmation dialog. Real wall-clock `am start -W` TTID and `dumpsys meminfo` readings are **pending ADB-authorized 2 GB AVD / physical 4 GB device run**.
+- **Interactive `RMX2156` Physical Device Run (`LJRGEUX8BQ6PKRLN`, Android 12 API 31, `3.54 GiB` RAM, `arm64-v8a`):** Verified live on-device: normal cold launch after force-stop **`1453–1778 ms`** (`< 3000 ms` budget even on unminified Debug APK), `TOTAL PSS` **`157,529–157,746 KB`** (`~154 MB`), and Release `arm64-v8a` APK **`7.70 MB`**. Full log in `docs/testing/PHYSICAL_DEVICE_TEST_RMX2156.md`. (Headless 2 GB AVD `-memory 2048` still requires Play Store image ADB pairing for emulator-specific TTID).
 
 ### Exact Commands for Interactive Device Verification (`D-008`)
 ```powershell

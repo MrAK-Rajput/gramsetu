@@ -41,6 +41,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Non-development validation for `AI_SERVICE_API_KEY` and `OBJECT_STORAGE_SECRET_KEY`, Android release TLS-only `network_security_config.xml`, and `web-admin` `vitest@4.1.12` + `postcss` security override resolving all 9 `pnpm audit` advisories (`T-084`).
 - DPDP Act self-service account erasure (`DELETE /v1/me`), consent withdrawal (`POST /v1/consent/{id}/withdraw`), and orphaned MinIO media TTL cleanup (`POST /v1/admin/media/cleanup-orphans`) with audit logging (`T-085`).
 - Dedicated `ai-service` GitHub Actions CI job (`uv sync --locked`, `ruff`, `mypy`, `pytest`, golden eval harness) and Android Room v7 `cached_scheme` (`MIGRATION_6_7`) offline delta sync (`T-086`).
+- End-to-end live-data readiness, UI/UX Material 3 `NavigationBar` overhaul, and physical device verification on `RMX2156` (`T-087`): wired live `/v1/tenants`, `/v1/auth/{register,login,refresh}`, `/v1/me`, `/v1/consent/{id}/withdraw`, OkHttp 401 refresh `Authenticator`, Consent outbox sync, Room v8 `MIGRATION_7_8`, grievance `media_asset_ids` + Alembic `0002` (`ADR-0011`), real Camera/Gallery/WAV/GPS capture, sanitized network/ProblemDetail banners, fixed `media_repo.py` `AuditLog` null `entity_id` & offline-profile Ask AI guest token fallback, and logged `docs/testing/PHYSICAL_DEVICE_TEST_RMX2156.md`.
 
 ### Changed
 - Reconciled product, architecture, dev, testing, and task docs against project synopsis and confirmed *(proposed)* defaults (`T-001`).

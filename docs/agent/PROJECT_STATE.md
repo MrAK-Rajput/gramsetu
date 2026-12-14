@@ -1,8 +1,8 @@
 # Project State
-_Last updated: 2026-12-13 by Antigravity (T-086 complete)_
+_Last updated: 2026-12-14 by Antigravity (T-087 complete)_
 
-**Phase:** Phase 8 & audit follow-ups (`T-083`–`T-086`) complete; next Phase 9 (`T-090`)
-**Code status:** `infra/`, `backend/` (Phases 1–7 & DPDP audit follow-ups), `ai-service/` (Phase 6; `8 passed`, 100% golden eval), `data/{seed,rag-corpus,golden-sets}/`, `android/` (Phases 2–8 incl. Room v7 `cached_scheme` & Keystore-encrypted tokens; `7.63 MB` arm64 release / `18.09 MB` debug APK), and `web-admin/` (Phase 7 + dep audit fix; `5 passed`, 0 advisories) implemented.
+**Phase:** Phase 8, audit follow-ups (`T-083`–`T-086`), and live readiness + `RMX2156` physical device verification (`T-087`) complete; next Phase 9 (`T-090`)
+**Code status:** `infra/` (Docker Postgres+PostGIS+pgvector & MinIO verified live), `backend/` (`0002` Alembic migration, `media_asset_ids`, DPDP fixes; `52 passed`), `ai-service/` (`8 passed`, live FAISS RAG verified), `data/{seed,rag-corpus,golden-sets}/`, `android/` (Room v8 `MIGRATION_7_8`, live auth/refresh/consent outbox, real Camera/Gallery/WAV/GPS capture, Material 3 `NavigationBar` shell; verified live on `RMX2156`), and `web-admin/` (`5 passed`, 0 advisories).
 **Docs status:** v0.2 reconciled (`T-001`), `D-001`…`D-013` & `ADR-0007`…`ADR-0010` (`T-002`), and Phases 1–7 documented.
 
 ## Done
@@ -46,6 +46,7 @@ _Last updated: 2026-12-13 by Antigravity (T-086 complete)_
 - T-084 Enforced non-dev validation of `AI_SERVICE_API_KEY` & `OBJECT_STORAGE_SECRET_KEY` (`backend` & `ai-service`), added TLS-only Android release `network_security_config.xml` + HTTPS `API_BASE_URL` build guard (`checkReleaseApkSize` `7.62 MB`), and upgraded `web-admin` `vitest` (`4.1.12`) + `postcss` override (`0` `pnpm audit` advisories)
 - T-085 Implemented DPDP account erasure (`DELETE /v1/me`), consent withdrawal (`POST /v1/consent/{id}/withdraw`), SigV4 `ObjectStorageService.delete_object`, and orphaned media TTL cleanup (`POST /v1/admin/media/cleanup-orphans`) with `AuditLog` tracking and `test_dpdp_and_media_ttl.py` (`ruff` + `mypy --strict` clean across 83 source files; Postgres execution pending Docker engine)
 - T-086 Aligned `API_SPEC.md`/`DATA_MODEL.md` doc drift (`GET /admin/documents` & `Role` enum note), implemented Android Room v7 `cached_scheme` (`MIGRATION_6_7`, `CachedSchemeEntity`, `syncSchemes` + `Migration6To7Test` + scheme delta tombstone test), and added the dedicated `ai-service` GitHub Actions CI job
+- T-087 End-to-end live readiness, Material 3 `NavigationBar` UI/UX overhaul & physical device verification (`RMX2156`, Android 12 / 3.54 GiB RAM): wired live `/v1/tenants`, `/v1/auth/{register,login,refresh}`, `/v1/me`, `/v1/consent/{id}/withdraw`, OkHttp 401 refresh `Authenticator`, Consent outbox sync, Room v8 `MIGRATION_7_8`, grievance `media_asset_ids` + Alembic `0002` (`ADR-0011`), real Camera/Gallery/WAV/GPS capture, fixed `media_repo.py` `AuditLog` null `entity_id` & `RoomActiveBearerTokenProvider` guest-token fallback, verified `52/52` backend Postgres/MinIO tests + full Android/AI/web-admin suites + live `RMX2156` cold start (`1453–1778 ms`), `154 MB` PSS, and bilingual E2E flows (`PHYSICAL_DEVICE_TEST_RMX2156.md`)
 
 ## In progress
 - (none)
@@ -61,4 +62,4 @@ _Last updated: 2026-12-13 by Antigravity (T-086 complete)_
 - `backend`: `cd backend && uv run fastapi dev` | `cd backend && uv run pytest -v` | `cd backend && uv run ruff check . && uv run mypy .`
 
 ## Metrics snapshot (fill during Phase 8)
-APK size: 7.63 MB arm64 R8 release (18.09 MB debug; <30 MB budget) · Cold start: SQLCipher/Keystore deferred lazily (`am start -W` pending ADB-authorized 2 GB device) · Offline flows: Room+Outbox verified (unit/integration) · Sync reconciliation: idempotent `sync_receipt` verified · Intent accuracy: 100.0% (`24/24`) · Faithfulness: 100.0% (`12/12`)
+APK size: 7.70 MB arm64 R8 release (18.09 MB debug; <30 MB budget) · Cold start (`RMX2156`): 1453–1778 ms normal cold launch (`154 MB` PSS) · Offline + Live E2E: verified on `RMX2156` (Android 12) + Docker Postgres/MinIO (`52 passed`) · Intent accuracy: 100.0% (`24/24`) · Faithfulness: 100.0% (`12/12`)

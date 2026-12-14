@@ -16,7 +16,7 @@ Maps requirements to tests. Fill the "Test IDs" column as tests are written.
 | Device | RAM | Android | Role |
 |---|---|---|---|
 | Android Emulator (2 GB AVD, `hw.ramSize=2048`) | 2 GB | API 31+ | cold-start (TTID < 3 s), APK (< 30 MB), memory, cloud/recorded-audio fallback |
-| Physical 4 GB device (record exact model at test time) | 4 GB | | on-device ASR/TTS (`≥3 GB` tier), camera/voice capture, LAN/tunnel sync |
+| Physical 4 GB device (`RMX2156`, 3.54 GiB RAM) | 4 GB | Android 12 (API 31) | on-device ASR/TTS tier, camera/voice/GPS capture, live `adb reverse` sync & cold start (`1453–1778 ms`, `154 MB` PSS; `PHYSICAL_DEVICE_TEST_RMX2156.md`) |
 | Android Emulator (4–6 GB AVD) | 4–6 GB | API 33+ | UI/instrumented regression, high-tier pack tests |
 
 ## Measurement protocols
