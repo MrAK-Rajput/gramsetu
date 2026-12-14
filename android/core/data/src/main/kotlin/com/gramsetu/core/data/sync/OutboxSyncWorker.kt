@@ -5,15 +5,17 @@ import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.gramsetu.core.domain.repository.OutboxRepository
+import com.gramsetu.core.domain.repository.ProfileRepository
 import com.gramsetu.core.domain.sync.BackoffCalculator
 import com.gramsetu.core.domain.sync.OutboxDispatchResult
 import com.gramsetu.core.domain.sync.OutboxTransport
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import kotlinx.coroutines.flow.first
 import kotlin.random.Random
 
 /**
- * WorkManager worker draining the Room outbox sequentially when network connectivity is available.
+ * WorkManager worker draining the active profile's Room outbox when network connectivity is available.
  */
 @HiltWorker
 class OutboxSyncWorker
@@ -23,11 +25,13 @@ class OutboxSyncWorker
         @Assisted workerParams: WorkerParameters,
         private val outboxRepository: OutboxRepository,
         private val outboxTransport: OutboxTransport,
+        private val profileRepository: ProfileRepository,
     ) : CoroutineWorker(appContext, workerParams) {
         override suspend fun doWork(): Result {
+            val active = profileRepository.activeProfile.first() ?: return Result.success()
             outboxRepository.recoverStuckSyncing()
             val now = System.currentTimeMillis()
-            val pending = outboxRepository.getPendingItems(now)
+            val pending = outboxRepository.getPendingItemsForProfile(active.id, now)
             var shouldRetry = false
 
             for (item in pending) {

@@ -32,6 +32,27 @@ class PanchayatHubScreenTest {
     val composeRule = createComposeRule()
 
     @Test
+    fun `loading cache does not flash empty notices or not synced yet before Room emits`() {
+        val state =
+            PanchayatHubUiState(
+                language = LanguageCode.ENGLISH,
+                sessionMode = SessionMode.Guest("gp-1", "Rampur GP"),
+                selectedTab = HubTab.NOTICES,
+                isCacheLoaded = false,
+                notices = emptyList(),
+            )
+        composeRule.setContent {
+            GramSetuTheme {
+                PanchayatHubScreen(state = state, actions = sampleActions())
+            }
+        }
+
+        composeRule.onNodeWithTag("hub_initial_loading").assertIsDisplayed()
+        composeRule.onNodeWithText("No notices in this category yet.").assertDoesNotExist()
+        composeRule.onNodeWithText("Not synced yet").assertDoesNotExist()
+    }
+
+    @Test
     fun `notices tab renders categorised notices, offline freshness, and triggers audio listen`() {
         var listenedId: String? = null
         val state = sampleState(HubTab.NOTICES)

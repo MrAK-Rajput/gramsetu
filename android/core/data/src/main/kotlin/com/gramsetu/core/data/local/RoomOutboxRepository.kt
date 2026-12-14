@@ -53,7 +53,29 @@ class RoomOutboxRepository
             }
         }
 
+        override fun observeGrievancesForProfile(
+            tenantId: String,
+            profileId: String,
+        ): Flow<List<GrievanceDraft>> {
+            return combine(
+                outboxDao.observeGrievancesForProfile(tenantId, profileId),
+                outboxDao.observeOutboxErrors(),
+            ) { rows, errors ->
+                val errorByUuid = errors.associate { it.entityUuid to it.lastError }
+                rows.map { entity ->
+                    entity.toDomain(json).copy(lastError = errorByUuid[entity.clientUuid])
+                }
+            }
+        }
+
         override fun observePendingCount(): Flow<Int> = outboxDao.observePendingCount()
+
+        override fun observePendingCountForProfile(profileId: String): Flow<Int> {
+            return outboxDao.observePendingCountForProfile(profileId)
+        }
+
+        override fun observeNeedsAttentionCountForProfile(profileId: String): Flow<Int> =
+            outboxDao.observeNeedsAttentionCountForProfile(profileId)
 
         override suspend fun saveGrievanceOffline(input: CreateGrievanceOfflineInput): GrievanceDraft {
             val now = System.currentTimeMillis()
@@ -99,13 +121,62 @@ class RoomOutboxRepository
                     attempts = 0,
                     nextRetryAtEpochMs = now,
                     createdAtEpochMs = now,
+                    ownerProfileId = input.reporterId,
                 )
             outboxDao.insertGrievanceWithOutbox(grievance, outbox)
             return grievance.toDomain(json)
         }
 
+        override suspend fun saveDraft(input: CreateGrievanceOfflineInput): GrievanceDraft {
+            val now = System.currentTimeMillis()
+            val existing = outboxDao.getActiveDraft(input.tenantId, input.reporterId)
+            val draftUuid = existing?.clientUuid ?: UuidV7.generate(now)
+            val entity =
+                GrievanceLocalEntity(
+                    clientUuid = draftUuid,
+                    tenantId = input.tenantId,
+                    reporterId = input.reporterId,
+                    operatorId = input.operatorId,
+                    consentLogId = input.consentLogId,
+                    channel = input.channel,
+                    category = input.category,
+                    description = input.description,
+                    mediaAssetIdsJson = GrievanceLocalEntity.encodeList(emptyList(), json),
+                    localMediaPathsJson = GrievanceLocalEntity.encodeList(input.localMediaPaths, json),
+                    latitude = input.latitude,
+                    longitude = input.longitude,
+                    syncStatus = SyncStatus.DRAFT.name,
+                    serverTrackingId = null,
+                    createdAtEpochMs = existing?.createdAtEpochMs ?: now,
+                    updatedAtEpochMs = now,
+                )
+            outboxDao.upsertGrievance(entity)
+            return entity.toDomain(json)
+        }
+
+        override suspend fun loadActiveDraft(
+            tenantId: String,
+            reporterId: String,
+        ): GrievanceDraft? {
+            return outboxDao.getActiveDraft(tenantId, reporterId)?.toDomain(json)
+        }
+
+        override suspend fun clearActiveDraft(
+            tenantId: String,
+            reporterId: String,
+        ) {
+            outboxDao.deleteDraftsForProfile(tenantId, reporterId)
+        }
+
         override suspend fun getPendingItems(nowEpochMs: Long): List<OutboxItem> {
             return outboxDao.getPendingItems(nowEpochMs).map { it.toDomain() }
+        }
+
+        override suspend fun getPendingItemsForProfile(
+            profileId: String,
+            nowEpochMs: Long,
+        ): List<OutboxItem> {
+            return outboxDao.getPendingItemsForProfile(profileId, nowEpochMs).map { it.toDomain() }
         }
 
         override suspend fun markSyncing(

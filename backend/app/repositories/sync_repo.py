@@ -10,7 +10,7 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.auth.roles import Role
+from app.auth.roles import OFFICIAL_ROLES, Role
 from app.core.errors import ProblemDetailError
 from app.models.core import (
     AuditLog,
@@ -114,7 +114,9 @@ class SqlAlchemySyncRepository:
             if existing is not None:
                 return GrievanceCreateResponse.model_validate(existing.response_json), True
 
-            await self._validate_references(session, tenant_id=tenant_id, payload=payload)
+            await self._validate_references(
+                session, tenant_id=tenant_id, actor_id=actor_id, payload=payload
+            )
 
             server_now = datetime.now(UTC)
             grievance_id = uuid4()
@@ -416,6 +418,7 @@ class SqlAlchemySyncRepository:
         session: AsyncSession,
         *,
         tenant_id: UUID,
+        actor_id: UUID,
         payload: GrievanceCreateRequest,
     ) -> None:
         if payload.operator_id is not None:
@@ -423,51 +426,85 @@ class SqlAlchemySyncRepository:
                 session, user_id=payload.operator_id, tenant_id=tenant_id
             )
         if payload.consent_log_id is not None:
-            consent_tenant = (
+            consent = (
                 await session.execute(
-                    select(ConsentLog.tenant_id).where(ConsentLog.id == payload.consent_log_id)
+                    select(ConsentLog).where(ConsentLog.id == payload.consent_log_id)
                 )
             ).scalar_one_or_none()
-            if consent_tenant != tenant_id:
+            if consent is None or consent.tenant_id != tenant_id:
                 raise ProblemDetailError(
                     status_code=status.HTTP_404_NOT_FOUND,
                     title="Consent Log Not Found",
                     detail="Referenced consent_log_id does not exist in this Gram Panchayat.",
                     error_type="https://gramsetu.local/problems/consent-not-found",
                 )
-        if payload.audio_asset_id is not None:
-            media_tenant = (
-                await session.execute(
-                    select(MediaAsset.tenant_id).where(MediaAsset.id == payload.audio_asset_id)
+            if actor_id not in {consent.user_id, consent.operator_id}:
+                raise ProblemDetailError(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    title="Forbidden",
+                    detail="You are not authorized to reference another user's consent record.",
+                    error_type="https://gramsetu.local/problems/consent-ownership-denied",
                 )
-            ).scalar_one_or_none()
-            if media_tenant != tenant_id:
+            withdrawn_audit = await session.scalar(
+                select(AuditLog.id).where(
+                    AuditLog.tenant_id == tenant_id,
+                    AuditLog.entity_type == "consent_log",
+                    AuditLog.entity_id == consent.id,
+                    AuditLog.action == "dpdp_consent_withdrawn",
+                )
+            )
+            if withdrawn_audit is not None or consent.mode == "withdrawn":
+                raise ProblemDetailError(
+                    status_code=status.HTTP_409_CONFLICT,
+                    title="Consent Withdrawn",
+                    detail="Referenced consent record has been withdrawn.",
+                    error_type="https://gramsetu.local/problems/consent-withdrawn",
+                )
+        if payload.audio_asset_id is not None:
+            media_row = (
+                await session.execute(
+                    select(MediaAsset.tenant_id, MediaAsset.owner_id).where(
+                        MediaAsset.id == payload.audio_asset_id
+                    )
+                )
+            ).one_or_none()
+            if media_row is None or media_row[0] != tenant_id:
                 raise ProblemDetailError(
                     status_code=status.HTTP_404_NOT_FOUND,
                     title="Media Asset Not Found",
                     detail="Referenced audio_asset_id does not exist in this Gram Panchayat.",
                     error_type="https://gramsetu.local/problems/media-not-found",
                 )
+            if media_row[1] != actor_id:
+                raise ProblemDetailError(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    title="Forbidden",
+                    detail="You do not own the referenced audio attachment.",
+                    error_type="https://gramsetu.local/problems/media-ownership-denied",
+                )
         if payload.media_asset_ids:
             unique_ids = list(dict.fromkeys(payload.media_asset_ids))
             found_rows = (
-                (
-                    await session.execute(
-                        select(MediaAsset.id).where(
-                            MediaAsset.tenant_id == tenant_id,
-                            MediaAsset.id.in_(unique_ids),
-                        )
+                await session.execute(
+                    select(MediaAsset.id, MediaAsset.owner_id).where(
+                        MediaAsset.tenant_id == tenant_id,
+                        MediaAsset.id.in_(unique_ids),
                     )
                 )
-                .scalars()
-                .all()
-            )
+            ).all()
             if len(found_rows) != len(unique_ids):
                 raise ProblemDetailError(
                     status_code=status.HTTP_404_NOT_FOUND,
                     title="Media Asset Not Found",
                     detail="One or more media_asset_ids do not exist in this Gram Panchayat.",
                     error_type="https://gramsetu.local/problems/media-not-found",
+                )
+            if any(row[1] != actor_id for row in found_rows):
+                raise ProblemDetailError(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    title="Forbidden",
+                    detail="One or more media attachments belong to another user.",
+                    error_type="https://gramsetu.local/problems/media-ownership-denied",
                 )
 
     async def _assert_user_in_tenant(
@@ -649,13 +686,15 @@ class SqlAlchemySyncRepository:
                 return items, len(rows) > limit, server_now
 
             if resource == "grievances":
+                if role == Role.GUEST or user_id is None:
+                    return [], False, server_now
                 stmt = select(Grievance).where(Grievance.tenant_id == tenant_id)
-                if role == Role.RESIDENT and user_id is not None:
-                    stmt = stmt.where(Grievance.reporter_id == user_id)
-                elif role == Role.SAHAYAK and user_id is not None:
+                if role == Role.SAHAYAK:
                     stmt = stmt.where(
                         or_(Grievance.reporter_id == user_id, Grievance.operator_id == user_id)
                     )
+                elif role not in OFFICIAL_ROLES:
+                    stmt = stmt.where(Grievance.reporter_id == user_id)
                 rows = await self._fetch_rows(
                     session, stmt, Grievance.updated_at, Grievance.id, cursor_ts, cursor_id, limit
                 )
@@ -679,8 +718,12 @@ class SqlAlchemySyncRepository:
                 ]
                 return items, len(rows) > limit, server_now
 
+            if role == Role.GUEST or user_id is None or (
+                role != Role.FIELD_WORKER and role not in OFFICIAL_ROLES
+            ):
+                return [], False, server_now
             stmt_tasks = select(InspectionTask).where(InspectionTask.tenant_id == tenant_id)
-            if role == Role.FIELD_WORKER and user_id is not None:
+            if role == Role.FIELD_WORKER:
                 stmt_tasks = stmt_tasks.where(InspectionTask.assignee_id == user_id)
             rows = await self._fetch_rows(
                 session,

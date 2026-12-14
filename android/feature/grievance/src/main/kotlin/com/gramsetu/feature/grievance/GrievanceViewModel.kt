@@ -1,11 +1,10 @@
 package com.gramsetu.feature.grievance
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gramsetu.core.domain.audio.AudioPromptPlayer
-import com.gramsetu.core.domain.grievance.DuplicateCandidate
 import com.gramsetu.core.domain.grievance.DuplicateCheckInput
-import com.gramsetu.core.domain.grievance.TrackedGrievanceResult
 import com.gramsetu.core.domain.model.LanguageCode
 import com.gramsetu.core.domain.model.SessionMode
 import com.gramsetu.core.domain.repository.CreateGrievanceOfflineInput
@@ -13,6 +12,8 @@ import com.gramsetu.core.domain.repository.GrievanceTrackingRepository
 import com.gramsetu.core.domain.repository.OnboardingRepository
 import com.gramsetu.core.domain.repository.OutboxRepository
 import com.gramsetu.core.domain.repository.OutboxScheduler
+import com.gramsetu.core.domain.repository.ProfileRepository
+import com.gramsetu.core.domain.repository.ServerLinkResult
 import com.gramsetu.core.domain.repository.SessionRepository
 import com.gramsetu.core.domain.sync.GrievanceDraft
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -23,36 +24,18 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.io.File
 import javax.inject.Inject
-
-private data class GrievanceDraftForm(
-    val selectedTab: GrievanceTab = GrievanceTab.FILE_COMPLAINT,
-    val category: String = "water",
-    val channel: String = "app",
-    val description: String = "",
-    val attachedMediaPaths: List<String> = emptyList(),
-    val includeLocation: Boolean = false,
-    val latitudeInput: String = "",
-    val longitudeInput: String = "",
-    val showReadBackConfirm: Boolean = false,
-    val lastSavedDraft: GrievanceDraft? = null,
-    val trackingIdQuery: String = "",
-    val trackedResult: TrackedGrievanceResult? = null,
-    val reopenReasonInput: String = "",
-    val feedbackCommentInput: String = "",
-    val statusFeedbackBanner: String? = null,
-    val duplicateWarnings: List<DuplicateCandidate> = emptyList(),
-    val isLoading: Boolean = false,
-    val isSaving: Boolean = false,
-    val errorMessage: String? = null,
-)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class GrievanceViewModel
     @Inject
+    @Suppress("LongParameterList")
     constructor(
         private val outboxRepository: OutboxRepository,
         private val outboxScheduler: OutboxScheduler,
@@ -60,8 +43,30 @@ class GrievanceViewModel
         onboardingRepository: OnboardingRepository,
         private val sessionRepository: SessionRepository,
         private val audioPromptPlayer: AudioPromptPlayer,
+        private val savedStateHandle: SavedStateHandle,
+        private val profileRepository: ProfileRepository?,
     ) : ViewModel() {
-        private val form = MutableStateFlow(GrievanceDraftForm())
+        constructor(
+            outboxRepository: OutboxRepository,
+            outboxScheduler: OutboxScheduler,
+            trackingRepository: GrievanceTrackingRepository,
+            onboardingRepository: OnboardingRepository,
+            sessionRepository: SessionRepository,
+            audioPromptPlayer: AudioPromptPlayer,
+        ) : this(
+            outboxRepository = outboxRepository,
+            outboxScheduler = outboxScheduler,
+            trackingRepository = trackingRepository,
+            onboardingRepository = onboardingRepository,
+            sessionRepository = sessionRepository,
+            audioPromptPlayer = audioPromptPlayer,
+            savedStateHandle = SavedStateHandle(),
+            profileRepository = null,
+        )
+
+        private val form = MutableStateFlow(GrievanceDraftHelper.restore(savedStateHandle))
+        private var lastObservedSessionKey: String? = null
+        private var hasInitializedSessionKey = false
 
         private val sessionTenantFlow: Flow<Pair<SessionMode?, String>> =
             combine(
@@ -79,20 +84,73 @@ class GrievanceViewModel
             }
 
         private val localGrievancesFlow: Flow<List<GrievanceDraft>> =
-            sessionTenantFlow.flatMapLatest { (_, tenantId) ->
-                outboxRepository.observeGrievances(tenantId)
+            sessionTenantFlow.flatMapLatest { (mode, tenantId) ->
+                val profileId = GrievanceDraftHelper.resolveProfileId(mode)
+                if (profileId == null) {
+                    flowOf(emptyList())
+                } else {
+                    outboxRepository.observeGrievancesForProfile(tenantId, profileId)
+                }
             }
+
+        private val needsServerSignInFlow: Flow<Boolean> =
+            sessionRepository.sessionMode.flatMapLatest { mode ->
+                val profileId = GrievanceDraftHelper.resolveProfileId(mode)
+                val repo = profileRepository
+                if (profileId != null && repo != null) {
+                    repo.observeHasServerTokens(profileId).map { !it }
+                } else {
+                    flowOf(false)
+                }
+            }
+
+        init {
+            viewModelScope.launch {
+                sessionRepository.sessionMode.collect { mode ->
+                    handleSessionChange(mode)
+                }
+            }
+        }
+
+        private suspend fun handleSessionChange(mode: SessionMode?) {
+            val newKey = GrievanceDraftHelper.sessionKeyFor(mode)
+            if (!hasInitializedSessionKey) {
+                hasInitializedSessionKey = true
+                lastObservedSessionKey = newKey
+                val actors = GrievanceDraftHelper.resolveActors(mode)
+                val shouldHydrate =
+                    form.value.description.isBlank() &&
+                        form.value.attachedMediaPaths.isEmpty()
+                if (actors != null && shouldHydrate) {
+                    val roomDraft = outboxRepository.loadActiveDraft(actors.tenantId, actors.reporterId)
+                    if (roomDraft != null) {
+                        val merged = GrievanceDraftHelper.mergeRoomDraft(form.value, roomDraft)
+                        form.value = merged
+                        GrievanceDraftHelper.save(savedStateHandle, merged)
+                    }
+                }
+            } else if (newKey != lastObservedSessionKey) {
+                lastObservedSessionKey = newKey
+                val reset = GrievanceDraftForm()
+                form.value = reset
+                GrievanceDraftHelper.save(savedStateHandle, reset)
+                GrievanceDraftHelper.setPendingCapturePath(savedStateHandle, null)
+            }
+        }
 
         val uiState: StateFlow<GrievanceUiState> =
             combine(
                 onboardingRepository.preferences,
                 sessionTenantFlow,
                 localGrievancesFlow,
+                needsServerSignInFlow,
                 form,
-            ) { prefs, (mode, _), drafts, f ->
+            ) { prefs, (mode, _), drafts, needsSignIn, f ->
                 GrievanceUiState(
                     language = prefs.selectedLanguage ?: LanguageCode.HINDI,
                     sessionMode = mode,
+                    isSessionLoaded = true,
+                    needsServerSignIn = needsSignIn,
                     selectedTab = f.selectedTab,
                     category = f.category,
                     channel = f.channel,
@@ -117,68 +175,95 @@ class GrievanceViewModel
             }.stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5_000),
-                initialValue = GrievanceUiState(),
+                initialValue = GrievanceUiState(isSessionLoaded = false),
             )
 
-        fun selectTab(tab: GrievanceTab) {
-            form.value =
-                form.value.copy(
-                    selectedTab = tab,
-                    statusFeedbackBanner = null,
-                    errorMessage = null,
-                )
+        fun selectTab(tab: GrievanceTab) =
+            updateFormAndSaveState {
+                it.copy(selectedTab = tab, lastSavedDraft = null, statusFeedbackBanner = null, errorMessage = null)
+            }
+
+        fun dismissSavedBanner() = updateFormAndSaveState { it.copy(lastSavedDraft = null) }
+
+        fun selectCategory(category: String) = updateFormAndPersistDraft { it.copy(category = category) }
+
+        fun selectChannel(channel: String) = updateFormAndPersistDraft { it.copy(channel = channel) }
+
+        fun updateDescription(text: String) = updateFormAndPersistDraft { it.copy(description = text) }
+
+        fun prepareCameraCapture(path: String) = GrievanceDraftHelper.setPendingCapturePath(savedStateHandle, path)
+
+        fun completeCameraCapture() {
+            val pendingPath = GrievanceDraftHelper.takePendingCapturePath(savedStateHandle) ?: return
+            val file = File(pendingPath)
+            if (file.exists() && file.length() > 0L) {
+                attachMediaPath(file.absolutePath)
+            } else {
+                runCatching { file.delete() }
+            }
         }
 
-        fun selectCategory(category: String) {
-            form.value = form.value.copy(category = category)
-        }
-
-        fun selectChannel(channel: String) {
-            form.value = form.value.copy(channel = channel)
-        }
-
-        fun updateDescription(text: String) {
-            form.value = form.value.copy(description = text)
+        fun cancelCameraCapture() {
+            val pendingPath = GrievanceDraftHelper.takePendingCapturePath(savedStateHandle) ?: return
+            runCatching { File(pendingPath).delete() }
         }
 
         fun attachMediaPath(path: String) {
             val current = form.value.attachedMediaPaths
             if (path.isNotBlank() && path !in current && current.size < MAX_ATTACHMENTS) {
-                form.value = form.value.copy(attachedMediaPaths = current + path, errorMessage = null)
+                updateFormAndPersistDraft { it.copy(attachedMediaPaths = current + path, errorMessage = null) }
             }
         }
 
         fun removeMediaPath(path: String) {
-            form.value = form.value.copy(attachedMediaPaths = form.value.attachedMediaPaths - path)
+            updateFormAndPersistDraft { it.copy(attachedMediaPaths = it.attachedMediaPaths - path) }
         }
 
         fun setLocationEnabled(enabled: Boolean) {
-            form.value = form.value.copy(includeLocation = enabled, errorMessage = null)
+            updateFormAndPersistDraft { it.copy(includeLocation = enabled, errorMessage = null) }
         }
 
         fun updateLatitude(value: String) {
-            form.value = form.value.copy(latitudeInput = value, errorMessage = null)
+            updateFormAndPersistDraft { it.copy(latitudeInput = value, errorMessage = null) }
         }
 
         fun updateLongitude(value: String) {
-            form.value = form.value.copy(longitudeInput = value, errorMessage = null)
+            updateFormAndPersistDraft { it.copy(longitudeInput = value, errorMessage = null) }
         }
 
-        fun setError(message: String) {
-            form.value = form.value.copy(errorMessage = message)
-        }
+        fun setError(message: String) = updateFormAndSaveState { it.copy(errorMessage = message) }
 
-        fun dismissError() {
-            form.value = form.value.copy(errorMessage = null)
+        fun dismissError() = updateFormAndSaveState { it.copy(errorMessage = null) }
+
+        fun linkWithPin(pin: String) {
+            val repo = profileRepository ?: return
+            viewModelScope.launch {
+                updateFormAndSaveState { it.copy(isLoading = true, errorMessage = null) }
+                val errMsg =
+                    when (val res = repo.linkActiveProfileOnline(pin)) {
+                        is ServerLinkResult.Linked -> {
+                            outboxScheduler.scheduleImmediateOrWhenOnline()
+                            null
+                        }
+                        is ServerLinkResult.InvalidPin ->
+                            "Incorrect PIN. ${res.attemptsRemaining} attempt(s) left."
+                        ServerLinkResult.LockedOut -> "Profile temporarily locked."
+                        is ServerLinkResult.NeedsSignIn -> res.reason
+                        is ServerLinkResult.Offline -> res.reason
+                    }
+                updateFormAndSaveState { it.copy(isLoading = false, errorMessage = errMsg) }
+            }
         }
 
         fun checkSimilarGrievances() {
             val current = uiState.value
             val desc = current.description.trim()
             if (desc.length < 3) return
-            val coords = resolveValidatedCoordinates(current) ?: (null to null)
+            val coords =
+                GrievanceDraftHelper.resolveCoordinates(current.latitudeInput, current.longitudeInput)
+                    ?: (null to null)
             viewModelScope.launch {
-                form.value = form.value.copy(isLoading = true, errorMessage = null)
+                updateFormAndSaveState { it.copy(isLoading = true, errorMessage = null) }
                 val matches =
                     trackingRepository.checkDuplicates(
                         DuplicateCheckInput(
@@ -188,35 +273,37 @@ class GrievanceViewModel
                             longitude = coords.second,
                         ),
                     )
-                form.value =
-                    form.value.copy(
+                updateFormAndSaveState {
+                    it.copy(
                         isLoading = false,
                         duplicateWarnings = matches,
                         errorMessage = trackingRepository.lastErrorMessage(),
                     )
+                }
             }
         }
 
         fun requestReadBack() {
             val current = uiState.value
             if (current.description.trim().length < 3) return
-            if (current.includeLocation && resolveValidatedCoordinates(current) == null) {
+            val coords = GrievanceDraftHelper.resolveCoordinates(current.latitudeInput, current.longitudeInput)
+            if (current.includeLocation && coords == null) {
                 val msg =
                     if (current.language == LanguageCode.HINDI) {
                         "अक्षांश और देशांतर दोनों मान्य रूप में दर्ज करें।"
                     } else {
                         "Provide both valid Latitude (-90..90) and Longitude (-180..180)."
                     }
-                form.value = form.value.copy(errorMessage = msg)
+                updateFormAndSaveState { it.copy(errorMessage = msg) }
                 return
             }
-            form.value = form.value.copy(showReadBackConfirm = true, errorMessage = null)
+            updateFormAndSaveState { it.copy(showReadBackConfirm = true, errorMessage = null) }
             speakReadBack()
         }
 
         fun speakReadBack() {
             val snapshot = uiState.value
-            val localizedCategory = localizedCategoryLabel(snapshot.category, snapshot.language)
+            val localizedCategory = GrievanceDraftHelper.localizedCategory(snapshot.category, snapshot.language)
             val mediaCount = snapshot.attachedMediaPaths.size
             val summary =
                 if (snapshot.language == LanguageCode.HINDI) {
@@ -229,33 +316,35 @@ class GrievanceViewModel
 
         fun dismissReadBack() {
             audioPromptPlayer.stop()
-            form.value = form.value.copy(showReadBackConfirm = false)
+            updateFormAndSaveState { it.copy(showReadBackConfirm = false) }
         }
 
         fun confirmAndSaveOffline() {
             val current = uiState.value
-            val actors = if (current.isSaving) null else resolveActors(current.sessionMode)
+            val actors = if (current.isSaving) null else GrievanceDraftHelper.resolveActors(current.sessionMode)
             val coords =
                 if (current.includeLocation) {
-                    resolveValidatedCoordinates(current)
+                    GrievanceDraftHelper.resolveCoordinates(current.latitudeInput, current.longitudeInput)
                 } else {
                     null to null
                 }
             when {
                 actors == null -> Unit
                 coords == null ->
-                    form.value = form.value.copy(errorMessage = "Provide both valid Latitude and Longitude.")
+                    updateFormAndSaveState {
+                        it.copy(errorMessage = "Provide both valid Latitude and Longitude.")
+                    }
                 else -> launchSaveOffline(current, actors, coords)
             }
         }
 
         private fun launchSaveOffline(
             current: GrievanceUiState,
-            actors: ActorTriple,
+            actors: GrievanceActorTriple,
             coords: Pair<Double?, Double?>,
         ) {
             viewModelScope.launch {
-                form.value = form.value.copy(isSaving = true, errorMessage = null)
+                updateFormAndSaveState { it.copy(isSaving = true, errorMessage = null) }
                 val saved =
                     outboxRepository.saveGrievanceOffline(
                         CreateGrievanceOfflineInput(
@@ -273,8 +362,8 @@ class GrievanceViewModel
                     )
                 outboxScheduler.scheduleImmediateOrWhenOnline()
                 audioPromptPlayer.stop()
-                form.value =
-                    form.value.copy(
+                updateFormAndSaveState {
+                    it.copy(
                         category = "water",
                         channel = "app",
                         description = "",
@@ -288,6 +377,7 @@ class GrievanceViewModel
                         duplicateWarnings = emptyList(),
                         isSaving = false,
                     )
+                }
             }
         }
 
@@ -298,15 +388,15 @@ class GrievanceViewModel
             }
         }
 
-        fun updateTrackingQuery(query: String) {
-            form.value = form.value.copy(trackingIdQuery = query)
-        }
+        fun updateTrackingQuery(query: String) = updateFormAndSaveState { it.copy(trackingIdQuery = query) }
 
         fun lookupTrackingId(trackingId: String) {
             val cleaned = trackingId.trim()
             if (cleaned.isEmpty()) return
             viewModelScope.launch {
-                form.value = form.value.copy(isLoading = true, statusFeedbackBanner = null, errorMessage = null)
+                updateFormAndSaveState {
+                    it.copy(isLoading = true, statusFeedbackBanner = null, errorMessage = null)
+                }
                 val result = trackingRepository.trackByTrackingId(cleaned)
                 val err =
                     trackingRepository.lastErrorMessage()
@@ -319,86 +409,73 @@ class GrievanceViewModel
                         } else {
                             null
                         }
-                form.value =
-                    form.value.copy(
+                updateFormAndSaveState {
+                    it.copy(
                         isLoading = false,
                         trackingIdQuery = cleaned,
                         trackedResult = result,
                         errorMessage = err,
                     )
+                }
             }
         }
 
-        fun updateReopenReason(reason: String) {
-            form.value = form.value.copy(reopenReasonInput = reason)
-        }
+        fun updateReopenReason(reason: String) = updateFormAndSaveState { it.copy(reopenReasonInput = reason) }
 
         fun submitReopen(grievanceId: String) {
             val reason = form.value.reopenReasonInput.trim()
             if (reason.length < 3) return
             viewModelScope.launch {
-                form.value = form.value.copy(isLoading = true, errorMessage = null)
+                updateFormAndSaveState { it.copy(isLoading = true, errorMessage = null) }
                 val ok = trackingRepository.reopenGrievance(grievanceId, reason)
                 val banner =
-                    if (uiState.value.language == LanguageCode.HINDI) {
-                        "शिकायत पुनः खोली गई।"
-                    } else {
-                        "Ticket reopened"
-                    }
-                form.value =
+                    if (uiState.value.language == LanguageCode.HINDI) "शिकायत पुनः खोली गई।" else "Ticket reopened"
+                updateFormAndSaveState { current ->
                     if (ok) {
-                        form.value.copy(
+                        current.copy(
                             isLoading = false,
                             reopenReasonInput = "",
                             statusFeedbackBanner = banner,
                             trackedResult =
-                                form.value.trackedResult?.takeIf { it.id == grievanceId }?.copy(status = "REOPENED")
-                                    ?: form.value.trackedResult,
+                                current.trackedResult?.takeIf { it.id == grievanceId }?.copy(status = "REOPENED")
+                                    ?: current.trackedResult,
                         )
                     } else {
-                        form.value.copy(
+                        current.copy(
                             isLoading = false,
                             errorMessage = trackingRepository.lastErrorMessage() ?: "Unable to reopen ticket.",
                         )
                     }
+                }
             }
         }
 
-        fun updateFeedbackComment(comment: String) {
-            form.value = form.value.copy(feedbackCommentInput = comment)
-        }
+        fun updateFeedbackComment(comment: String) = updateFormAndSaveState { it.copy(feedbackCommentInput = comment) }
 
         fun submitFeedback(grievanceId: String) {
             val comment = form.value.feedbackCommentInput.trim().ifEmpty { null }
             viewModelScope.launch {
-                form.value = form.value.copy(isLoading = true, errorMessage = null)
+                updateFormAndSaveState { it.copy(isLoading = true, errorMessage = null) }
                 val ok = trackingRepository.submitFeedback(grievanceId, rating = 5, comment = comment)
                 val banner =
-                    if (uiState.value.language == LanguageCode.HINDI) {
-                        "प्रतिक्रिया दर्ज की गई।"
-                    } else {
-                        "Feedback recorded"
-                    }
-                form.value =
+                    if (uiState.value.language == LanguageCode.HINDI) "प्रतिक्रिया दर्ज की गई।" else "Feedback recorded"
+                updateFormAndSaveState { current ->
                     if (ok) {
-                        form.value.copy(
-                            isLoading = false,
-                            feedbackCommentInput = "",
-                            statusFeedbackBanner = banner,
-                        )
+                        current.copy(isLoading = false, feedbackCommentInput = "", statusFeedbackBanner = banner)
                     } else {
-                        form.value.copy(
+                        current.copy(
                             isLoading = false,
                             errorMessage = trackingRepository.lastErrorMessage() ?: "Unable to submit feedback.",
                         )
                     }
+                }
             }
         }
 
         fun verifyResolution(grievanceId: String) {
             val note = form.value.feedbackCommentInput.trim().ifEmpty { null }
             viewModelScope.launch {
-                form.value = form.value.copy(isLoading = true, errorMessage = null)
+                updateFormAndSaveState { it.copy(isLoading = true, errorMessage = null) }
                 val ok = trackingRepository.verifyResolution(grievanceId, rating = 5, note = note)
                 val banner =
                     if (uiState.value.language == LanguageCode.HINDI) {
@@ -406,24 +483,25 @@ class GrievanceViewModel
                     } else {
                         "Resolution verified & closed"
                     }
-                form.value =
+                updateFormAndSaveState { current ->
                     if (ok) {
                         val updatedTracked =
-                            form.value.trackedResult?.takeIf { it.id == grievanceId }?.copy(
+                            current.trackedResult?.takeIf { it.id == grievanceId }?.copy(
                                 status = "VERIFIED_CLOSED",
-                            ) ?: form.value.trackedResult
-                        form.value.copy(
+                            ) ?: current.trackedResult
+                        current.copy(
                             isLoading = false,
                             feedbackCommentInput = "",
                             trackedResult = updatedTracked,
                             statusFeedbackBanner = banner,
                         )
                     } else {
-                        form.value.copy(
+                        current.copy(
                             isLoading = false,
                             errorMessage = trackingRepository.lastErrorMessage() ?: "Unable to verify resolution.",
                         )
                     }
+                }
             }
         }
 
@@ -439,58 +517,37 @@ class GrievanceViewModel
             super.onCleared()
         }
 
-        private fun resolveValidatedCoordinates(state: GrievanceUiState): Pair<Double, Double>? {
-            val lat = state.latitudeInput.trim().toDoubleOrNull()
-            val lon = state.longitudeInput.trim().toDoubleOrNull()
-            val coordinates =
-                if (lat != null && lon != null) {
-                    lat to lon
+        private inline fun updateFormAndSaveState(transform: (GrievanceDraftForm) -> GrievanceDraftForm) {
+            val next = transform(form.value)
+            form.value = next
+            GrievanceDraftHelper.save(savedStateHandle, next)
+        }
+
+        private inline fun updateFormAndPersistDraft(transform: (GrievanceDraftForm) -> GrievanceDraftForm) {
+            val next = transform(form.value)
+            form.value = next
+            GrievanceDraftHelper.save(savedStateHandle, next)
+            val actors = GrievanceDraftHelper.resolveActors(uiState.value.sessionMode) ?: return
+            viewModelScope.launch {
+                if (next.description.isBlank() && next.attachedMediaPaths.isEmpty() && !next.includeLocation) {
+                    outboxRepository.clearActiveDraft(actors.tenantId, actors.reporterId)
                 } else {
-                    null
-                }
-            return coordinates?.takeIf { (y, x) -> y in -90.0..90.0 && x in -180.0..180.0 }
-        }
-
-        private fun localizedCategoryLabel(
-            category: String,
-            lang: LanguageCode,
-        ): String {
-            return if (lang == LanguageCode.HINDI) {
-                when (category.lowercase()) {
-                    "water" -> "पेयजल"
-                    "sanitation" -> "स्वच्छता"
-                    "roads" -> "सड़क व नाली"
-                    else -> "अन्य"
-                }
-            } else {
-                category.replaceFirstChar { it.uppercaseChar() }
-            }
-        }
-
-        private data class ActorTriple(
-            val tenantId: String,
-            val reporterId: String,
-            val operatorId: String?,
-            val consentLogId: String?,
-        )
-
-        private fun resolveActors(sessionMode: SessionMode?): ActorTriple? {
-            return when (sessionMode) {
-                is SessionMode.Resident ->
-                    ActorTriple(
-                        tenantId = sessionMode.profile.tenantId,
-                        reporterId = sessionMode.profile.id,
-                        operatorId = null,
-                        consentLogId = null,
+                    val coords = GrievanceDraftHelper.resolveCoordinates(next.latitudeInput, next.longitudeInput)
+                    outboxRepository.saveDraft(
+                        CreateGrievanceOfflineInput(
+                            tenantId = actors.tenantId,
+                            reporterId = actors.reporterId,
+                            operatorId = actors.operatorId,
+                            consentLogId = actors.consentLogId,
+                            channel = next.channel,
+                            category = next.category,
+                            description = next.description,
+                            localMediaPaths = next.attachedMediaPaths,
+                            latitude = if (next.includeLocation) coords?.first else null,
+                            longitude = if (next.includeLocation) coords?.second else null,
+                        ),
                     )
-                is SessionMode.SahayakAssisted ->
-                    ActorTriple(
-                        tenantId = sessionMode.operatorProfile.tenantId,
-                        reporterId = sessionMode.operatorProfile.id,
-                        operatorId = sessionMode.operatorProfile.id,
-                        consentLogId = sessionMode.consentLogId,
-                    )
-                is SessionMode.Guest, null -> null
+                }
             }
         }
 

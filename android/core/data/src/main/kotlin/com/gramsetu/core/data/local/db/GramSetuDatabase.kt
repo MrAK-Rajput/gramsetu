@@ -20,7 +20,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         InspectionTaskLocalEntity::class,
         InspectionReportLocalEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 abstract class GramSetuDatabase : RoomDatabase() {
@@ -313,6 +313,44 @@ abstract class GramSetuDatabase : RoomDatabase() {
                 }
             }
 
+        val MIGRATION_8_9: Migration =
+            object : Migration(8, 9) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE `profiles` ADD COLUMN `sync_linked` INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL("ALTER TABLE `outbox` ADD COLUMN `owner_profile_id` TEXT NOT NULL DEFAULT ''")
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_outbox_owner_profile_id_state` " +
+                            "ON `outbox` (`owner_profile_id`, `state`)",
+                    )
+                    db.execSQL(
+                        "UPDATE `outbox` SET `owner_profile_id` = (" +
+                            "SELECT `reporter_id` FROM `grievance_local` " +
+                            "WHERE `grievance_local`.`client_uuid` = `outbox`.`entity_uuid` LIMIT 1" +
+                            ") WHERE `entity_type` = 'grievance' AND EXISTS (" +
+                            "SELECT 1 FROM `grievance_local` " +
+                            "WHERE `grievance_local`.`client_uuid` = `outbox`.`entity_uuid`" +
+                            ")",
+                    )
+                    db.execSQL(
+                        "UPDATE `outbox` SET `owner_profile_id` = COALESCE((" +
+                            "SELECT `user_id` FROM `consent_local` " +
+                            "WHERE `consent_local`.`id` = `outbox`.`entity_uuid` LIMIT 1" +
+                            "), '') WHERE `entity_type` = 'consent' AND EXISTS (" +
+                            "SELECT 1 FROM `consent_local` WHERE `consent_local`.`id` = `outbox`.`entity_uuid`" +
+                            ")",
+                    )
+                    db.execSQL(
+                        "UPDATE `outbox` SET `owner_profile_id` = (" +
+                            "SELECT `author_id` FROM `inspection_report_local` " +
+                            "WHERE `inspection_report_local`.`client_uuid` = `outbox`.`entity_uuid` LIMIT 1" +
+                            ") WHERE `entity_type` = 'inspection_report' AND EXISTS (" +
+                            "SELECT 1 FROM `inspection_report_local` " +
+                            "WHERE `inspection_report_local`.`client_uuid` = `outbox`.`entity_uuid`" +
+                            ")",
+                    )
+                }
+            }
+
         fun <T : RoomDatabase> RoomDatabase.Builder<T>.addAllMigrations(): RoomDatabase.Builder<T> =
             addMigrations(
                 MIGRATION_1_2,
@@ -322,6 +360,7 @@ abstract class GramSetuDatabase : RoomDatabase() {
                 MIGRATION_5_6,
                 MIGRATION_6_7,
                 MIGRATION_7_8,
+                MIGRATION_8_9,
             )
     }
 }

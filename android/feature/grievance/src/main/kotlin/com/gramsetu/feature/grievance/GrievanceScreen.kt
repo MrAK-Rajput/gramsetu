@@ -52,7 +52,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gramsetu.core.domain.grievance.TrackedGrievanceResult
 import com.gramsetu.core.domain.model.SessionMode
 import com.gramsetu.core.domain.model.SyncStatus
-import com.gramsetu.core.ui.capture.CaptureTarget
 import com.gramsetu.core.ui.capture.DeviceCaptureHelper
 import com.gramsetu.core.ui.capture.WavAudioRecorder
 import com.gramsetu.core.ui.components.LargeActionButton
@@ -103,6 +102,11 @@ fun GrievanceRoute(
                 onRetryDraftSync = viewModel::retryDraftSync,
                 onDismissError = viewModel::dismissError,
                 onSetError = viewModel::setError,
+                onPrepareCameraCapture = viewModel::prepareCameraCapture,
+                onCompleteCameraCapture = viewModel::completeCameraCapture,
+                onCancelCameraCapture = viewModel::cancelCameraCapture,
+                onLinkWithPin = viewModel::linkWithPin,
+                onDismissSavedBanner = viewModel::dismissSavedBanner,
             ),
     )
 }
@@ -192,6 +196,15 @@ private fun FileComplaintSection(
     state: GrievanceUiState,
     actions: GrievanceActions,
 ) {
+    if (!state.isSessionLoaded) {
+        androidx.compose.foundation.layout.Box(
+            modifier = Modifier.fillMaxWidth().padding(32.dp).testTag("grievance_session_loading"),
+            contentAlignment = Alignment.Center,
+        ) {
+            androidx.compose.material3.CircularProgressIndicator()
+        }
+        return
+    }
     val canSubmit = state.sessionMode is SessionMode.Resident || state.sessionMode is SessionMode.SahayakAssisted
     if (!canSubmit) {
         val blockedMsgRes =
@@ -331,7 +344,6 @@ private fun GrievanceMediaCaptureSection(
     actions: GrievanceActions,
 ) {
     val context = LocalContext.current
-    var pendingCapture by remember { mutableStateOf<CaptureTarget?>(null) }
     var isRecordingAudio by remember { mutableStateOf(false) }
     val audioRecorder = remember { WavAudioRecorder() }
     val cameraDeniedMsg = stringResource(id = R.string.grievance_permission_camera_denied)
@@ -340,16 +352,16 @@ private fun GrievanceMediaCaptureSection(
     val cameraLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { captured ->
             if (captured) {
-                pendingCapture?.file?.takeIf { it.exists() && it.length() > 0L }?.let { file ->
-                    actions.onAttachMediaPath(file.absolutePath)
-                }
+                actions.onCompleteCameraCapture()
+            } else {
+                actions.onCancelCameraCapture()
             }
         }
     val cameraPermLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) {
                 val target = DeviceCaptureHelper.createCameraCaptureTarget(context, "grievance_photo")
-                pendingCapture = target
+                actions.onPrepareCameraCapture(target.file.absolutePath)
                 cameraLauncher.launch(target.contentUri)
             } else {
                 actions.onSetError(cameraDeniedMsg)
@@ -376,7 +388,7 @@ private fun GrievanceMediaCaptureSection(
         onCameraClick = {
             if (DeviceCaptureHelper.hasPermission(context, Manifest.permission.CAMERA)) {
                 val target = DeviceCaptureHelper.createCameraCaptureTarget(context, "grievance_photo")
-                pendingCapture = target
+                actions.onPrepareCameraCapture(target.file.absolutePath)
                 cameraLauncher.launch(target.contentUri)
             } else {
                 cameraPermLauncher.launch(Manifest.permission.CAMERA)
@@ -616,8 +628,17 @@ private fun TrackComplaintsSection(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 SyncStatusBadge(status = state.lastSavedDraft.syncStatus)
+                androidx.compose.material3.TextButton(
+                    onClick = actions.onDismissSavedBanner,
+                    modifier = Modifier.align(Alignment.End),
+                ) {
+                    Text(text = stringResource(id = R.string.grievance_dismiss_banner))
+                }
             }
         }
+    }
+    if (state.needsServerSignIn && state.localGrievances.isNotEmpty()) {
+        SyncSignInPromptAndDialog(onLinkWithPin = actions.onLinkWithPin)
     }
     OutlinedTextField(
         value = state.trackingIdQuery,
@@ -652,6 +673,50 @@ private fun TrackComplaintsSection(
         state.localGrievances.forEach { draft ->
             LocalGrievanceDraftCard(draft = draft, actions = actions)
         }
+    }
+}
+
+@Composable
+private fun SyncSignInPromptAndDialog(onLinkWithPin: (String) -> Unit) {
+    var showSyncPinDialog by remember { mutableStateOf(false) }
+    OutlinedButton(
+        onClick = { showSyncPinDialog = true },
+        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("track_signin_sync_btn"),
+    ) {
+        Text(text = stringResource(id = R.string.grievance_signin_to_sync_btn))
+    }
+    Spacer(modifier = Modifier.height(8.dp))
+    if (showSyncPinDialog) {
+        var pin by remember { mutableStateOf("") }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showSyncPinDialog = false },
+            title = { Text(text = stringResource(id = R.string.grievance_signin_to_sync_btn)) },
+            text = {
+                OutlinedTextField(
+                    value = pin,
+                    onValueChange = { pin = it.filter(Char::isDigit).take(6) },
+                    label = { Text(text = stringResource(id = R.string.grievance_pin_hint)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    enabled = pin.length in 4..6,
+                    onClick = {
+                        showSyncPinDialog = false
+                        onLinkWithPin(pin)
+                    },
+                ) {
+                    Text(text = stringResource(id = R.string.grievance_sync_now_btn))
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { showSyncPinDialog = false }) {
+                    Text(text = stringResource(id = R.string.grievance_remove_media))
+                }
+            },
+        )
     }
 }
 

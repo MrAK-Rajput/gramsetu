@@ -13,6 +13,7 @@ from app.core.config import Settings, get_settings
 from app.core.db import DatabaseManager
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
+from app.core.rate_limit import SlidingWindowRateLimiter
 from app.repositories.auth_repo import (
     AuthUserRepository,
     TenantRepository,
@@ -54,6 +55,10 @@ def create_app(
     """Create and configure the GramSetu FastAPI application."""
     resolved_settings = settings or get_settings()
     configure_logging(resolved_settings.app_env)
+    auth_rate_limiter = SlidingWindowRateLimiter(
+        max_requests=resolved_settings.auth_rate_limit_max_requests,
+        window_seconds=resolved_settings.auth_rate_limit_window_seconds,
+    )
     db_manager = DatabaseManager(resolved_settings.database_url)
     resolved_tenant_repo = tenant_repo or SqlAlchemyTenantRepository(db_manager.session_factory)
     resolved_user_repo = user_repo or SqlAlchemyAuthUserRepository(db_manager.session_factory)
@@ -92,6 +97,7 @@ def create_app(
         application.state.scheme_repo = resolved_scheme_repo
         application.state.inspection_repo = resolved_inspection_repo
         application.state.ai_client = resolved_ai_client
+        application.state.auth_rate_limiter = auth_rate_limiter
         bg_task: asyncio.Task[None] | None = None
         if resolved_settings.enable_background_workers:
 
@@ -137,6 +143,7 @@ def create_app(
     application.state.scheme_repo = resolved_scheme_repo
     application.state.inspection_repo = resolved_inspection_repo
     application.state.ai_client = resolved_ai_client
+    application.state.auth_rate_limiter = auth_rate_limiter
 
     application.add_middleware(
         CORSMiddleware,

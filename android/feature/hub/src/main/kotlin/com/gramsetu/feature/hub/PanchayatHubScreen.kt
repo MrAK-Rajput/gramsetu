@@ -188,11 +188,13 @@ private fun HubHeaderSection(
             modifier = Modifier.testTag("hub_guest_badge"),
         )
     }
-    FreshnessTimestampLabel(
-        lastFetchedAtEpochMs = state.freshness?.lastFetchedAtEpochMs,
-        isOfflineFallback = state.freshness?.lastSyncError != null,
-        nowEpochMs = state.nowEpochMs ?: -1L,
-    )
+    if (state.isCacheLoaded) {
+        FreshnessTimestampLabel(
+            lastFetchedAtEpochMs = state.freshness?.lastFetchedAtEpochMs,
+            isOfflineFallback = state.freshness?.lastSyncError != null,
+            nowEpochMs = state.nowEpochMs ?: -1L,
+        )
+    }
 }
 
 @Composable
@@ -246,7 +248,9 @@ private fun NoticesTabContent(
         }
     }
     Spacer(modifier = Modifier.height(8.dp))
-    if (state.notices.isEmpty()) {
+    if (!state.isCacheLoaded) {
+        LinearProgressIndicator(modifier = Modifier.fillMaxWidth().testTag("hub_initial_loading"))
+    } else if (state.notices.isEmpty()) {
         Text(text = stringResource(id = R.string.hub_empty_notices), style = MaterialTheme.typography.bodyLarge)
     } else {
         state.notices.forEach { notice ->

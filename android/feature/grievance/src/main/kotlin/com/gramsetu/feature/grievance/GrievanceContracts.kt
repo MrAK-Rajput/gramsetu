@@ -14,6 +14,8 @@ enum class GrievanceTab {
 data class GrievanceUiState(
     val language: LanguageCode = LanguageCode.HINDI,
     val sessionMode: SessionMode? = null,
+    val isSessionLoaded: Boolean = true,
+    val needsServerSignIn: Boolean = false,
     val selectedTab: GrievanceTab = GrievanceTab.FILE_COMPLAINT,
     val category: String = "water",
     val channel: String = "app",
@@ -64,4 +66,9 @@ data class GrievanceActions(
     val onRetryDraftSync: (String) -> Unit = {},
     val onDismissError: () -> Unit = {},
     val onSetError: (String) -> Unit = {},
+    val onPrepareCameraCapture: (String) -> Unit = {},
+    val onCompleteCameraCapture: () -> Unit = {},
+    val onCancelCameraCapture: () -> Unit = {},
+    val onLinkWithPin: (String) -> Unit = {},
+    val onDismissSavedBanner: () -> Unit = {},
 )

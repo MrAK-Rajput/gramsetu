@@ -96,7 +96,9 @@ fun OnboardingShellScreen(
             if (syncOverview != null) {
                 OfflineSyncOverviewCard(
                     overview = syncOverview,
+                    isGuest = sessionMode is SessionMode.Guest,
                     onRefreshSync = actions.onRefreshSync,
+                    onRequestServerSignIn = actions.onRequestServerSignIn,
                 )
             }
             val showFieldMode =
@@ -253,7 +255,9 @@ private fun SessionStatusSection(
 @Composable
 private fun OfflineSyncOverviewCard(
     overview: OnboardingSyncOverview,
+    isGuest: Boolean,
     onRefreshSync: () -> Unit,
+    onRequestServerSignIn: () -> Unit,
 ) {
     Card(modifier = Modifier.fillMaxWidth().testTag("sync_overview_card")) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -296,31 +300,53 @@ private fun OfflineSyncOverviewCard(
                 text = stringResource(id = R.string.sync_cached_notices_count, overview.notices.size),
                 style = MaterialTheme.typography.bodyMedium,
             )
-            Text(
-                text = stringResource(id = R.string.sync_pending_count, overview.pendingOutboxCount),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.testTag("pending_outbox_label"),
-            )
-            overview.grievances.take(MAX_PREVIEW_DRAFTS).forEach { draft ->
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = draft.serverTrackingId?.let { "${draft.category} ($it)" } ?: draft.category,
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                SyncStatusBadge(status = draft.syncStatus)
-            }
-            if (overview.grievances.size > MAX_PREVIEW_DRAFTS) {
-                Text(
-                    text =
-                        stringResource(
-                            id = R.string.onboarding_recent_drafts_more,
-                            overview.grievances.size - MAX_PREVIEW_DRAFTS,
-                        ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+            if (!isGuest) {
+                ResidentSyncQueueSection(
+                    overview = overview,
+                    onRequestServerSignIn = onRequestServerSignIn,
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ResidentSyncQueueSection(
+    overview: OnboardingSyncOverview,
+    onRequestServerSignIn: () -> Unit,
+) {
+    Text(
+        text = stringResource(id = R.string.sync_pending_count, overview.pendingOutboxCount),
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.testTag("pending_outbox_label"),
+    )
+    if (overview.needsServerSignIn) {
+        Spacer(modifier = Modifier.height(6.dp))
+        OutlinedButton(
+            onClick = onRequestServerSignIn,
+            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("sync_signin_btn"),
+        ) {
+            Text(text = stringResource(id = R.string.sync_signin_button))
+        }
+    }
+    overview.grievances.take(MAX_PREVIEW_DRAFTS).forEach { draft ->
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = draft.serverTrackingId?.let { "${draft.category} ($it)" } ?: draft.category,
+            style = MaterialTheme.typography.labelLarge,
+        )
+        SyncStatusBadge(status = draft.syncStatus)
+    }
+    if (overview.grievances.size > MAX_PREVIEW_DRAFTS) {
+        Text(
+            text =
+                stringResource(
+                    id = R.string.onboarding_recent_drafts_more,
+                    overview.grievances.size - MAX_PREVIEW_DRAFTS,
+                ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

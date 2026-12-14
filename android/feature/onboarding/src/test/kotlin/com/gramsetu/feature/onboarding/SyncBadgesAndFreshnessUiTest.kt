@@ -9,6 +9,8 @@ import androidx.compose.ui.test.performScrollTo
 import com.gramsetu.core.domain.model.LanguageCode
 import com.gramsetu.core.domain.model.SessionMode
 import com.gramsetu.core.domain.model.SyncStatus
+import com.gramsetu.core.domain.model.UserProfile
+import com.gramsetu.core.domain.model.UserRole
 import com.gramsetu.core.domain.sync.CachedNotice
 import com.gramsetu.core.domain.sync.FreshnessRecord
 import com.gramsetu.core.domain.sync.GrievanceDraft
@@ -34,7 +36,23 @@ class SyncBadgesAndFreshnessUiTest {
             GramSetuTheme {
                 OnboardingShellScreen(
                     selectedLanguage = LanguageCode.ENGLISH,
-                    sessionMode = SessionMode.Guest("gp-1", "Rampur GP"),
+                    sessionMode =
+                        SessionMode.Resident(
+                            UserProfile(
+                                id = "u-1",
+                                tenantId = "gp-1",
+                                tenantName = "Rampur GP",
+                                username = "sita",
+                                displayName = "Sita Devi",
+                                language = LanguageCode.ENGLISH,
+                                ward = "Ward 1",
+                                role = UserRole.RESIDENT,
+                                failedPinAttempts = 0,
+                                lockedUntilEpochMs = null,
+                                isActiveSession = true,
+                                createdAtEpochMs = 1_000L,
+                            ),
+                        ),
                     syncOverview = overview,
                     actions =
                         OnboardingShellActions(
@@ -57,6 +75,35 @@ class SyncBadgesAndFreshnessUiTest {
         composeRule.onNodeWithText("Server Acknowledged").assertIsDisplayed()
         composeRule.onNodeWithTag("refresh_sync_btn").performClick()
         assertTrue(refreshTapped)
+    }
+
+    @Test
+    fun `guest mode hides resident pending outbox count and personal drafts`() {
+        val now = 1_765_000_000_000L
+        val overview = sampleSyncOverview(now)
+
+        composeRule.setContent {
+            GramSetuTheme {
+                OnboardingShellScreen(
+                    selectedLanguage = LanguageCode.ENGLISH,
+                    sessionMode = SessionMode.Guest("gp-1", "Rampur GP"),
+                    syncOverview = overview,
+                    actions =
+                        OnboardingShellActions(
+                            onChangeLanguage = {},
+                            onSwitchProfile = {},
+                            onEndAssistedOrGuest = {},
+                            onContinue = {},
+                            onRefreshSync = {},
+                        ),
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("sync_overview_card").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Cached notices: 1").assertIsDisplayed()
+        composeRule.onNodeWithTag("pending_outbox_label").assertDoesNotExist()
+        composeRule.onNodeWithTag("sync_signin_btn").assertDoesNotExist()
     }
 
     @Test

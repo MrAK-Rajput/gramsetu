@@ -6,12 +6,14 @@ from uuid import UUID, uuid4
 import pytest
 from fastapi import Depends, FastAPI
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.auth.dependencies import get_current_auth, require_roles, require_tenant_access
 from app.auth.roles import ALL_ROLES, Role
 from app.auth.schemas import AuthContext
 from app.auth.security import create_access_token
 from app.core.config import Settings
+from app.models.core import User
 from tests.conftest import GP_ALPHA_ID, GP_BETA_ID
 
 
@@ -202,6 +204,7 @@ async def test_guest_token_and_me_exclusion(client: AsyncClient) -> None:
 async def test_rbac_and_cross_tenant_isolation_dependencies(
     app: FastAPI,
     test_settings: Settings,
+    db_session_factory: async_sessionmaker[AsyncSession],
     role: Role,
 ) -> None:
     """Verify role matrix enforcement and strict cross-tenant denial on protected routes."""
@@ -220,8 +223,23 @@ async def test_rbac_and_cross_tenant_isolation_dependencies(
         require_tenant_access(target_tenant_id, auth)
         return {"tenant_id": str(auth.tenant_id)}
 
+    subject_id = None if role == Role.GUEST else uuid4()
+    if subject_id is not None:
+        async with db_session_factory() as session:
+            session.add(
+                User(
+                    id=subject_id,
+                    tenant_id=GP_ALPHA_ID,
+                    username=f"user_{role.value}",
+                    pin_hash="not-used-for-jwt-dep-test",
+                    role=role.value,
+                    status="active",
+                )
+            )
+            await session.commit()
+
     token = create_access_token(
-        user_id=None if role == Role.GUEST else uuid4(),
+        user_id=subject_id,
         tenant_id=GP_ALPHA_ID,
         role=role,
         username=None if role == Role.GUEST else f"user_{role.value}",

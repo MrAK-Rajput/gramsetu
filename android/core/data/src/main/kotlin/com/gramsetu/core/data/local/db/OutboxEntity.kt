@@ -13,6 +13,7 @@ import com.gramsetu.core.domain.sync.OutboxItem
     indices = [
         Index(value = ["entity_uuid"], unique = true),
         Index(value = ["state", "next_retry_at_epoch_ms"]),
+        Index(value = ["owner_profile_id", "state"]),
     ],
 )
 data class OutboxEntity(
@@ -35,6 +36,8 @@ data class OutboxEntity(
     val lastError: String? = null,
     @ColumnInfo(name = "created_at_epoch_ms")
     val createdAtEpochMs: Long,
+    @ColumnInfo(name = "owner_profile_id", defaultValue = "")
+    val ownerProfileId: String = "",
 ) {
     fun toDomain(): OutboxItem {
         return OutboxItem(

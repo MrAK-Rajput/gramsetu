@@ -32,6 +32,7 @@ data class PanchayatHubUiState(
     val portals: PortalFeedCard? = null,
     val freshness: FreshnessRecord? = null,
     val playingNoticeId: String? = null,
+    val isCacheLoaded: Boolean = true,
     val isRefreshing: Boolean = false,
     val errorMessage: String? = null,
     val nowEpochMs: Long? = null,

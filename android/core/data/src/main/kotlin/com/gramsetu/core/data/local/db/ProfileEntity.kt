@@ -44,6 +44,8 @@ data class ProfileEntity(
     val createdAtEpochMs: Long,
     @ColumnInfo(name = "tenant_name", defaultValue = "")
     val tenantName: String = "",
+    @ColumnInfo(name = "sync_linked", defaultValue = "0")
+    val syncLinked: Boolean = false,
 ) {
     fun toDomain(): UserProfile {
         return UserProfile(
@@ -59,6 +61,7 @@ data class ProfileEntity(
             isActiveSession = isActiveSession,
             createdAtEpochMs = createdAtEpochMs,
             tenantName = tenantName,
+            isServerLinked = syncLinked,
         )
     }
 }

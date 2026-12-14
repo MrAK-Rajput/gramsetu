@@ -1,5 +1,6 @@
 package com.gramsetu.feature.grievance
 
+import androidx.lifecycle.SavedStateHandle
 import com.gramsetu.core.domain.audio.AudioPromptPlayer
 import com.gramsetu.core.domain.grievance.DuplicateCandidate
 import com.gramsetu.core.domain.grievance.DuplicateCheckInput
@@ -38,6 +39,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class GrievanceViewModelTest {
@@ -173,16 +175,113 @@ class GrievanceViewModelTest {
         outbox: FakeOutboxRepository = FakeOutboxRepository(),
         scheduler: CountingScheduler = CountingScheduler(),
         audio: RecordingAudioPromptPlayer = RecordingAudioPromptPlayer(),
+        savedStateHandle: SavedStateHandle = SavedStateHandle(),
     ): GrievanceViewModel {
         return GrievanceViewModel(
+            savedStateHandle = savedStateHandle,
             outboxRepository = outbox,
             outboxScheduler = scheduler,
             trackingRepository = FakeTrackingRepository(),
             onboardingRepository = FakeOnboardingRepository(LanguageCode.ENGLISH),
             sessionRepository = FakeSessionRepository(session),
             audioPromptPlayer = audio,
+            profileRepository = null,
         )
     }
+
+    @Test
+    fun `camera capture and cancel preserve draft text, location toggle, and restore across recreation`() =
+        runTest {
+            val outbox = FakeOutboxRepository()
+            val savedStateHandle = SavedStateHandle()
+            val vm =
+                createViewModel(
+                    session = SessionMode.Resident(sampleProfile("res-1", UserRole.RESIDENT)),
+                    outbox = outbox,
+                    savedStateHandle = savedStateHandle,
+                )
+            val job1 = backgroundScope.launch { vm.uiState.collect() }
+            advanceUntilIdle()
+
+            val camPhoto1 =
+                File.createTempFile("cam_photo_1", ".jpg").apply {
+                    writeBytes(byteArrayOf(1, 2, 3, 4))
+                }
+            val camPhoto2 =
+                File.createTempFile("cam_photo_2", ".jpg").apply {
+                    writeBytes(byteArrayOf(5, 6, 7, 8))
+                }
+            try {
+                vm.selectCategory("roads")
+                vm.updateDescription("Culvert damaged near school")
+                vm.setLocationEnabled(true)
+                vm.prepareCameraCapture(camPhoto1.absolutePath)
+                advanceUntilIdle()
+
+                // Simulate activity/VM recreation after camera capture returns
+                val recreatedVm =
+                    createViewModel(
+                        session = SessionMode.Resident(sampleProfile("res-1", UserRole.RESIDENT)),
+                        outbox = outbox,
+                        savedStateHandle = savedStateHandle,
+                    )
+                val job2 = backgroundScope.launch { recreatedVm.uiState.collect() }
+                advanceUntilIdle()
+
+                recreatedVm.completeCameraCapture()
+                advanceUntilIdle()
+
+                assertEquals("roads", recreatedVm.uiState.value.category)
+                assertEquals("Culvert damaged near school", recreatedVm.uiState.value.description)
+                assertTrue(recreatedVm.uiState.value.includeLocation)
+                assertEquals(listOf(camPhoto1.absolutePath), recreatedVm.uiState.value.attachedMediaPaths)
+
+                // Cancel a second camera attempt — existing draft & first photo must stay intact
+                recreatedVm.prepareCameraCapture(camPhoto2.absolutePath)
+                recreatedVm.cancelCameraCapture()
+                advanceUntilIdle()
+                assertEquals("Culvert damaged near school", recreatedVm.uiState.value.description)
+                assertTrue(recreatedVm.uiState.value.includeLocation)
+                assertEquals(listOf(camPhoto1.absolutePath), recreatedVm.uiState.value.attachedMediaPaths)
+
+                job2.cancel()
+            } finally {
+                camPhoto1.delete()
+                camPhoto2.delete()
+            }
+            job1.cancel()
+        }
+
+    @Test
+    fun `switching active profile clears previous profile draft and isSessionLoaded starts true after emit`() =
+        runTest {
+            val sessionRepo = FakeSessionRepository(SessionMode.Resident(sampleProfile("res-1", UserRole.RESIDENT)))
+            val outbox = FakeOutboxRepository()
+            val vm =
+                GrievanceViewModel(
+                    savedStateHandle = SavedStateHandle(),
+                    outboxRepository = outbox,
+                    outboxScheduler = CountingScheduler(),
+                    trackingRepository = FakeTrackingRepository(),
+                    onboardingRepository = FakeOnboardingRepository(LanguageCode.ENGLISH),
+                    sessionRepository = sessionRepo,
+                    audioPromptPlayer = RecordingAudioPromptPlayer(),
+                    profileRepository = null,
+                )
+            assertFalse(vm.uiState.value.isSessionLoaded)
+            val job = backgroundScope.launch { vm.uiState.collect() }
+            advanceUntilIdle()
+            assertTrue(vm.uiState.value.isSessionLoaded)
+
+            vm.updateDescription("Profile 1 draft")
+            advanceUntilIdle()
+            assertEquals("Profile 1 draft", vm.uiState.value.description)
+
+            sessionRepo.setSession(SessionMode.Resident(sampleProfile("res-2", UserRole.RESIDENT)))
+            advanceUntilIdle()
+            assertEquals("", vm.uiState.value.description)
+            job.cancel()
+        }
 
     private fun sampleProfile(
         id: String,
@@ -369,5 +468,9 @@ private class FakeSessionRepository(initialMode: SessionMode) : SessionRepositor
 
     override suspend fun endAssistedOrGuestSession() {
         state.value = null
+    }
+
+    fun setSession(mode: SessionMode?) {
+        state.value = mode
     }
 }

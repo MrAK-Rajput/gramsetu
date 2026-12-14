@@ -12,6 +12,7 @@ from app.auth.schemas import AuthContext
 from app.auth.security import decode_token
 from app.core.config import Settings
 from app.core.errors import ProblemDetailError
+from app.repositories.auth_repo import AuthUserRepository
 
 _BEARER_SCHEME = HTTPBearer(auto_error=False)
 
@@ -23,10 +24,11 @@ def get_request_settings(request: Request) -> Settings:
 
 
 async def get_current_auth(
+    request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_BEARER_SCHEME)],
     settings: Annotated[Settings, Depends(get_request_settings)],
 ) -> AuthContext:
-    """Validate the Bearer JWT and return the caller's tenant-scoped AuthContext."""
+    """Validate the Bearer JWT, active account status, and tenant-scoped AuthContext."""
     if credentials is None or not credentials.credentials:
         raise ProblemDetailError(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -66,6 +68,18 @@ async def get_current_auth(
                 detail="Malformed user subject in token.",
                 error_type="https://gramsetu.local/problems/invalid-token-claims",
             ) from exc
+
+        user_repo: AuthUserRepository | None = getattr(request.app.state, "user_repo", None)
+        if user_repo is not None:
+            account = await user_repo.get_by_id(tenant_id, user_id)
+            if account is None or account.status != "active":
+                raise ProblemDetailError(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    title="Unauthorized",
+                    detail="User account is inactive or erased.",
+                    error_type="https://gramsetu.local/problems/inactive-user",
+                    error_code="INACTIVE_USER",
+                )
 
     username_raw = payload.get("username")
     username = str(username_raw) if isinstance(username_raw, str) else None

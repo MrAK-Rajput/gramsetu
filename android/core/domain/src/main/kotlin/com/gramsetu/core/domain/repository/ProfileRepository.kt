@@ -50,6 +50,18 @@ sealed interface LoginProfileResult {
     data class Failure(val reason: String) : LoginProfileResult
 }
 
+sealed interface ServerLinkResult {
+    data class Linked(val profile: UserProfile) : ServerLinkResult
+
+    data class InvalidPin(val attemptsRemaining: Int) : ServerLinkResult
+
+    data object LockedOut : ServerLinkResult
+
+    data class NeedsSignIn(val reason: String) : ServerLinkResult
+
+    data class Offline(val reason: String) : ServerLinkResult
+}
+
 /**
  * Manages shared-device multi-user PIN profiles inside encrypted Room and syncs JWT auth.
  */
@@ -58,6 +70,14 @@ interface ProfileRepository {
     val activeProfile: Flow<UserProfile?>
 
     suspend fun fetchTenants(): List<GramPanchayat> = emptyList()
+
+    fun observeHasServerTokens(profileId: String): Flow<Boolean> = kotlinx.coroutines.flow.flowOf(false)
+
+    suspend fun hasServerTokens(profileId: String): Boolean = false
+
+    suspend fun linkActiveProfileOnline(pin: String): ServerLinkResult {
+        return ServerLinkResult.Offline("Online linking unavailable")
+    }
 
     suspend fun registerResident(input: RegisterResidentInput): RegisterProfileResult
 

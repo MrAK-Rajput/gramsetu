@@ -55,4 +55,7 @@
     <string name="grievance_verified_msg">समाधान सत्यापित एवं बंद किया गया।</string>
     <string name="grievance_track_not_found">ट्रैकिंग आईडी नहीं मिली या सर्वर अनुपलब्ध है।</string>
     <string name="grievance_logged_out_blocked">शिकायत दर्ज करने के लिए कृपया अपनी प्रोफ़ाइल से साइन इन करें।</string>
+    <string name="grievance_dismiss_banner">बंद करें</string>
+    <string name="grievance_signin_to_sync_btn">सहेजी शिकायतें सिंक करने के लिए पिन से साइन इन करें</string>
+    <string name="grievance_pin_hint">4–6 अंकों का पिन</string>
 </resources>

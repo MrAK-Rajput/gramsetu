@@ -7,7 +7,9 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -77,6 +79,13 @@ class EncryptedTokenStore
                 prefs.remove(accessKey(profileId))
                 prefs.remove(refreshKey(profileId))
             }
+        }
+
+        fun observeHasTokens(profileId: String): Flow<Boolean> =
+            context.tokenDataStore.data.map { prefs -> prefs[accessKey(profileId)] != null }
+
+        suspend fun hasTokens(profileId: String): Boolean {
+            return context.tokenDataStore.data.first()[accessKey(profileId)] != null
         }
 
         private fun accessKey(profileId: String) = stringPreferencesKey("access_$profileId")

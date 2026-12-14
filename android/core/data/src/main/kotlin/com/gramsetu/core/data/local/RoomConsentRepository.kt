@@ -91,6 +91,7 @@ class RoomConsentRepository
                     attempts = 0,
                     nextRetryAtEpochMs = now,
                     createdAtEpochMs = now,
+                    ownerProfileId = input.operatorId.orEmpty(),
                 )
             consentDao.insertConsentWithOutbox(entity, outbox)
             outboxScheduler?.scheduleImmediateOrWhenOnline()

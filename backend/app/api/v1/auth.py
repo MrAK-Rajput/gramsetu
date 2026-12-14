@@ -20,6 +20,7 @@ from app.auth.schemas import (
     RegisterRequest,
     TokenResponse,
 )
+from app.core.rate_limit import enforce_auth_rate_limit
 from app.services.auth_service import AuthService
 
 router = APIRouter(tags=["auth"])
@@ -38,6 +39,7 @@ def get_auth_service(request: Request) -> AuthService:
 async def register(
     payload: RegisterRequest,
     service: Annotated[AuthService, Depends(get_auth_service)],
+    _rate_limit: Annotated[None, Depends(enforce_auth_rate_limit)],
 ) -> TokenResponse:
     """Register a resident with username + PIN (no mandatory Aadhaar)."""
     return await service.register_resident(payload)
@@ -47,6 +49,7 @@ async def register(
 async def login(
     payload: LoginRequest,
     service: Annotated[AuthService, Depends(get_auth_service)],
+    _rate_limit: Annotated[None, Depends(enforce_auth_rate_limit)],
 ) -> TokenResponse:
     """Authenticate an existing resident/staff user with username + PIN."""
     return await service.login(payload)
@@ -65,6 +68,7 @@ async def refresh(
 async def guest_session(
     payload: GuestTokenRequest,
     service: Annotated[AuthService, Depends(get_auth_service)],
+    _rate_limit: Annotated[None, Depends(enforce_auth_rate_limit)],
 ) -> TokenResponse:
     """Issue a browse-only tenant-scoped token for unregistered Guest mode."""
     return await service.issue_guest_token(payload.tenant_id)

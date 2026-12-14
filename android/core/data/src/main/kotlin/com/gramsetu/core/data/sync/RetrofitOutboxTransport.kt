@@ -53,7 +53,7 @@ class RetrofitOutboxTransport
             val tokens = activeProfile?.let { tokenStore.getTokens(it.id) }
             val result: OutboxDispatchResult =
                 if (activeProfile == null || tokens == null) {
-                    OutboxDispatchResult.TransientFailure("Sign in required to sync offline items.")
+                    OutboxDispatchResult.TransientFailure("OUTBOX_AUTH_REQUIRED")
                 } else {
                     val bearer = "Bearer ${tokens.accessToken}"
                     when (item.entityType) {
@@ -208,6 +208,8 @@ class RetrofitOutboxTransport
                             serverId = first.serverId,
                             serverTrackingId = first.serverTrackingId,
                         )
+                    response.code() == 401 ->
+                        OutboxDispatchResult.TransientFailure("OUTBOX_AUTH_REQUIRED")
                     response.code() in PERMANENT_CLIENT_ERROR_CODES ->
                         OutboxDispatchResult.PermanentFailure(ProblemDetailParser.parseMessage(json, response))
                     else ->
@@ -228,6 +230,8 @@ class RetrofitOutboxTransport
                         serverId = dto.id,
                         serverTrackingId = dto.trackingId,
                     )
+                response.code() == 401 ->
+                    OutboxDispatchResult.TransientFailure("OUTBOX_AUTH_REQUIRED")
                 response.code() in PERMANENT_CLIENT_ERROR_CODES ->
                     OutboxDispatchResult.PermanentFailure(ProblemDetailParser.parseMessage(json, response))
                 else ->

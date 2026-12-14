@@ -16,4 +16,5 @@ data class UserProfile(
     val isActiveSession: Boolean,
     val createdAtEpochMs: Long,
     val tenantName: String = "",
+    val isServerLinked: Boolean = false,
 )

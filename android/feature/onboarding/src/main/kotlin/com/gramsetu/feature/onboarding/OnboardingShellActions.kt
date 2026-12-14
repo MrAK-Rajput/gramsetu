@@ -12,6 +12,8 @@ data class OnboardingSyncOverview(
     val nowEpochMs: Long? = null,
     val isRefreshingSync: Boolean = false,
     val syncErrorMessage: String? = null,
+    val needsServerSignIn: Boolean = false,
+    val needsAttentionCount: Int = 0,
 )
 
 data class OnboardingShellActions(
@@ -20,6 +22,7 @@ data class OnboardingShellActions(
     val onEndAssistedOrGuest: () -> Unit,
     val onContinue: () -> Unit,
     val onRefreshSync: () -> Unit = {},
+    val onRequestServerSignIn: () -> Unit = {},
     val onOpenGrievance: () -> Unit = {},
     val onOpenAssistant: () -> Unit = {},
     val onOpenFieldMode: () -> Unit = {},

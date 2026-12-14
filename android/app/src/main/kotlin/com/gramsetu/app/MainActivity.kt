@@ -5,32 +5,47 @@ import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.compose.setContent
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -40,11 +55,6 @@ import androidx.navigation.compose.rememberNavController
 import com.gramsetu.core.domain.model.LanguageCode
 import com.gramsetu.core.domain.model.SessionMode
 import com.gramsetu.core.domain.model.UserRole
-import com.gramsetu.core.domain.repository.DeltaSyncRepository
-import com.gramsetu.core.domain.repository.OnboardingRepository
-import com.gramsetu.core.domain.repository.OutboxRepository
-import com.gramsetu.core.domain.repository.OutboxScheduler
-import com.gramsetu.core.domain.repository.SessionRepository
 import com.gramsetu.core.ui.theme.GramSetuTheme
 import com.gramsetu.feature.assistant.AssistantRoute
 import com.gramsetu.feature.field.FieldRoute
@@ -55,18 +65,8 @@ import com.gramsetu.feature.onboarding.OnboardingShellActions
 import com.gramsetu.feature.onboarding.OnboardingShellRoute
 import com.gramsetu.feature.onboarding.OnboardingSyncOverview
 import com.gramsetu.feature.onboarding.ProfileSwitcherRoute
-import dagger.Lazy
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.launch
-import javax.inject.Inject
 import com.gramsetu.feature.onboarding.R as OnboardingR
-
-private data class AppBootstrapState(
-    val selectedLanguage: LanguageCode?,
-    val selectedTenantId: String?,
-    val sessionMode: SessionMode?,
-)
 
 private data class BottomTabSpec(
     val route: String,
@@ -76,49 +76,53 @@ private data class BottomTabSpec(
 
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
-    @Inject
-    lateinit var onboardingRepository: OnboardingRepository
-
-    @Inject
-    lateinit var sessionRepository: SessionRepository
-
-    @Inject
-    lateinit var outboxRepository: Lazy<OutboxRepository>
-
-    @Inject
-    lateinit var outboxScheduler: Lazy<OutboxScheduler>
-
-    @Inject
-    lateinit var deltaSyncRepository: Lazy<DeltaSyncRepository>
+    private val mainViewModel: MainViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val bootstrapFlow =
-            combine(
-                onboardingRepository.preferences,
-                sessionRepository.sessionMode,
-            ) { prefs, session ->
-                AppBootstrapState(
-                    selectedLanguage = prefs.selectedLanguage,
-                    selectedTenantId = prefs.selectedTenantId,
-                    sessionMode = session,
-                )
-            }
         setContent {
-            val bootstrap by bootstrapFlow.collectAsStateWithLifecycle(initialValue = null)
+            val appState by mainViewModel.uiState.collectAsStateWithLifecycle()
             GramSetuTheme {
-                val resolved = bootstrap ?: return@GramSetuTheme
-                val navController = rememberNavController()
-                val startDestination =
-                    when {
-                        resolved.selectedLanguage == null -> "language_onboarding"
-                        resolved.sessionMode == null -> "profile_switcher"
-                        else -> "welcome"
+                when (val resolved = appState) {
+                    AppAuthSessionState.Loading -> GramSetuStartupLoading()
+                    is AppAuthSessionState.Ready -> {
+                        LaunchedEffect(resolved.selectedLanguage) {
+                            resolved.selectedLanguage?.let { applyAppLocale(it) }
+                        }
+                        val navController = rememberNavController()
+                        val startDestination =
+                            remember(resolved.selectedLanguage == null, resolved.sessionMode == null) {
+                                when {
+                                    resolved.selectedLanguage == null -> "language_onboarding"
+                                    resolved.sessionMode == null -> "profile_switcher"
+                                    else -> "welcome"
+                                }
+                            }
+                        GramSetuMainScaffold(
+                            navController = navController,
+                            startDestination = startDestination,
+                            ready = resolved,
+                        )
                     }
-                GramSetuMainScaffold(
-                    navController = navController,
-                    startDestination = startDestination,
-                    bootstrap = resolved,
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun GramSetuStartupLoading() {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                CircularProgressIndicator()
+                Text(
+                    text = stringResource(id = OnboardingR.string.onboarding_title),
+                    style = MaterialTheme.typography.titleLarge,
                 )
             }
         }
@@ -128,14 +132,14 @@ class MainActivity : AppCompatActivity() {
     private fun GramSetuMainScaffold(
         navController: NavHostController,
         startDestination: String,
-        bootstrap: AppBootstrapState,
+        ready: AppAuthSessionState.Ready,
     ) {
         val backEntry by navController.currentBackStackEntryAsState()
         val currentRoute = backEntry?.destination?.route
         val showBottomNav = currentRoute in MAIN_SHELL_ROUTES
         val showFieldTab =
-            bootstrap.sessionMode is SessionMode.Resident &&
-                bootstrap.sessionMode.profile.role in FIELD_ELIGIBLE_ROLES
+            ready.sessionMode is SessionMode.Resident &&
+                ready.sessionMode.profile.role in FIELD_ELIGIBLE_ROLES
 
         Scaffold(
             bottomBar = {
@@ -160,7 +164,7 @@ class MainActivity : AppCompatActivity() {
                 GramSetuNavGraph(
                     navController = navController,
                     startDestination = startDestination,
-                    bootstrap = bootstrap,
+                    ready = ready,
                 )
             }
         }
@@ -198,14 +202,15 @@ class MainActivity : AppCompatActivity() {
     private fun GramSetuNavGraph(
         navController: NavHostController,
         startDestination: String,
-        bootstrap: AppBootstrapState,
+        ready: AppAuthSessionState.Ready,
     ) {
         val navigateToProfileSwitcher: () -> Unit = {
-            lifecycleScope.launch {
-                sessionRepository.endAssistedOrGuestSession()
-                navController.navigate("profile_switcher") {
-                    popUpTo(0) { inclusive = true }
-                    launchSingleTop = true
+            mainViewModel.endAssistedOrGuestSession {
+                runOnUiThread {
+                    navController.navigate("profile_switcher") {
+                        popUpTo(0) { inclusive = true }
+                        launchSingleTop = true
+                    }
                 }
             }
         }
@@ -217,7 +222,7 @@ class MainActivity : AppCompatActivity() {
             composable("language_onboarding") {
                 LanguageOnboardingRoute(
                     onLanguageConfirmed = { lang ->
-                        val target = if (bootstrap.sessionMode == null) "profile_switcher" else "welcome"
+                        val target = if (ready.sessionMode == null) "profile_switcher" else "welcome"
                         applyAppLocale(lang)
                         navController.navigate(target) {
                             popUpTo("language_onboarding") { inclusive = true }
@@ -238,7 +243,7 @@ class MainActivity : AppCompatActivity() {
             }
             composable("welcome") {
                 WelcomeDestination(
-                    bootstrap = bootstrap,
+                    ready = ready,
                     navController = navController,
                     onNavigateToProfileSwitcher = navigateToProfileSwitcher,
                 )
@@ -272,43 +277,25 @@ class MainActivity : AppCompatActivity() {
 
     @Composable
     private fun WelcomeDestination(
-        bootstrap: AppBootstrapState,
+        ready: AppAuthSessionState.Ready,
         navController: NavHostController,
         onNavigateToProfileSwitcher: () -> Unit,
     ) {
-        val activeTenantId =
-            when (val mode = bootstrap.sessionMode) {
-                is SessionMode.Guest -> mode.tenantId
-                is SessionMode.Resident -> mode.profile.tenantId
-                is SessionMode.SahayakAssisted -> mode.operatorProfile.tenantId
-                null -> bootstrap.selectedTenantId ?: DEFAULT_TENANT_ID
-            }
-        val notices by
-            deltaSyncRepository.get().observeNotices(activeTenantId)
-                .collectAsStateWithLifecycle(initialValue = emptyList())
-        val freshness by
-            deltaSyncRepository.get().observeFreshness(activeTenantId, "notices")
-                .collectAsStateWithLifecycle(initialValue = null)
-        val grievances by
-            outboxRepository.get().observeGrievances(activeTenantId)
-                .collectAsStateWithLifecycle(initialValue = emptyList())
-        val pendingCount by
-            outboxRepository.get().observePendingCount()
-                .collectAsStateWithLifecycle(initialValue = 0)
-        var isRefreshing by remember { mutableStateOf(false) }
-        var syncError by remember { mutableStateOf<String?>(null) }
+        var showLinkPinDialog by remember { mutableStateOf(false) }
 
         OnboardingShellRoute(
-            selectedLanguage = bootstrap.selectedLanguage,
-            sessionMode = bootstrap.sessionMode,
+            selectedLanguage = ready.selectedLanguage,
+            sessionMode = ready.sessionMode,
             syncOverview =
                 OnboardingSyncOverview(
-                    noticesFreshness = freshness,
-                    notices = notices,
-                    grievances = grievances,
-                    pendingOutboxCount = pendingCount,
-                    isRefreshingSync = isRefreshing,
-                    syncErrorMessage = syncError,
+                    noticesFreshness = ready.noticesFreshness,
+                    notices = ready.notices,
+                    grievances = ready.grievances,
+                    pendingOutboxCount = ready.pendingOutboxCount,
+                    isRefreshingSync = ready.isRefreshingSync,
+                    syncErrorMessage = ready.syncErrorMessage ?: ready.serverLinkStatusMessage,
+                    needsServerSignIn = ready.needsServerSignIn,
+                    needsAttentionCount = ready.needsAttentionCount,
                 ),
             actions =
                 OnboardingShellActions(
@@ -319,20 +306,60 @@ class MainActivity : AppCompatActivity() {
                     onOpenGrievance = { navController.navigate("grievance") { launchSingleTop = true } },
                     onOpenAssistant = { navController.navigate("assistant") { launchSingleTop = true } },
                     onOpenFieldMode = { navController.navigate("field") { launchSingleTop = true } },
-                    onRefreshSync = {
-                        lifecycleScope.launch {
-                            isRefreshing = true
-                            syncError = null
-                            outboxScheduler.get().scheduleImmediateOrWhenOnline()
-                            val noticeOutcome = deltaSyncRepository.get().syncNotices(activeTenantId)
-                            deltaSyncRepository.get().syncSchemes(activeTenantId)
-                            if (noticeOutcome.offlineFallback && noticeOutcome.errorMessage != null) {
-                                syncError = noticeOutcome.errorMessage
-                            }
-                            isRefreshing = false
-                        }
+                    onRefreshSync = { mainViewModel.refreshSync() },
+                    onRequestServerSignIn = {
+                        mainViewModel.clearServerLinkMessage()
+                        showLinkPinDialog = true
                     },
                 ),
+        )
+
+        if (showLinkPinDialog) {
+            SyncSignInPinDialog(
+                onDismiss = { showLinkPinDialog = false },
+                onConfirm = { pin ->
+                    showLinkPinDialog = false
+                    mainViewModel.linkProfileAndResumeSync(pin)
+                },
+            )
+        }
+    }
+
+    @Composable
+    private fun SyncSignInPinDialog(
+        onDismiss: () -> Unit,
+        onConfirm: (String) -> Unit,
+    ) {
+        var pin by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(text = stringResource(id = OnboardingR.string.sync_signin_dialog_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(text = stringResource(id = OnboardingR.string.sync_signin_dialog_body))
+                    OutlinedTextField(
+                        value = pin,
+                        onValueChange = { pin = it.filter(Char::isDigit).take(6) },
+                        label = { Text(stringResource(id = OnboardingR.string.profile_pin_label)) },
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = pin.length in 4..6,
+                    onClick = { onConfirm(pin) },
+                ) {
+                    Text(text = stringResource(id = OnboardingR.string.sync_signin_button))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismiss) {
+                    Text(text = stringResource(id = OnboardingR.string.profile_cancel))
+                }
+            },
         )
     }
 
@@ -358,7 +385,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private companion object {
-        const val DEFAULT_TENANT_ID = "0193a8f0-0000-7000-8000-000000000001"
         val MAIN_SHELL_ROUTES = setOf("welcome", "hub", "grievance", "assistant", "field")
         val FIELD_ELIGIBLE_ROLES = setOf(UserRole.FIELD_WORKER, UserRole.OFFICIAL, UserRole.ADMIN)
     }

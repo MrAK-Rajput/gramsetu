@@ -10,6 +10,7 @@ import androidx.work.WorkerParameters
 import androidx.work.testing.TestListenableWorkerBuilder
 import com.gramsetu.core.data.local.db.GramSetuDatabase
 import com.gramsetu.core.data.local.db.OutboxRetryUpdate
+import com.gramsetu.core.data.local.db.ProfileEntity
 import com.gramsetu.core.data.sync.OutboxSyncWorker
 import com.gramsetu.core.domain.model.SyncStatus
 import com.gramsetu.core.domain.repository.CreateGrievanceOfflineInput
@@ -131,6 +132,24 @@ class OutboxMigrationAndDaoTest {
                     .allowMainThreadQueries()
                     .build()
             try {
+                val profileRepo = RoomProfileRepository(db.profileDao())
+                db.profileDao().insertAndActivate(
+                    ProfileEntity(
+                        id = "u-1",
+                        tenantId = "gp-1",
+                        username = "u-1",
+                        displayName = "Resident U1",
+                        pinHash = "h",
+                        pinSalt = "s",
+                        language = "en",
+                        ward = null,
+                        role = "resident",
+                        failedPinAttempts = 0,
+                        lockedUntilEpochMs = null,
+                        isActiveSession = true,
+                        createdAtEpochMs = 1L,
+                    ),
+                )
                 val outboxRepo = RoomOutboxRepository(db.outboxDao(), Json)
                 val draft =
                     outboxRepo.saveGrievanceOffline(
@@ -160,6 +179,7 @@ class OutboxMigrationAndDaoTest {
                                         workerParameters,
                                         outboxRepo,
                                         transport,
+                                        profileRepo,
                                     )
                                 }
                             },

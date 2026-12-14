@@ -23,11 +23,37 @@ data class CreateGrievanceOfflineInput(
 interface OutboxRepository {
     fun observeGrievances(tenantId: String): Flow<List<GrievanceDraft>>
 
+    fun observeGrievancesForProfile(
+        tenantId: String,
+        profileId: String,
+    ): Flow<List<GrievanceDraft>> = observeGrievances(tenantId)
+
     fun observePendingCount(): Flow<Int>
+
+    fun observePendingCountForProfile(profileId: String): Flow<Int> = observePendingCount()
+
+    fun observeNeedsAttentionCountForProfile(profileId: String): Flow<Int> = kotlinx.coroutines.flow.flowOf(0)
 
     suspend fun saveGrievanceOffline(input: CreateGrievanceOfflineInput): GrievanceDraft
 
+    suspend fun saveDraft(input: CreateGrievanceOfflineInput): GrievanceDraft? = null
+
+    suspend fun loadActiveDraft(
+        tenantId: String,
+        reporterId: String,
+    ): GrievanceDraft? = null
+
+    suspend fun clearActiveDraft(
+        tenantId: String,
+        reporterId: String,
+    ) {}
+
     suspend fun getPendingItems(nowEpochMs: Long): List<OutboxItem>
+
+    suspend fun getPendingItemsForProfile(
+        profileId: String,
+        nowEpochMs: Long,
+    ): List<OutboxItem> = getPendingItems(nowEpochMs)
 
     suspend fun markSyncing(
         outboxId: Long,

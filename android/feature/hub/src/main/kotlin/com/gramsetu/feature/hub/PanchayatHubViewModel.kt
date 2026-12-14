@@ -138,6 +138,7 @@ class PanchayatHubViewModel
                     portals = bundle.portals,
                     freshness = bundle.freshness,
                     playingNoticeId = ui.playingNoticeId,
+                    isCacheLoaded = true,
                     isRefreshing = ui.isRefreshing,
                     errorMessage = ui.errorMessage,
                     nowEpochMs = ui.nowEpochMs,
@@ -145,7 +146,7 @@ class PanchayatHubViewModel
             }.stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5_000),
-                initialValue = PanchayatHubUiState(),
+                initialValue = PanchayatHubUiState(isCacheLoaded = false),
             )
 
         init {

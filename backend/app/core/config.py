@@ -32,6 +32,8 @@ class Settings(BaseSettings):
 
     pin_max_failed_attempts: int = 5
     pin_lockout_seconds: int = 300
+    auth_rate_limit_max_requests: int = 30
+    auth_rate_limit_window_seconds: int = 60
 
     object_storage_endpoint: str = "http://localhost:9000"
     object_storage_public_url: str = "http://localhost:9000"

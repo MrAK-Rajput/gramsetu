@@ -32,6 +32,24 @@ class GrievanceScreenTest {
     val composeRule = createComposeRule()
 
     @Test
+    fun `loading session does not flash sign-in prompt before session is loaded`() {
+        val state =
+            GrievanceUiState(
+                language = LanguageCode.ENGLISH,
+                sessionMode = null,
+                isSessionLoaded = false,
+            )
+        composeRule.setContent {
+            GramSetuTheme {
+                GrievanceScreen(state = state, actions = noopActions())
+            }
+        }
+
+        composeRule.onNodeWithTag("grievance_session_loading").assertIsDisplayed()
+        composeRule.onNodeWithTag("guest_grievance_block").assertDoesNotExist()
+    }
+
+    @Test
     fun `guest session blocks complaint filing card while allowing track tab`() {
         val state =
             mutableStateOf(

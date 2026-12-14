@@ -9,14 +9,59 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface OutboxDao {
-    @Query("SELECT * FROM grievance_local WHERE tenant_id = :tenantId ORDER BY created_at_epoch_ms DESC")
+    @Query(
+        "SELECT * FROM grievance_local WHERE tenant_id = :tenantId AND sync_status != 'DRAFT' " +
+            "ORDER BY created_at_epoch_ms DESC",
+    )
     fun observeGrievances(tenantId: String): Flow<List<GrievanceLocalEntity>>
+
+    @Query(
+        "SELECT * FROM grievance_local WHERE tenant_id = :tenantId AND reporter_id = :profileId " +
+            "AND sync_status != 'DRAFT' ORDER BY created_at_epoch_ms DESC",
+    )
+    fun observeGrievancesForProfile(
+        tenantId: String,
+        profileId: String,
+    ): Flow<List<GrievanceLocalEntity>>
 
     @Query("SELECT COUNT(*) FROM outbox WHERE state IN ('SAVED_ON_DEVICE', 'SYNCING', 'FAILED_RETRY')")
     fun observePendingCount(): Flow<Int>
 
+    @Query(
+        "SELECT COUNT(*) FROM outbox WHERE owner_profile_id = :profileId " +
+            "AND state IN ('SAVED_ON_DEVICE', 'SYNCING', 'FAILED_RETRY')",
+    )
+    fun observePendingCountForProfile(profileId: String): Flow<Int>
+
+    @Query(
+        "SELECT COUNT(*) FROM outbox WHERE owner_profile_id = :profileId " +
+            "AND state IN ('FAILED_RETRY', 'FAILED_PERMANENT')",
+    )
+    fun observeNeedsAttentionCountForProfile(profileId: String): Flow<Int>
+
     @Query("SELECT * FROM grievance_local WHERE client_uuid = :clientUuid LIMIT 1")
     suspend fun getGrievance(clientUuid: String): GrievanceLocalEntity?
+
+    @Query(
+        "SELECT * FROM grievance_local WHERE tenant_id = :tenantId AND reporter_id = :profileId " +
+            "AND sync_status = 'DRAFT' ORDER BY updated_at_epoch_ms DESC LIMIT 1",
+    )
+    suspend fun getActiveDraft(
+        tenantId: String,
+        profileId: String,
+    ): GrievanceLocalEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertGrievance(entity: GrievanceLocalEntity)
+
+    @Query(
+        "DELETE FROM grievance_local WHERE tenant_id = :tenantId AND reporter_id = :profileId " +
+            "AND sync_status = 'DRAFT'",
+    )
+    suspend fun deleteDraftsForProfile(
+        tenantId: String,
+        profileId: String,
+    )
 
     @Query("SELECT * FROM outbox WHERE state IN ('SAVED_ON_DEVICE', 'SYNCING', 'FAILED_RETRY') LIMIT 1")
     suspend fun peekPending(): OutboxEntity?
@@ -41,6 +86,86 @@ interface OutboxDao {
             "AND next_retry_at_epoch_ms <= :nowEpochMs ORDER BY created_at_epoch_ms ASC",
     )
     suspend fun getPendingItems(nowEpochMs: Long): List<OutboxEntity>
+
+    @Query(
+        "SELECT * FROM outbox WHERE owner_profile_id = :profileId " +
+            "AND state IN ('SAVED_ON_DEVICE', 'FAILED_RETRY') " +
+            "AND next_retry_at_epoch_ms <= :nowEpochMs ORDER BY created_at_epoch_ms ASC",
+    )
+    suspend fun getPendingItemsForProfile(
+        profileId: String,
+        nowEpochMs: Long,
+    ): List<OutboxEntity>
+
+    @Query("UPDATE grievance_local SET reporter_id = :newProfileId WHERE reporter_id = :oldProfileId")
+    suspend fun reassignGrievanceReporter(
+        oldProfileId: String,
+        newProfileId: String,
+    )
+
+    @Query("UPDATE grievance_local SET operator_id = :newProfileId WHERE operator_id = :oldProfileId")
+    suspend fun reassignGrievanceOperator(
+        oldProfileId: String,
+        newProfileId: String,
+    )
+
+    @Query("UPDATE outbox SET owner_profile_id = :newProfileId WHERE owner_profile_id = :oldProfileId")
+    suspend fun reassignOutboxOwner(
+        oldProfileId: String,
+        newProfileId: String,
+    )
+
+    @Query("UPDATE consent_local SET user_id = :newProfileId WHERE user_id = :oldProfileId")
+    suspend fun reassignConsentUser(
+        oldProfileId: String,
+        newProfileId: String,
+    )
+
+    @Query("UPDATE consent_local SET operator_id = :newProfileId WHERE operator_id = :oldProfileId")
+    suspend fun reassignConsentOperator(
+        oldProfileId: String,
+        newProfileId: String,
+    )
+
+    @Query("UPDATE inspection_report_local SET author_id = :newProfileId WHERE author_id = :oldProfileId")
+    suspend fun reassignInspectionAuthor(
+        oldProfileId: String,
+        newProfileId: String,
+    )
+
+    @Query("DELETE FROM grievance_local WHERE reporter_id = :profileId")
+    suspend fun deleteGrievancesForProfile(profileId: String)
+
+    @Query("DELETE FROM outbox WHERE owner_profile_id = :profileId")
+    suspend fun deleteOutboxForProfile(profileId: String)
+
+    @Query("DELETE FROM consent_local WHERE user_id = :profileId OR operator_id = :profileId")
+    suspend fun deleteConsentsForProfile(profileId: String)
+
+    @Query("DELETE FROM inspection_report_local WHERE author_id = :profileId")
+    suspend fun deleteInspectionReportsForProfile(profileId: String)
+
+    @Transaction
+    suspend fun reassignProfileOwnership(
+        oldProfileId: String,
+        newProfileId: String,
+    ) {
+        if (oldProfileId == newProfileId) return
+        reassignGrievanceReporter(oldProfileId, newProfileId)
+        reassignGrievanceOperator(oldProfileId, newProfileId)
+        reassignOutboxOwner(oldProfileId, newProfileId)
+        reassignConsentUser(oldProfileId, newProfileId)
+        reassignConsentOperator(oldProfileId, newProfileId)
+        reassignInspectionAuthor(oldProfileId, newProfileId)
+    }
+
+    @Transaction
+    suspend fun deleteAllForProfile(profileId: String) {
+        deleteGrievancesForProfile(profileId)
+        deleteOutboxForProfile(profileId)
+        deleteConsentsForProfile(profileId)
+        deleteInspectionReportsForProfile(profileId)
+    }
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertGrievance(entity: GrievanceLocalEntity)
@@ -141,6 +266,7 @@ interface OutboxDao {
         grievance: GrievanceLocalEntity,
         outbox: OutboxEntity,
     ) {
+        deleteDraftsForProfile(grievance.tenantId, grievance.reporterId)
         insertGrievance(grievance)
         insertOutbox(outbox)
     }

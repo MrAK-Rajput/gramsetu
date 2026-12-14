@@ -12,7 +12,14 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.auth.roles import Role
 from app.core.errors import ProblemDetailError
-from app.models.core import AuditLog, InspectionReport, InspectionTask, SyncReceipt, User
+from app.models.core import (
+    AuditLog,
+    InspectionReport,
+    InspectionTask,
+    MediaAsset,
+    SyncReceipt,
+    User,
+)
 from app.schemas.inspection import (
     InspectionReportCreateRequest,
     InspectionReportResponse,
@@ -212,6 +219,32 @@ class SqlAlchemyInspectionRepository:
                 )
 
             now = datetime.now(UTC)
+            if payload.evidence_asset_ids:
+                unique_ids = list(dict.fromkeys(payload.evidence_asset_ids))
+                media_rows = (
+                    await session.execute(
+                        select(MediaAsset.id, MediaAsset.owner_id).where(
+                            MediaAsset.tenant_id == tenant_id,
+                            MediaAsset.id.in_(unique_ids),
+                        )
+                    )
+                ).all()
+                if len(media_rows) != len(unique_ids):
+                    raise ProblemDetailError(
+                        status_code=status.HTTP_404_NOT_FOUND,
+                        title="Media Asset Not Found",
+                        detail=(
+                            "One or more evidence_asset_ids do not exist in this Gram Panchayat."
+                        ),
+                        error_type="https://gramsetu.local/problems/media-not-found",
+                    )
+                if any(row[1] != author_id for row in media_rows):
+                    raise ProblemDetailError(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        title="Forbidden",
+                        detail="Evidence attachments must belong to the submitting user.",
+                        error_type="https://gramsetu.local/problems/media-ownership-denied",
+                    )
             evidence_ids = [str(asset_id) for asset_id in payload.evidence_asset_ids]
             next_task_status = "completed" if payload.mark_completed else "in_progress"
             before_task_status = task.status

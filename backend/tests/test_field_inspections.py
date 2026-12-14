@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.auth.roles import Role
 from app.auth.security import hash_pin
-from app.models.core import AuditLog, InspectionReport, ResidentProfile, User
+from app.models.core import AuditLog, InspectionReport, MediaAsset, ResidentProfile, User
 from tests.conftest import GP_ALPHA_ID, GP_BETA_ID
 
 
@@ -166,7 +166,21 @@ async def test_field_inspection_tasks_rbac_idempotent_reports_and_batch_sync(
 
     # 6. fw_1 submits direct idempotent report & retries -> 201 then 200 identical id
     report_uuid = str(uuid4())
-    evidence_uuid = str(uuid4())
+    evidence_id = uuid4()
+    async with db_session_factory() as session:
+        session.add(
+            MediaAsset(
+                id=evidence_id,
+                tenant_id=GP_ALPHA_ID,
+                owner_id=fw_1_uid,
+                object_key=f"{GP_ALPHA_ID}/{fw_1_uid}/{evidence_id}.jpg",
+                mime="image/jpeg",
+                size_bytes=2048,
+                checksum="b" * 64,
+            )
+        )
+        await session.commit()
+    evidence_uuid = str(evidence_id)
     rep_1 = await client.post(
         "/v1/inspections/reports",
         headers={"Authorization": f"Bearer {fw_1}", "Idempotency-Key": report_uuid},

@@ -55,4 +55,7 @@
     <string name="grievance_verified_msg">Resolution verified &amp; closed.</string>
     <string name="grievance_track_not_found">Tracking ID not found or server unreachable.</string>
     <string name="grievance_logged_out_blocked">Please sign in with your profile to submit a complaint.</string>
+    <string name="grievance_dismiss_banner">Dismiss</string>
+    <string name="grievance_signin_to_sync_btn">Sign In with PIN to Sync Saved Items</string>
+    <string name="grievance_pin_hint">4–6 Digit PIN</string>
 </resources>

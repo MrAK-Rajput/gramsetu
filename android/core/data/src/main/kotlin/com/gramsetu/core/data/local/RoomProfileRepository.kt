@@ -1,5 +1,6 @@
 package com.gramsetu.core.data.local
 
+import com.gramsetu.core.data.local.db.OutboxDao
 import com.gramsetu.core.data.local.db.ProfileDao
 import com.gramsetu.core.data.local.db.ProfileEntity
 import com.gramsetu.core.data.remote.AuthApi
@@ -15,11 +16,14 @@ import com.gramsetu.core.domain.model.UserProfile
 import com.gramsetu.core.domain.model.UserRole
 import com.gramsetu.core.domain.repository.LoginProfileInput
 import com.gramsetu.core.domain.repository.LoginProfileResult
+import com.gramsetu.core.domain.repository.OutboxScheduler
 import com.gramsetu.core.domain.repository.ProfileRepository
 import com.gramsetu.core.domain.repository.ProfileSwitchResult
 import com.gramsetu.core.domain.repository.RegisterProfileResult
 import com.gramsetu.core.domain.repository.RegisterResidentInput
+import com.gramsetu.core.domain.repository.ServerLinkResult
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -31,20 +35,37 @@ import javax.inject.Singleton
 @Singleton
 class RoomProfileRepository
     @Inject
+    @Suppress("LongParameterList")
     constructor(
         private val profileDao: ProfileDao,
         private val authApi: AuthApi? = null,
         private val publicApi: GramSetuPublicApi? = null,
         private val tokenStore: EncryptedTokenStore? = null,
         private val json: Json = Json { ignoreUnknownKeys = true },
+        private val outboxDao: OutboxDao? = null,
+        private val outboxScheduler: OutboxScheduler? = null,
     ) : ProfileRepository {
-        constructor(profileDao: ProfileDao) : this(profileDao, null, null, null, Json)
+        constructor(profileDao: ProfileDao) : this(profileDao, null, null, null, Json, null, null)
+
+        constructor(
+            profileDao: ProfileDao,
+            authApi: AuthApi?,
+            publicApi: GramSetuPublicApi?,
+            tokenStore: EncryptedTokenStore?,
+            json: Json,
+        ) : this(profileDao, authApi, publicApi, tokenStore, json, null, null)
 
         override val profiles: Flow<List<UserProfile>> =
             profileDao.observeAll().map { entities -> entities.map { it.toDomain() } }
 
         override val activeProfile: Flow<UserProfile?> =
             profileDao.observeActive().map { entity -> entity?.toDomain() }
+
+        override fun observeHasServerTokens(profileId: String): Flow<Boolean> {
+            return tokenStore?.observeHasTokens(profileId) ?: flowOf(false)
+        }
+
+        override suspend fun hasServerTokens(profileId: String): Boolean = tokenStore?.hasTokens(profileId) ?: false
 
         override suspend fun fetchTenants(): List<GramPanchayat> {
             val api = publicApi ?: return emptyList()
@@ -183,6 +204,7 @@ class RoomProfileRepository
             val resolvedId = me?.userId ?: UUID.randomUUID().toString()
             val existingLocal = profileDao.getByUsername(seed.tenantId, seed.username)
             if (existingLocal != null && existingLocal.id != resolvedId) {
+                outboxDao?.reassignProfileOwnership(existingLocal.id, resolvedId)
                 tokenStore?.clearTokens(existingLocal.id)
                 profileDao.deleteById(existingLocal.id)
             }
@@ -198,11 +220,13 @@ class RoomProfileRepository
                     language = me?.language ?: seed.fallbackLanguage,
                     ward = me?.ward ?: seed.fallbackWard?.trim()?.takeIf { it.isNotEmpty() },
                     role = me?.role ?: tokens.role,
-                    createdAtEpochMs = System.currentTimeMillis(),
-                    tenantName = seed.tenantName,
+                    createdAtEpochMs = existingLocal?.createdAtEpochMs ?: System.currentTimeMillis(),
+                    tenantName = seed.tenantName.ifBlank { existingLocal?.tenantName.orEmpty() },
+                    syncLinked = true,
                 )
             profileDao.upsertAndActivate(entity)
             tokenStore?.saveTokens(resolvedId, tokens.accessToken, tokens.refreshToken)
+            outboxScheduler?.scheduleImmediateOrWhenOnline()
             return profileDao.getById(resolvedId) ?: entity.copy(isActiveSession = true)
         }
 
@@ -264,15 +288,33 @@ class RoomProfileRepository
             }
         }
 
-        private suspend fun refreshServerTokenOnSwitch(
+        override suspend fun linkActiveProfileOnline(pin: String): ServerLinkResult {
+            val active =
+                profileDao.getActive()
+                    ?: return ServerLinkResult.NeedsSignIn("No active profile selected.")
+            val now = System.currentTimeMillis()
+            val lockedUntil = active.lockedUntilEpochMs
+            return when {
+                lockedUntil != null && lockedUntil > now -> ServerLinkResult.LockedOut
+                !PinHasher.verify(pin, active.pinHash, active.pinSalt) -> {
+                    when (val fail = recordFailedAttempt(active, now)) {
+                        is ProfileSwitchResult.LockedOut -> ServerLinkResult.LockedOut
+                        is ProfileSwitchResult.InvalidPin ->
+                            ServerLinkResult.InvalidPin(fail.attemptsRemaining)
+                        else -> ServerLinkResult.NeedsSignIn("Invalid PIN.")
+                    }
+                }
+                else -> linkProfileOnlineInternal(active, pin)
+            }
+        }
+
+        private suspend fun linkProfileOnlineInternal(
             profile: ProfileEntity,
             pin: String,
-        ) {
-            val api = authApi ?: return
-            val hasStored = tokenStore?.getTokens(profile.id) != null
-            if (hasStored) return
-            runCatching {
-                val resp =
+        ): ServerLinkResult {
+            val api = authApi ?: return ServerLinkResult.Offline("Server client not configured.")
+            return try {
+                val loginResp =
                     api.login(
                         LoginRequestDto(
                             tenantId = profile.tenantId,
@@ -280,22 +322,74 @@ class RoomProfileRepository
                             pin = pin,
                         ),
                     )
-                val body = resp.body()
-                if (resp.isSuccessful && body != null) {
-                    saveAuthenticatedProfile(
-                        AuthProfileSeed(
-                            tenantId = profile.tenantId,
-                            tenantName = profile.tenantName,
-                            username = profile.username,
-                            pin = pin,
-                            fallbackDisplayName = profile.displayName,
-                            fallbackLanguage = profile.language,
-                            fallbackWard = profile.ward,
-                        ),
-                        tokens = body,
-                    )
+                val loginBody = loginResp.body()
+                when {
+                    loginResp.isSuccessful && loginBody != null ->
+                        ServerLinkResult.Linked(saveAuthenticatedProfile(seedFrom(profile, pin), loginBody).toDomain())
+                    loginResp.code() == HTTP_LOCKED -> ServerLinkResult.LockedOut
+                    loginResp.code() == HTTP_UNAUTHORIZED && !profile.syncLinked ->
+                        registerOfflineProfileOnline(api, profile, pin)
+                    else -> ServerLinkResult.NeedsSignIn(ProblemDetailParser.parseMessage(json, loginResp))
                 }
+            } catch (e: IOException) {
+                ServerLinkResult.Offline(ProblemDetailParser.formatNetworkError(e))
+            } catch (e: SerializationException) {
+                ServerLinkResult.Offline(e.message ?: "Malformed auth response")
             }
+        }
+
+        private suspend fun registerOfflineProfileOnline(
+            api: AuthApi,
+            profile: ProfileEntity,
+            pin: String,
+        ): ServerLinkResult {
+            val regResp =
+                api.register(
+                    RegisterRequestDto(
+                        tenantId = profile.tenantId,
+                        username = profile.username,
+                        pin = pin,
+                        displayName = profile.displayName,
+                        language = profile.language,
+                        ward = profile.ward,
+                    ),
+                )
+            val regBody = regResp.body()
+            return when {
+                regResp.isSuccessful && regBody != null ->
+                    ServerLinkResult.Linked(saveAuthenticatedProfile(seedFrom(profile, pin), regBody).toDomain())
+                regResp.code() == HTTP_CONFLICT ->
+                    ServerLinkResult.NeedsSignIn(
+                        "Account exists on server with a different PIN; sign in with server PIN.",
+                    )
+                else -> ServerLinkResult.NeedsSignIn(ProblemDetailParser.parseMessage(json, regResp))
+            }
+        }
+
+        private fun seedFrom(
+            profile: ProfileEntity,
+            pin: String,
+        ): AuthProfileSeed =
+            AuthProfileSeed(
+                tenantId = profile.tenantId,
+                tenantName = profile.tenantName,
+                username = profile.username,
+                pin = pin,
+                fallbackDisplayName = profile.displayName,
+                fallbackLanguage = profile.language,
+                fallbackWard = profile.ward,
+            )
+
+        private suspend fun refreshServerTokenOnSwitch(
+            profile: ProfileEntity,
+            pin: String,
+        ) {
+            if (authApi == null) return
+            if (tokenStore?.getTokens(profile.id) != null) {
+                outboxScheduler?.scheduleImmediateOrWhenOnline()
+                return
+            }
+            linkProfileOnlineInternal(profile, pin)
         }
 
         private suspend fun recordFailedAttempt(
@@ -323,6 +417,7 @@ class RoomProfileRepository
                 try {
                     val resp = api.deleteMe(bearer)
                     if (resp.isSuccessful) {
+                        outboxDao?.deleteAllForProfile(active.id)
                         tokenStore?.clearTokens(active.id)
                         profileDao.deleteById(active.id)
                         Result.success(Unit)
@@ -333,6 +428,7 @@ class RoomProfileRepository
                     Result.failure(e)
                 }
             } else {
+                outboxDao?.deleteAllForProfile(active.id)
                 tokenStore?.clearTokens(active.id)
                 profileDao.deleteById(active.id)
                 Result.success(Unit)

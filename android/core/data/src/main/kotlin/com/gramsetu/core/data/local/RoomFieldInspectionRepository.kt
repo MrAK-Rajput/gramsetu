@@ -144,6 +144,7 @@ class RoomFieldInspectionRepository
                     attempts = 0,
                     nextRetryAtEpochMs = now,
                     createdAtEpochMs = now,
+                    ownerProfileId = authorId,
                 )
             inspectionDao.queueReportWithTaskUpdate(
                 report = report,
