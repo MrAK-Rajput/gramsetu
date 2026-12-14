@@ -9,6 +9,7 @@ import com.gramsetu.core.data.remote.DeltaChangeItemDto
 import com.gramsetu.core.data.remote.DeltaSyncApi
 import com.gramsetu.core.data.remote.GuestTokenRequestDto
 import com.gramsetu.core.data.remote.NoticeDeltaPayloadDto
+import com.gramsetu.core.data.remote.ProblemDetailParser
 import com.gramsetu.core.data.remote.SchemeDeltaPayloadDto
 import com.gramsetu.core.data.security.EncryptedTokenStore
 import com.gramsetu.core.domain.repository.DeltaSyncRepository
@@ -92,9 +93,9 @@ class RoomDeltaSyncRepository
                         drainResourcePages(tenantId, resource, resolvedBearer, existingCursor, applyPage)
                     }
                 } catch (e: IOException) {
-                    recordOfflineError(tenantId, resource, existingCursor, e.message ?: "Offline")
-                } catch (e: SerializationException) {
-                    recordOfflineError(tenantId, resource, existingCursor, e.message ?: "Malformed payload")
+                    recordOfflineError(tenantId, resource, existingCursor, ProblemDetailParser.formatNetworkError(e))
+                } catch (_: SerializationException) {
+                    recordOfflineError(tenantId, resource, existingCursor, "Unexpected server payload.")
                 }
             return outcome
         }
@@ -126,6 +127,7 @@ class RoomDeltaSyncRepository
             applyPage: suspend (List<DeltaChangeItemDto>, SyncCursorEntity, Long) -> Pair<Int, Int>,
         ): DeltaSyncOutcome {
             var currentCursor = initialCursor?.cursor
+            var lastCommittedCursor = initialCursor
             var hasMore = true
             var totalApplied = 0
             var totalTombstones = 0
@@ -155,13 +157,14 @@ class RoomDeltaSyncRepository
                             lastSyncError = null,
                         )
                     val (applied, tombstoned) = applyPage(body.items, cursorEntity, fetchedAt)
+                    lastCommittedCursor = cursorEntity
                     totalApplied += applied
                     totalTombstones += tombstoned
                 }
             }
 
             return if (errorText != null) {
-                recordOfflineError(tenantId, resource, initialCursor, errorText)
+                recordOfflineError(tenantId, resource, lastCommittedCursor, errorText)
             } else {
                 DeltaSyncOutcome(
                     resource = resource,

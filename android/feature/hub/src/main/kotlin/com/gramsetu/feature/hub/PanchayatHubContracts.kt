@@ -33,6 +33,7 @@ data class PanchayatHubUiState(
     val freshness: FreshnessRecord? = null,
     val playingNoticeId: String? = null,
     val isRefreshing: Boolean = false,
+    val errorMessage: String? = null,
     val nowEpochMs: Long? = null,
 )
 
@@ -44,4 +45,5 @@ data class PanchayatHubActions(
     val onSelectCategory: (String?) -> Unit,
     val onToggleListenNotice: (CachedNotice) -> Unit,
     val onOpenPortalUrl: (String) -> Unit,
+    val onDismissError: () -> Unit = {},
 )

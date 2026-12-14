@@ -1,5 +1,6 @@
 package com.gramsetu.feature.onboarding
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,10 +16,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +30,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,8 +50,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gramsetu.core.domain.model.ConsentMode
+import com.gramsetu.core.domain.model.GramPanchayat
 import com.gramsetu.core.domain.model.UserProfile
 import com.gramsetu.core.ui.components.LargeActionButton
+import com.gramsetu.core.ui.components.ProblemErrorBanner
 
 @Composable
 fun ProfileSwitcherRoute(
@@ -55,6 +62,7 @@ fun ProfileSwitcherRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val purpose = stringResource(id = R.string.sahayak_purpose_text)
+    val withdrawnMsg = stringResource(id = R.string.profile_consent_withdrawn_msg)
     ProfileSwitcherScreen(
         state = state,
         actions =
@@ -72,6 +80,13 @@ fun ProfileSwitcherRoute(
                 onSpeakConsentPrompt = viewModel::speakConsentPrompt,
                 onLogout = viewModel::logout,
                 onDismissError = viewModel::clearError,
+                onLoginWithPin = { username, pin ->
+                    viewModel.loginWithPin(username, pin, onSessionReady)
+                },
+                onSelectTenant = viewModel::selectTenant,
+                onContinueActiveProfile = onSessionReady,
+                onEraseAccount = viewModel::eraseActiveAccount,
+                onWithdrawLatestConsent = { viewModel.withdrawLatestConsent(withdrawnMsg) },
             ),
     )
 }
@@ -83,9 +98,79 @@ fun ProfileSwitcherScreen(
     modifier: Modifier = Modifier,
 ) {
     var showRegisterDialog by remember { mutableStateOf(false) }
+    var showLoginDialog by remember { mutableStateOf(false) }
     var showSahayakDialog by remember { mutableStateOf(false) }
+    var showTenantDialog by remember { mutableStateOf(false) }
+    var showEraseDialog by remember { mutableStateOf(false) }
     var pendingPinProfile by remember { mutableStateOf<UserProfile?>(null) }
 
+    val dialogOpeners =
+        ProfileSwitcherDialogOpeners(
+            onOpenRegister = {
+                actions.onDismissError()
+                showRegisterDialog = true
+            },
+            onOpenLogin = {
+                actions.onDismissError()
+                showLoginDialog = true
+            },
+            onOpenSahayak = { showSahayakDialog = true },
+            onOpenTenant = { showTenantDialog = true },
+            onOpenErase = { showEraseDialog = true },
+            onOpenPinPrompt = { profile ->
+                actions.onDismissError()
+                pendingPinProfile = profile
+            },
+        )
+
+    ProfileSwitcherBody(
+        state = state,
+        actions = actions,
+        dialogOpeners = dialogOpeners,
+        modifier = modifier,
+    )
+
+    ProfileSwitcherDialogs(
+        dialogState =
+            DialogVisibilityState(
+                showRegisterDialog = showRegisterDialog,
+                showLoginDialog = showLoginDialog,
+                showSahayakDialog = showSahayakDialog,
+                showTenantDialog = showTenantDialog,
+                showEraseDialog = showEraseDialog,
+                pendingPinProfile = pendingPinProfile,
+                availableTenants = state.availableTenants,
+                selectedTenantId = state.selectedTenantId,
+            ),
+        actions = actions,
+        handlers =
+            DialogVisibilityHandlers(
+                onDismissRegister = { showRegisterDialog = false },
+                onDismissLogin = { showLoginDialog = false },
+                onDismissSahayak = { showSahayakDialog = false },
+                onDismissTenant = { showTenantDialog = false },
+                onDismissErase = { showEraseDialog = false },
+                onDismissPin = { pendingPinProfile = null },
+            ),
+    )
+}
+
+private data class ProfileSwitcherDialogOpeners(
+    val onOpenRegister: () -> Unit,
+    val onOpenLogin: () -> Unit,
+    val onOpenSahayak: () -> Unit,
+    val onOpenTenant: () -> Unit,
+    val onOpenErase: () -> Unit,
+    val onOpenPinPrompt: (UserProfile) -> Unit,
+)
+
+@Composable
+private fun ProfileSwitcherBody(
+    state: ProfileSwitcherUiState,
+    actions: ProfileSwitcherActions,
+    dialogOpeners: ProfileSwitcherDialogOpeners,
+    modifier: Modifier = Modifier,
+) {
     Scaffold(modifier = modifier.fillMaxSize()) { padding ->
         Column(
             modifier =
@@ -104,93 +189,129 @@ fun ProfileSwitcherScreen(
                 text = stringResource(id = R.string.profile_switcher_subtitle),
                 style = MaterialTheme.typography.bodyLarge,
             )
+            GramPanchayatSelectorCard(
+                selectedTenantName = state.selectedTenantName,
+                canChange = state.availableTenants.isNotEmpty(),
+                onChangeTenant = dialogOpeners.onOpenTenant,
+            )
             if (state.error != null) {
-                ErrorBanner(error = state.error)
+                ErrorBanner(error = state.error, onDismiss = actions.onDismissError)
             }
-
+            if (state.statusNote != null) {
+                Text(
+                    text = state.statusNote,
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
             state.profiles.forEach { profile ->
                 ProfileRowCard(
                     profile = profile,
-                    onClick = {
-                        actions.onDismissError()
-                        pendingPinProfile = profile
-                    },
+                    isActive = state.activeProfile?.id == profile.id,
+                    onClick = { dialogOpeners.onOpenPinPrompt(profile) },
                 )
             }
-
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             ProfileSwitcherActionButtons(
-                hasActiveProfile = state.activeProfile != null,
-                onCreateProfile = {
-                    actions.onDismissError()
-                    showRegisterDialog = true
-                },
-                onEnterGuestMode = actions.onEnterGuestMode,
-                onOpenSahayak = { showSahayakDialog = true },
-                onLogout = actions.onLogout,
+                activeProfile = state.activeProfile,
+                actions = actions,
+                dialogOpeners = dialogOpeners,
             )
         }
     }
+}
 
-    ProfileSwitcherDialogs(
-        dialogState =
-            DialogVisibilityState(
-                showRegisterDialog = showRegisterDialog,
-                showSahayakDialog = showSahayakDialog,
-                pendingPinProfile = pendingPinProfile,
-            ),
-        actions = actions,
-        handlers =
-            DialogVisibilityHandlers(
-                onDismissRegister = { showRegisterDialog = false },
-                onDismissSahayak = { showSahayakDialog = false },
-                onDismissPin = { pendingPinProfile = null },
-            ),
-    )
+@Composable
+private fun GramPanchayatSelectorCard(
+    selectedTenantName: String,
+    canChange: Boolean,
+    onChangeTenant: () -> Unit,
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        modifier = Modifier.fillMaxWidth().testTag("gp_selector_card"),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = stringResource(id = R.string.profile_gp_label, selectedTenantName),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            if (canChange) {
+                TextButton(
+                    onClick = onChangeTenant,
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag("change_gp_btn"),
+                ) {
+                    Text(text = stringResource(id = R.string.profile_gp_change))
+                }
+            }
+        }
+    }
 }
 
 @Composable
 private fun ProfileSwitcherActionButtons(
-    hasActiveProfile: Boolean,
-    onCreateProfile: () -> Unit,
-    onEnterGuestMode: () -> Unit,
-    onOpenSahayak: () -> Unit,
-    onLogout: () -> Unit,
+    activeProfile: UserProfile?,
+    actions: ProfileSwitcherActions,
+    dialogOpeners: ProfileSwitcherDialogOpeners,
 ) {
+    if (activeProfile != null) {
+        LargeActionButton(
+            text = stringResource(id = R.string.profile_continue_button, activeProfile.displayName),
+            icon = Icons.AutoMirrored.Filled.ArrowForward,
+            onClick = actions.onContinueActiveProfile,
+            modifier = Modifier.testTag("continue_active_btn"),
+        )
+    }
     LargeActionButton(
         text = stringResource(id = R.string.profile_create_button),
         icon = Icons.Filled.Person,
-        onClick = onCreateProfile,
+        onClick = dialogOpeners.onOpenRegister,
         modifier = Modifier.testTag("create_profile_btn"),
     )
     OutlinedButton(
-        onClick = onEnterGuestMode,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = 48.dp)
-                .testTag("guest_mode_btn"),
+        onClick = dialogOpeners.onOpenLogin,
+        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("login_profile_btn"),
+    ) {
+        Text(text = stringResource(id = R.string.profile_login_button))
+    }
+    OutlinedButton(
+        onClick = actions.onEnterGuestMode,
+        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("guest_mode_btn"),
     ) {
         Text(text = stringResource(id = R.string.guest_mode_button))
     }
-    if (hasActiveProfile) {
-        OutlinedButton(
-            onClick = onOpenSahayak,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = 48.dp)
-                    .testTag("sahayak_mode_btn"),
-        ) {
-            Text(text = stringResource(id = R.string.sahayak_mode_button))
+    if (activeProfile != null) {
+        if (activeProfile.role in ProfileSwitcherViewModel.SAHAYAK_ELIGIBLE_ROLES) {
+            OutlinedButton(
+                onClick = dialogOpeners.onOpenSahayak,
+                modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("sahayak_mode_btn"),
+            ) {
+                Text(text = stringResource(id = R.string.sahayak_mode_button))
+            }
         }
         OutlinedButton(
-            onClick = onLogout,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = 48.dp)
-                    .testTag("logout_btn"),
+            onClick = actions.onWithdrawLatestConsent,
+            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
+        ) {
+            Text(text = stringResource(id = R.string.profile_withdraw_consent_button))
+        }
+        OutlinedButton(
+            onClick = dialogOpeners.onOpenErase,
+            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("erase_account_btn"),
+        ) {
+            Text(
+                text = stringResource(id = R.string.profile_erase_account_button),
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        OutlinedButton(
+            onClick = actions.onLogout,
+            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("logout_btn"),
         ) {
             Text(text = stringResource(id = R.string.profile_logout))
         }
@@ -199,13 +320,21 @@ private fun ProfileSwitcherActionButtons(
 
 private data class DialogVisibilityState(
     val showRegisterDialog: Boolean,
+    val showLoginDialog: Boolean,
     val showSahayakDialog: Boolean,
+    val showTenantDialog: Boolean,
+    val showEraseDialog: Boolean,
     val pendingPinProfile: UserProfile?,
+    val availableTenants: List<GramPanchayat>,
+    val selectedTenantId: String,
 )
 
 private data class DialogVisibilityHandlers(
     val onDismissRegister: () -> Unit,
+    val onDismissLogin: () -> Unit,
     val onDismissSahayak: () -> Unit,
+    val onDismissTenant: () -> Unit,
+    val onDismissErase: () -> Unit,
     val onDismissPin: () -> Unit,
 )
 
@@ -224,6 +353,15 @@ private fun ProfileSwitcherDialogs(
             },
         )
     }
+    if (dialogState.showLoginDialog) {
+        LoginWithPinDialog(
+            onDismiss = handlers.onDismissLogin,
+            onSubmit = { username, pin ->
+                handlers.onDismissLogin()
+                actions.onLoginWithPin(username, pin)
+            },
+        )
+    }
     if (dialogState.showSahayakDialog) {
         SahayakConsentDialog(
             onDismiss = handlers.onDismissSahayak,
@@ -232,6 +370,26 @@ private fun ProfileSwitcherDialogs(
                 handlers.onDismissSahayak()
                 actions.onStartSahayakSession(beneficiaryName, mode)
             },
+        )
+    }
+    if (dialogState.showTenantDialog) {
+        TenantPickerDialog(
+            tenants = dialogState.availableTenants,
+            selectedTenantId = dialogState.selectedTenantId,
+            onSelect = { tenant ->
+                handlers.onDismissTenant()
+                actions.onSelectTenant(tenant.id, tenant.name)
+            },
+            onDismiss = handlers.onDismissTenant,
+        )
+    }
+    if (dialogState.showEraseDialog) {
+        EraseAccountConfirmDialog(
+            onConfirm = {
+                handlers.onDismissErase()
+                actions.onEraseAccount()
+            },
+            onDismiss = handlers.onDismissErase,
         )
     }
     val pinProfile = dialogState.pendingPinProfile
@@ -248,7 +406,10 @@ private fun ProfileSwitcherDialogs(
 }
 
 @Composable
-private fun ErrorBanner(error: ProfileError) {
+private fun ErrorBanner(
+    error: ProfileError,
+    onDismiss: () -> Unit,
+) {
     val msg =
         when (error) {
             is ProfileError.WrongPin ->
@@ -256,11 +417,12 @@ private fun ErrorBanner(error: ProfileError) {
             ProfileError.LockedOut -> stringResource(id = R.string.profile_error_locked)
             ProfileError.UsernameExists -> stringResource(id = R.string.profile_error_username_exists)
             ProfileError.InvalidInput -> stringResource(id = R.string.profile_error_invalid_input)
+            ProfileError.InvalidCredentials -> stringResource(id = R.string.profile_error_invalid_credentials)
+            is ProfileError.ServerMessage -> error.message
         }
-    Text(
-        text = msg,
-        color = MaterialTheme.colorScheme.error,
-        style = MaterialTheme.typography.bodyLarge,
+    ProblemErrorBanner(
+        message = msg,
+        onDismiss = onDismiss,
         modifier = Modifier.testTag("profile_error_text"),
     )
 }
@@ -268,8 +430,10 @@ private fun ErrorBanner(error: ProfileError) {
 @Composable
 private fun ProfileRowCard(
     profile: UserProfile,
+    isActive: Boolean,
     onClick: () -> Unit,
 ) {
+    val isLocked = profile.lockedUntilEpochMs != null && profile.lockedUntilEpochMs!! > System.currentTimeMillis()
     Card(
         onClick = onClick,
         modifier =
@@ -280,25 +444,123 @@ private fun ProfileRowCard(
                 .semantics { contentDescription = "${profile.displayName} ${profile.username}" },
     ) {
         Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = Icons.Filled.Person,
+                imageVector = if (isActive) Icons.Filled.CheckCircle else Icons.Filled.Person,
                 contentDescription = null,
+                tint =
+                    if (isActive) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                 modifier = Modifier.size(32.dp),
             )
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = profile.displayName, style = MaterialTheme.typography.titleLarge)
-                Text(text = "@${profile.username}", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    text = "@${profile.username} · ${profile.role.wireValue}",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
             }
-            Icon(imageVector = Icons.Filled.Lock, contentDescription = null)
+            if (isLocked) {
+                Surface(
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    shape = MaterialTheme.shapes.small,
+                ) {
+                    Text(
+                        text = stringResource(id = R.string.profile_locked_chip),
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+            } else if (isActive) {
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = MaterialTheme.shapes.small,
+                ) {
+                    Text(
+                        text = stringResource(id = R.string.profile_active_chip),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+            } else {
+                Icon(imageVector = Icons.Filled.Lock, contentDescription = null)
+            }
         }
     }
+}
+
+@Composable
+private fun TenantPickerDialog(
+    tenants: List<GramPanchayat>,
+    selectedTenantId: String,
+    onSelect: (GramPanchayat) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = stringResource(id = R.string.profile_gp_picker_title)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                tenants.forEach { tenant ->
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clickable { onSelect(tenant) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = tenant.id == selectedTenantId, onClick = { onSelect(tenant) })
+                        Column {
+                            Text(text = tenant.name, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                text = "${tenant.district}, ${tenant.state}",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(id = R.string.profile_cancel)) }
+        },
+    )
+}
+
+@Composable
+private fun EraseAccountConfirmDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = stringResource(id = R.string.profile_erase_confirm_title)) },
+        text = { Text(text = stringResource(id = R.string.profile_erase_confirm_body)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm, modifier = Modifier.testTag("confirm_erase_btn")) {
+                Text(
+                    text = stringResource(id = R.string.profile_erase_confirm_cta),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(id = R.string.profile_cancel)) }
+        },
+    )
 }
 
 @Composable
@@ -316,7 +578,10 @@ private fun SahayakConsentDialog(
         onDismissRequest = onDismiss,
         title = { Text(text = stringResource(id = R.string.sahayak_consent_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Text(
                     text = stringResource(id = R.string.sahayak_purpose_text),
                     style = MaterialTheme.typography.bodyLarge,
@@ -325,7 +590,7 @@ private fun SahayakConsentDialog(
                     value = beneficiaryName,
                     onValueChange = { beneficiaryName = it },
                     label = { Text(stringResource(id = R.string.sahayak_beneficiary_label)) },
-                    modifier = Modifier.testTag("sahayak_beneficiary_input"),
+                    modifier = Modifier.fillMaxWidth().testTag("sahayak_beneficiary_input"),
                 )
                 TextButton(onClick = { onSpeakPrompt(spokenPrompt) }) {
                     Text(stringResource(id = R.string.sahayak_speak_prompt))
@@ -342,7 +607,14 @@ private fun SahayakConsentDialog(
                     tag = "consent_mode_visual",
                     onSelect = { selectedMode = ConsentMode.VISUAL },
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clickable { consentChecked = !consentChecked },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Checkbox(
                         checked = consentChecked,
                         onCheckedChange = { consentChecked = it },
@@ -376,7 +648,14 @@ private fun ConsentModeOption(
     tag: String,
     onSelect: () -> Unit,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 48.dp)
+                .clickable(onClick = onSelect),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         RadioButton(
             selected = selected,
             onClick = onSelect,
@@ -400,7 +679,10 @@ private fun RegisterResidentDialog(
         onDismissRequest = onDismiss,
         title = { Text(text = stringResource(id = R.string.profile_register_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Text(
                     text = stringResource(id = R.string.profile_no_aadhaar_note),
                     style = MaterialTheme.typography.bodyLarge,
@@ -409,26 +691,27 @@ private fun RegisterResidentDialog(
                     value = displayName,
                     onValueChange = { displayName = it },
                     label = { Text(stringResource(id = R.string.profile_display_name_label)) },
-                    modifier = Modifier.testTag("reg_name_input"),
+                    modifier = Modifier.fillMaxWidth().testTag("reg_name_input"),
                 )
                 OutlinedTextField(
                     value = username,
                     onValueChange = { username = it },
                     label = { Text(stringResource(id = R.string.profile_username_label)) },
-                    modifier = Modifier.testTag("reg_username_input"),
+                    modifier = Modifier.fillMaxWidth().testTag("reg_username_input"),
                 )
                 OutlinedTextField(
                     value = ward,
                     onValueChange = { ward = it },
                     label = { Text(stringResource(id = R.string.profile_ward_label)) },
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = pin,
-                    onValueChange = { if (it.length <= 6) pin = it },
+                    onValueChange = { pin = it.filter(Char::isDigit).take(6) },
                     label = { Text(stringResource(id = R.string.profile_pin_label)) },
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    modifier = Modifier.testTag("reg_pin_input"),
+                    modifier = Modifier.fillMaxWidth().testTag("reg_pin_input"),
                 )
             }
         },
@@ -438,6 +721,55 @@ private fun RegisterResidentDialog(
                 modifier = Modifier.testTag("reg_submit_btn"),
             ) {
                 Text(stringResource(id = R.string.profile_save_register))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(id = R.string.profile_cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun LoginWithPinDialog(
+    onDismiss: () -> Unit,
+    onSubmit: (String, String) -> Unit,
+) {
+    var username by remember { mutableStateOf("") }
+    var pin by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = stringResource(id = R.string.profile_login_title)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedTextField(
+                    value = username,
+                    onValueChange = { username = it },
+                    label = { Text(stringResource(id = R.string.profile_username_label)) },
+                    modifier = Modifier.fillMaxWidth().testTag("login_username_input"),
+                )
+                OutlinedTextField(
+                    value = pin,
+                    onValueChange = { pin = it.filter(Char::isDigit).take(6) },
+                    label = { Text(stringResource(id = R.string.profile_pin_label)) },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    modifier = Modifier.fillMaxWidth().testTag("login_pin_input"),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = username.isNotBlank() && pin.length >= 4,
+                onClick = { onSubmit(username, pin) },
+                modifier = Modifier.testTag("login_submit_btn"),
+            ) {
+                Text(stringResource(id = R.string.profile_login_submit))
             }
         },
         dismissButton = {
@@ -461,11 +793,11 @@ private fun PinPromptDialog(
         text = {
             OutlinedTextField(
                 value = pin,
-                onValueChange = { if (it.length <= 6) pin = it },
+                onValueChange = { pin = it.filter(Char::isDigit).take(6) },
                 label = { Text(stringResource(id = R.string.profile_pin_label)) },
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                modifier = Modifier.testTag("unlock_pin_input"),
+                modifier = Modifier.fillMaxWidth().testTag("unlock_pin_input"),
             )
         },
         confirmButton = {

@@ -23,7 +23,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -45,6 +44,9 @@ private data class GrievanceDraftForm(
     val feedbackCommentInput: String = "",
     val statusFeedbackBanner: String? = null,
     val duplicateWarnings: List<DuplicateCandidate> = emptyList(),
+    val isLoading: Boolean = false,
+    val isSaving: Boolean = false,
+    val errorMessage: String? = null,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -62,13 +64,16 @@ class GrievanceViewModel
         private val form = MutableStateFlow(GrievanceDraftForm())
 
         private val sessionTenantFlow: Flow<Pair<SessionMode?, String>> =
-            sessionRepository.sessionMode.map { mode ->
+            combine(
+                sessionRepository.sessionMode,
+                onboardingRepository.preferences,
+            ) { mode, prefs ->
                 val tenant =
                     when (mode) {
                         is SessionMode.Guest -> mode.tenantId
                         is SessionMode.Resident -> mode.profile.tenantId
                         is SessionMode.SahayakAssisted -> mode.operatorProfile.tenantId
-                        null -> DEFAULT_TENANT_ID
+                        null -> prefs.selectedTenantId ?: DEFAULT_TENANT_ID
                     }
                 mode to tenant
             }
@@ -105,6 +110,9 @@ class GrievanceViewModel
                     feedbackCommentInput = f.feedbackCommentInput,
                     statusFeedbackBanner = f.statusFeedbackBanner,
                     duplicateWarnings = f.duplicateWarnings,
+                    isLoading = f.isLoading,
+                    isSaving = f.isSaving,
+                    errorMessage = f.errorMessage,
                 )
             }.stateIn(
                 scope = viewModelScope,
@@ -113,7 +121,12 @@ class GrievanceViewModel
             )
 
         fun selectTab(tab: GrievanceTab) {
-            form.value = form.value.copy(selectedTab = tab)
+            form.value =
+                form.value.copy(
+                    selectedTab = tab,
+                    statusFeedbackBanner = null,
+                    errorMessage = null,
+                )
         }
 
         fun selectCategory(category: String) {
@@ -129,60 +142,87 @@ class GrievanceViewModel
         }
 
         fun attachMediaPath(path: String) {
-            if (path.isNotBlank()) {
-                form.value = form.value.copy(attachedMediaPaths = form.value.attachedMediaPaths + path)
+            val current = form.value.attachedMediaPaths
+            if (path.isNotBlank() && path !in current && current.size < MAX_ATTACHMENTS) {
+                form.value = form.value.copy(attachedMediaPaths = current + path, errorMessage = null)
             }
         }
 
+        fun removeMediaPath(path: String) {
+            form.value = form.value.copy(attachedMediaPaths = form.value.attachedMediaPaths - path)
+        }
+
         fun setLocationEnabled(enabled: Boolean) {
-            form.value = form.value.copy(includeLocation = enabled)
+            form.value = form.value.copy(includeLocation = enabled, errorMessage = null)
         }
 
         fun updateLatitude(value: String) {
-            form.value = form.value.copy(latitudeInput = value)
+            form.value = form.value.copy(latitudeInput = value, errorMessage = null)
         }
 
         fun updateLongitude(value: String) {
-            form.value = form.value.copy(longitudeInput = value)
+            form.value = form.value.copy(longitudeInput = value, errorMessage = null)
+        }
+
+        fun setError(message: String) {
+            form.value = form.value.copy(errorMessage = message)
+        }
+
+        fun dismissError() {
+            form.value = form.value.copy(errorMessage = null)
         }
 
         fun checkSimilarGrievances() {
             val current = uiState.value
             val desc = current.description.trim()
-            if (desc.length < 3) {
-                return
-            }
-            val lat = if (current.includeLocation) current.latitudeInput.toDoubleOrNull() else null
-            val lon = if (current.includeLocation) current.longitudeInput.toDoubleOrNull() else null
+            if (desc.length < 3) return
+            val coords = resolveValidatedCoordinates(current) ?: (null to null)
             viewModelScope.launch {
+                form.value = form.value.copy(isLoading = true, errorMessage = null)
                 val matches =
                     trackingRepository.checkDuplicates(
                         DuplicateCheckInput(
                             description = desc,
                             category = current.category,
-                            latitude = lat,
-                            longitude = lon,
+                            latitude = coords.first,
+                            longitude = coords.second,
                         ),
                     )
-                form.value = form.value.copy(duplicateWarnings = matches)
+                form.value =
+                    form.value.copy(
+                        isLoading = false,
+                        duplicateWarnings = matches,
+                        errorMessage = trackingRepository.lastErrorMessage(),
+                    )
             }
         }
 
         fun requestReadBack() {
-            if (form.value.description.trim().length < 3) {
+            val current = uiState.value
+            if (current.description.trim().length < 3) return
+            if (current.includeLocation && resolveValidatedCoordinates(current) == null) {
+                val msg =
+                    if (current.language == LanguageCode.HINDI) {
+                        "अक्षांश और देशांतर दोनों मान्य रूप में दर्ज करें।"
+                    } else {
+                        "Provide both valid Latitude (-90..90) and Longitude (-180..180)."
+                    }
+                form.value = form.value.copy(errorMessage = msg)
                 return
             }
-            form.value = form.value.copy(showReadBackConfirm = true)
+            form.value = form.value.copy(showReadBackConfirm = true, errorMessage = null)
             speakReadBack()
         }
 
         fun speakReadBack() {
             val snapshot = uiState.value
+            val localizedCategory = localizedCategoryLabel(snapshot.category, snapshot.language)
+            val mediaCount = snapshot.attachedMediaPaths.size
             val summary =
                 if (snapshot.language == LanguageCode.HINDI) {
-                    "श्रेणी: ${snapshot.category}। विवरण: ${snapshot.description.trim()}"
+                    "श्रेणी: $localizedCategory। विवरण: ${snapshot.description.trim()}। संलग्न फ़ाइलें: $mediaCount।"
                 } else {
-                    "Category: ${snapshot.category}. Complaint: ${snapshot.description.trim()}"
+                    "Category: $localizedCategory. Complaint: ${snapshot.description.trim()}. Attachments: $mediaCount."
                 }
             audioPromptPlayer.speak(summary, snapshot.language)
         }
@@ -194,10 +234,28 @@ class GrievanceViewModel
 
         fun confirmAndSaveOffline() {
             val current = uiState.value
-            val actors = resolveActors(current.sessionMode) ?: return
+            val actors = if (current.isSaving) null else resolveActors(current.sessionMode)
+            val coords =
+                if (current.includeLocation) {
+                    resolveValidatedCoordinates(current)
+                } else {
+                    null to null
+                }
+            when {
+                actors == null -> Unit
+                coords == null ->
+                    form.value = form.value.copy(errorMessage = "Provide both valid Latitude and Longitude.")
+                else -> launchSaveOffline(current, actors, coords)
+            }
+        }
+
+        private fun launchSaveOffline(
+            current: GrievanceUiState,
+            actors: ActorTriple,
+            coords: Pair<Double?, Double?>,
+        ) {
             viewModelScope.launch {
-                val lat = if (current.includeLocation) current.latitudeInput.toDoubleOrNull() else null
-                val lon = if (current.includeLocation) current.longitudeInput.toDoubleOrNull() else null
+                form.value = form.value.copy(isSaving = true, errorMessage = null)
                 val saved =
                     outboxRepository.saveGrievanceOffline(
                         CreateGrievanceOfflineInput(
@@ -209,21 +267,34 @@ class GrievanceViewModel
                             category = current.category,
                             description = current.description.trim(),
                             localMediaPaths = current.attachedMediaPaths,
-                            latitude = lat,
-                            longitude = lon,
+                            latitude = coords.first,
+                            longitude = coords.second,
                         ),
                     )
                 outboxScheduler.scheduleImmediateOrWhenOnline()
                 audioPromptPlayer.stop()
                 form.value =
                     form.value.copy(
+                        category = "water",
+                        channel = "app",
                         description = "",
                         attachedMediaPaths = emptyList(),
+                        includeLocation = false,
+                        latitudeInput = "",
+                        longitudeInput = "",
                         showReadBackConfirm = false,
                         lastSavedDraft = saved,
                         selectedTab = GrievanceTab.TRACK_COMPLAINTS,
                         duplicateWarnings = emptyList(),
+                        isSaving = false,
                     )
+            }
+        }
+
+        fun retryDraftSync(clientUuid: String) {
+            viewModelScope.launch {
+                outboxRepository.retryItem(clientUuid)
+                outboxScheduler.scheduleImmediateOrWhenOnline()
             }
         }
 
@@ -233,12 +304,28 @@ class GrievanceViewModel
 
         fun lookupTrackingId(trackingId: String) {
             val cleaned = trackingId.trim()
-            if (cleaned.isEmpty()) {
-                return
-            }
+            if (cleaned.isEmpty()) return
             viewModelScope.launch {
+                form.value = form.value.copy(isLoading = true, statusFeedbackBanner = null, errorMessage = null)
                 val result = trackingRepository.trackByTrackingId(cleaned)
-                form.value = form.value.copy(trackingIdQuery = cleaned, trackedResult = result)
+                val err =
+                    trackingRepository.lastErrorMessage()
+                        ?: if (result == null) {
+                            if (uiState.value.language == LanguageCode.HINDI) {
+                                "ट्रैकिंग आईडी नहीं मिली।"
+                            } else {
+                                "Tracking ID not found."
+                            }
+                        } else {
+                            null
+                        }
+                form.value =
+                    form.value.copy(
+                        isLoading = false,
+                        trackingIdQuery = cleaned,
+                        trackedResult = result,
+                        errorMessage = err,
+                    )
             }
         }
 
@@ -248,18 +335,32 @@ class GrievanceViewModel
 
         fun submitReopen(grievanceId: String) {
             val reason = form.value.reopenReasonInput.trim()
-            if (reason.length < 3) {
-                return
-            }
+            if (reason.length < 3) return
             viewModelScope.launch {
+                form.value = form.value.copy(isLoading = true, errorMessage = null)
                 val ok = trackingRepository.reopenGrievance(grievanceId, reason)
-                if (ok) {
-                    form.value =
+                val banner =
+                    if (uiState.value.language == LanguageCode.HINDI) {
+                        "शिकायत पुनः खोली गई।"
+                    } else {
+                        "Ticket reopened"
+                    }
+                form.value =
+                    if (ok) {
                         form.value.copy(
+                            isLoading = false,
                             reopenReasonInput = "",
-                            statusFeedbackBanner = "Ticket reopened",
+                            statusFeedbackBanner = banner,
+                            trackedResult =
+                                form.value.trackedResult?.takeIf { it.id == grievanceId }?.copy(status = "REOPENED")
+                                    ?: form.value.trackedResult,
                         )
-                }
+                    } else {
+                        form.value.copy(
+                            isLoading = false,
+                            errorMessage = trackingRepository.lastErrorMessage() ?: "Unable to reopen ticket.",
+                        )
+                    }
             }
         }
 
@@ -270,33 +371,59 @@ class GrievanceViewModel
         fun submitFeedback(grievanceId: String) {
             val comment = form.value.feedbackCommentInput.trim().ifEmpty { null }
             viewModelScope.launch {
+                form.value = form.value.copy(isLoading = true, errorMessage = null)
                 val ok = trackingRepository.submitFeedback(grievanceId, rating = 5, comment = comment)
-                if (ok) {
-                    form.value =
+                val banner =
+                    if (uiState.value.language == LanguageCode.HINDI) {
+                        "प्रतिक्रिया दर्ज की गई।"
+                    } else {
+                        "Feedback recorded"
+                    }
+                form.value =
+                    if (ok) {
                         form.value.copy(
+                            isLoading = false,
                             feedbackCommentInput = "",
-                            statusFeedbackBanner = "Feedback recorded",
+                            statusFeedbackBanner = banner,
                         )
-                }
+                    } else {
+                        form.value.copy(
+                            isLoading = false,
+                            errorMessage = trackingRepository.lastErrorMessage() ?: "Unable to submit feedback.",
+                        )
+                    }
             }
         }
 
         fun verifyResolution(grievanceId: String) {
             val note = form.value.feedbackCommentInput.trim().ifEmpty { null }
             viewModelScope.launch {
+                form.value = form.value.copy(isLoading = true, errorMessage = null)
                 val ok = trackingRepository.verifyResolution(grievanceId, rating = 5, note = note)
-                if (ok) {
-                    val updatedTracked =
-                        form.value.trackedResult?.takeIf { it.id == grievanceId }?.copy(
-                            status = "VERIFIED_CLOSED",
-                        ) ?: form.value.trackedResult
-                    form.value =
+                val banner =
+                    if (uiState.value.language == LanguageCode.HINDI) {
+                        "समाधान सत्यापित एवं बंद किया गया।"
+                    } else {
+                        "Resolution verified & closed"
+                    }
+                form.value =
+                    if (ok) {
+                        val updatedTracked =
+                            form.value.trackedResult?.takeIf { it.id == grievanceId }?.copy(
+                                status = "VERIFIED_CLOSED",
+                            ) ?: form.value.trackedResult
                         form.value.copy(
+                            isLoading = false,
                             feedbackCommentInput = "",
                             trackedResult = updatedTracked,
-                            statusFeedbackBanner = "Resolution verified & closed",
+                            statusFeedbackBanner = banner,
                         )
-                }
+                    } else {
+                        form.value.copy(
+                            isLoading = false,
+                            errorMessage = trackingRepository.lastErrorMessage() ?: "Unable to verify resolution.",
+                        )
+                    }
             }
         }
 
@@ -310,6 +437,34 @@ class GrievanceViewModel
         override fun onCleared() {
             audioPromptPlayer.stop()
             super.onCleared()
+        }
+
+        private fun resolveValidatedCoordinates(state: GrievanceUiState): Pair<Double, Double>? {
+            val lat = state.latitudeInput.trim().toDoubleOrNull()
+            val lon = state.longitudeInput.trim().toDoubleOrNull()
+            val coordinates =
+                if (lat != null && lon != null) {
+                    lat to lon
+                } else {
+                    null
+                }
+            return coordinates?.takeIf { (y, x) -> y in -90.0..90.0 && x in -180.0..180.0 }
+        }
+
+        private fun localizedCategoryLabel(
+            category: String,
+            lang: LanguageCode,
+        ): String {
+            return if (lang == LanguageCode.HINDI) {
+                when (category.lowercase()) {
+                    "water" -> "पेयजल"
+                    "sanitation" -> "स्वच्छता"
+                    "roads" -> "सड़क व नाली"
+                    else -> "अन्य"
+                }
+            } else {
+                category.replaceFirstChar { it.uppercaseChar() }
+            }
         }
 
         private data class ActorTriple(
@@ -341,5 +496,6 @@ class GrievanceViewModel
 
         private companion object {
             const val DEFAULT_TENANT_ID = "0193a8f0-0000-7000-8000-000000000001"
+            const val MAX_ATTACHMENTS = 5
         }
     }

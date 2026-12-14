@@ -38,6 +38,10 @@ data class ConsentLocalEntity(
     val syncStatus: String,
     @ColumnInfo(name = "created_at_epoch_ms")
     val createdAtEpochMs: Long,
+    @ColumnInfo(name = "server_consent_id")
+    val serverConsentId: String? = null,
+    @ColumnInfo(name = "withdrawn_at_epoch_ms")
+    val withdrawnAtEpochMs: Long? = null,
 ) {
     fun toDomain(): ConsentRecord {
         return ConsentRecord(
@@ -52,6 +56,8 @@ data class ConsentLocalEntity(
             consentGranted = consentGranted,
             syncStatus = runCatching { SyncStatus.valueOf(syncStatus) }.getOrDefault(SyncStatus.SAVED_ON_DEVICE),
             createdAtEpochMs = createdAtEpochMs,
+            serverConsentId = serverConsentId,
+            withdrawnAtEpochMs = withdrawnAtEpochMs,
         )
     }
 }

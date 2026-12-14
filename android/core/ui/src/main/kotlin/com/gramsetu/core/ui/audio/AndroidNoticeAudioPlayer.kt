@@ -6,13 +6,21 @@ import java.io.File
 import java.io.IOException
 
 /**
- * Local cached notice audio player backed by Android MediaPlayer with offline TTS fallback hook.
+ * Local cached notice audio player backed by async Android MediaPlayer with completion & fallback callbacks.
  */
 class AndroidNoticeAudioPlayer : NoticeAudioPlayer {
     private var mediaPlayer: MediaPlayer? = null
 
     override fun playCachedFile(
         filePath: String,
+        onErrorFallback: () -> Unit,
+    ) {
+        playCachedFile(filePath = filePath, onCompleted = {}, onErrorFallback = onErrorFallback)
+    }
+
+    override fun playCachedFile(
+        filePath: String,
+        onCompleted: () -> Unit,
         onErrorFallback: () -> Unit,
     ) {
         stop()
@@ -25,11 +33,19 @@ class AndroidNoticeAudioPlayer : NoticeAudioPlayer {
             val player =
                 MediaPlayer().apply {
                     setDataSource(file.absolutePath)
-                    setOnCompletionListener {
-                        it.release()
-                        if (mediaPlayer === it) {
+                    setOnPreparedListener { mp ->
+                        if (mediaPlayer === mp) {
+                            mp.start()
+                        } else {
+                            mp.release()
+                        }
+                    }
+                    setOnCompletionListener { mp ->
+                        mp.release()
+                        if (mediaPlayer === mp) {
                             mediaPlayer = null
                         }
+                        onCompleted()
                     }
                     setOnErrorListener { mp, _, _ ->
                         mp.release()
@@ -39,8 +55,7 @@ class AndroidNoticeAudioPlayer : NoticeAudioPlayer {
                         onErrorFallback()
                         true
                     }
-                    prepare()
-                    start()
+                    prepareAsync()
                 }
             mediaPlayer = player
         } catch (_: IOException) {
@@ -53,12 +68,9 @@ class AndroidNoticeAudioPlayer : NoticeAudioPlayer {
     }
 
     override fun stop() {
-        runCatching {
-            mediaPlayer?.stop()
-        }
-        runCatching {
-            mediaPlayer?.release()
-        }
+        val current = mediaPlayer
         mediaPlayer = null
+        runCatching { current?.stop() }
+        runCatching { current?.release() }
     }
 }

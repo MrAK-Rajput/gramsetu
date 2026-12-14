@@ -34,4 +34,8 @@
     <string name="hub_open_portal">आधिकारिक पोर्टल खोलें</string>
     <string name="hub_charter_title">नागरिक चार्टर (SLA)</string>
     <string name="hub_charter_sla">समय-सीमा: %1$d दिन · शुल्क: %2$s</string>
+    <string name="hub_empty_portals">अभी कोई सरकारी पोर्टल कैश में नहीं है।</string>
+    <string name="hub_empty_charter">अभी कोई नागरिक चार्टर सेवा कैश में नहीं है।</string>
+    <string name="hub_feed_stale">कैश जानकारी पुरानी हो सकती है</string>
+    <string name="hub_feed_updated">अंतिम अपडेट: %1$s</string>
 </resources>

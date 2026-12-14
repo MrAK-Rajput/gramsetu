@@ -5,6 +5,7 @@ import com.gramsetu.core.domain.audio.DeviceSpeechCapabilities
 import com.gramsetu.core.domain.audio.SpeechCoordinator
 import com.gramsetu.core.domain.model.LanguageCode
 import com.gramsetu.core.domain.repository.ActiveBearerTokenProvider
+import kotlinx.serialization.SerializationException
 import java.io.IOException
 import java.util.Base64
 import javax.inject.Inject
@@ -77,6 +78,8 @@ class TieredSpeechCoordinator
                                 ),
                         )
                     } catch (_: IOException) {
+                        null
+                    } catch (_: SerializationException) {
                         null
                     }
                 } else {

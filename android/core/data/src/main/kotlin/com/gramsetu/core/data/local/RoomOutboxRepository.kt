@@ -12,7 +12,7 @@ import com.gramsetu.core.domain.sync.OutboxEntityType
 import com.gramsetu.core.domain.sync.OutboxItem
 import com.gramsetu.core.domain.sync.UuidV7
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -42,7 +42,15 @@ class RoomOutboxRepository
         private val json: Json,
     ) : OutboxRepository {
         override fun observeGrievances(tenantId: String): Flow<List<GrievanceDraft>> {
-            return outboxDao.observeGrievances(tenantId).map { rows -> rows.map { it.toDomain(json) } }
+            return combine(
+                outboxDao.observeGrievances(tenantId),
+                outboxDao.observeOutboxErrors(),
+            ) { rows, errors ->
+                val errorByUuid = errors.associate { it.entityUuid to it.lastError }
+                rows.map { entity ->
+                    entity.toDomain(json).copy(lastError = errorByUuid[entity.clientUuid])
+                }
+            }
         }
 
         override fun observePendingCount(): Flow<Int> = outboxDao.observePendingCount()
@@ -107,13 +115,46 @@ class RoomOutboxRepository
             outboxDao.markSyncing(outboxId, entityUuid, System.currentTimeMillis())
         }
 
+        override suspend fun recoverStuckSyncing() {
+            outboxDao.recoverStuckSyncing(System.currentTimeMillis())
+        }
+
         override suspend fun markAcknowledged(
             outboxId: Long,
             entityType: OutboxEntityType,
             entityUuid: String,
             serverTrackingId: String?,
+            serverId: String?,
         ) {
-            outboxDao.markAcknowledged(outboxId, entityUuid, serverTrackingId, System.currentTimeMillis())
+            outboxDao.markAcknowledged(
+                outboxId = outboxId,
+                entityUuid = entityUuid,
+                trackingId = serverTrackingId,
+                nowEpochMs = System.currentTimeMillis(),
+                serverId = serverId,
+            )
+        }
+
+        override suspend fun markPermanentFailure(
+            outboxId: Long,
+            entityUuid: String,
+            attempts: Int,
+            error: String,
+        ) {
+            outboxDao.markPermanentFailure(
+                OutboxRetryUpdate(
+                    outboxId = outboxId,
+                    entityUuid = entityUuid,
+                    attempts = attempts,
+                    nextRetryAt = Long.MAX_VALUE,
+                    error = error,
+                    nowEpochMs = System.currentTimeMillis(),
+                ),
+            )
+        }
+
+        override suspend fun retryItem(entityUuid: String) {
+            outboxDao.retryItem(entityUuid, System.currentTimeMillis())
         }
 
         override suspend fun markRetry(

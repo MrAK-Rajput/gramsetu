@@ -17,4 +17,10 @@
     <string name="field_mark_completed">Mark Task Completed</string>
     <string name="field_submit_offline">Save Offline Inspection</string>
     <string name="field_recent_reports">Local Inspection Reports (%1$d)</string>
+    <string name="field_pick_gallery">Pick Gallery Image</string>
+    <string name="field_use_gps_btn">Capture Current GPS</string>
+    <string name="field_retry_btn">Retry Sync</string>
+    <string name="field_remove_photo">Remove</string>
+    <string name="field_permission_camera_denied">Camera permission is required to capture photo evidence.</string>
+    <string name="field_permission_gps_denied">Location permission denied, or GPS fix not ready yet.</string>
 </resources>

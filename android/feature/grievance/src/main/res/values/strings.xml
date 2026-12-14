@@ -2,8 +2,8 @@
     <string name="grievance_screen_title">Complaints &amp; Tracking</string>
     <string name="grievance_back">Back</string>
     <string name="grievance_tab_file">File Complaint</string>
-    <string name="grievance_tab_track">My Complaints &amp; Track</string>
-    <string name="grievance_guest_blocked">Guest mode is read-only. Please sign in or create a resident profile to submit a complaint. You can still track any Tracking ID below.</string>
+    <string name="grievance_tab_track">Track &amp; History</string>
+    <string name="grievance_guest_blocked">Guest mode is read-only. Please sign in or create a resident profile to submit a complaint. Use the Track tab to look up a Tracking ID.</string>
     <string name="grievance_switch_profile">Switch to Resident Profile</string>
     <string name="grievance_category_label">Category</string>
     <string name="grievance_cat_water">Water</string>
@@ -38,4 +38,18 @@
     <string name="grievance_check_duplicates_btn">Check Similar Nearby Complaints</string>
     <string name="grievance_duplicate_warning_title">Possible similar complaints nearby (%1$d) — you can still file</string>
     <string name="grievance_verify_resolution_btn">Confirm Problem Resolved (Close Ticket)</string>
+    <string name="grievance_pick_gallery">Pick Gallery Image</string>
+    <string name="grievance_stop_recording">Stop Voice Recording</string>
+    <string name="grievance_remove_media">Remove</string>
+    <string name="grievance_use_gps_btn">Capture Current GPS</string>
+    <string name="grievance_sync_now_btn">Retry / Sync Now</string>
+    <string name="grievance_partial_gps_error">Enter both Latitude and Longitude, or disable location.</string>
+    <string name="grievance_permission_camera_denied">Camera permission is needed to take a photo.</string>
+    <string name="grievance_permission_audio_denied">Microphone permission is needed to record voice.</string>
+    <string name="grievance_permission_gps_denied">Location permission denied, or GPS fix not available yet.</string>
+    <string name="grievance_reopened_msg">Ticket reopened.</string>
+    <string name="grievance_feedback_msg">Feedback recorded.</string>
+    <string name="grievance_verified_msg">Resolution verified &amp; closed.</string>
+    <string name="grievance_track_not_found">Tracking ID not found or server unreachable.</string>
+    <string name="grievance_logged_out_blocked">Please sign in with your profile to submit a complaint.</string>
 </resources>

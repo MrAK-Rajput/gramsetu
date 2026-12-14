@@ -1,8 +1,8 @@
 <resources>
     <string name="assistant_title">Sahayak AI (Water &amp; Sanitation)</string>
     <string name="assistant_back">Back</string>
-    <string name="assistant_tier_on_device">On-Device Speech Ready (%1$d MB)</string>
-    <string name="assistant_tier_cloud_fallback">Recorded Audio Cloud Fallback (%1$d MB)</string>
+    <string name="assistant_tier_on_device">On-Device Speech Ready</string>
+    <string name="assistant_tier_cloud_fallback">Recorded Audio Cloud Fallback</string>
     <string name="assistant_ptt_button">Push to Talk (Record Question)</string>
     <string name="assistant_query_hint">Ask about Jal Jeevan, handpump repair, or sanitation…</string>
     <string name="assistant_ask_button">Ask Verified Sources</string>
@@ -14,4 +14,9 @@
     <string name="assistant_escalation_title">Escalate to Human Desk</string>
     <string name="assistant_escalation_file_complaint">File Formal Grievance Instead</string>
     <string name="assistant_ptt_offline_note">Voice transcript unavailable offline; please type or file offline grievance.</string>
+    <string name="assistant_ptt_recording">Listening… Tap to Stop &amp; Ask</string>
+    <string name="assistant_retry_btn">Retry Question</string>
+    <string name="assistant_stop_speaking">Stop Reading</string>
+    <string name="assistant_permission_denied">Microphone permission is needed for voice questions.</string>
+    <string name="assistant_recording_empty">No speech audio recorded. Hold/tap to speak longer.</string>
 </resources>

@@ -42,6 +42,8 @@ data class ProfileEntity(
     val isActiveSession: Boolean = false,
     @ColumnInfo(name = "created_at_epoch_ms")
     val createdAtEpochMs: Long,
+    @ColumnInfo(name = "tenant_name", defaultValue = "")
+    val tenantName: String = "",
 ) {
     fun toDomain(): UserProfile {
         return UserProfile(
@@ -56,6 +58,7 @@ data class ProfileEntity(
             lockedUntilEpochMs = lockedUntilEpochMs,
             isActiveSession = isActiveSession,
             createdAtEpochMs = createdAtEpochMs,
+            tenantName = tenantName,
         )
     }
 }

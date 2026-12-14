@@ -13,8 +13,8 @@ data class FieldUiState(
     val notesInput: String = "",
     val localEvidencePaths: List<String> = emptyList(),
     val includeLocation: Boolean = false,
-    val latitudeInput: String = "25.3176",
-    val longitudeInput: String = "82.9739",
+    val latitudeInput: String = "",
+    val longitudeInput: String = "",
     val markCompleted: Boolean = true,
     val reportsForSelectedTask: List<InspectionReportSubmission> = emptyList(),
     val statusBanner: String? = null,
@@ -34,4 +34,7 @@ data class FieldFormCallbacks(
     val onSubmitOffline: () -> Unit,
     val onRefreshTasks: () -> Unit,
     val onBack: () -> Unit,
+    val onRemoveEvidencePath: (String) -> Unit = {},
+    val onDismissError: () -> Unit = {},
+    val onSetError: (String) -> Unit = {},
 )

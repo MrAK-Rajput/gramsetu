@@ -3,7 +3,7 @@
     <string name="grievance_back">वापस</string>
     <string name="grievance_tab_file">शिकायत दर्ज करें</string>
     <string name="grievance_tab_track">मेरी शिकायतें व स्थिति</string>
-    <string name="grievance_guest_blocked">अतिथि मोड केवल पढ़ने के लिए है। शिकायत दर्ज करने के लिए कृपया अपनी प्रोफ़ाइल खोलें। आप नीचे ट्रैकिंग आईडी देख सकते हैं।</string>
+    <string name="grievance_guest_blocked">अतिथि मोड केवल पढ़ने के लिए है। शिकायत दर्ज करने के लिए कृपया अपनी प्रोफ़ाइल खोलें। आप स्थिति टैब में ट्रैकिंग आईडी देख सकते हैं।</string>
     <string name="grievance_switch_profile">निवासी प्रोफ़ाइल चुनें</string>
     <string name="grievance_category_label">श्रेणी</string>
     <string name="grievance_cat_water">पेयजल</string>
@@ -38,4 +38,18 @@
     <string name="grievance_check_duplicates_btn">पास की समान शिकायतें जाँचें</string>
     <string name="grievance_duplicate_warning_title">पास में मिलती-जुलती शिकायतें मिलीं (%1$d) — फिर भी दर्ज कर सकते हैं</string>
     <string name="grievance_verify_resolution_btn">समस्या हल होने की पुष्टि करें (बंद करें)</string>
+    <string name="grievance_pick_gallery">गैलरी से फोटो चुनें</string>
+    <string name="grievance_stop_recording">रिकॉर्डिंग रोकें</string>
+    <string name="grievance_remove_media">हटाएँ</string>
+    <string name="grievance_use_gps_btn">वर्तमान GPS लें</string>
+    <string name="grievance_sync_now_btn">पुनः सिंक करें</string>
+    <string name="grievance_partial_gps_error">अक्षांश और देशांतर दोनों दर्ज करें, या स्थान बंद करें।</string>
+    <string name="grievance_permission_camera_denied">फोटो लेने के लिए कैमरा अनुमति आवश्यक है।</string>
+    <string name="grievance_permission_audio_denied">आवाज़ रिकॉर्ड करने के लिए माइक्रोफ़ोन अनुमति आवश्यक है।</string>
+    <string name="grievance_permission_gps_denied">लोकेशन अनुमति अस्वीकृत या GPS उपलब्ध नहीं है।</string>
+    <string name="grievance_reopened_msg">शिकायत पुनः खोली गई।</string>
+    <string name="grievance_feedback_msg">प्रतिक्रिया दर्ज की गई।</string>
+    <string name="grievance_verified_msg">समाधान सत्यापित एवं बंद किया गया।</string>
+    <string name="grievance_track_not_found">ट्रैकिंग आईडी नहीं मिली या सर्वर अनुपलब्ध है।</string>
+    <string name="grievance_logged_out_blocked">शिकायत दर्ज करने के लिए कृपया अपनी प्रोफ़ाइल से साइन इन करें।</string>
 </resources>

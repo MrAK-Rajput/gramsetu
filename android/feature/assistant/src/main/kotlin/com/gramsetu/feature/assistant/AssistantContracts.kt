@@ -19,6 +19,7 @@ data class AssistantUiState(
         ),
     val queryInput: String = "",
     val isLoading: Boolean = false,
+    val isSpeakingAnswer: Boolean = false,
     val answerResult: AssistantAnswerResult? = null,
     val voiceStatusNote: String? = null,
 )
@@ -32,4 +33,5 @@ data class AssistantActions(
     val onPushToTalkAudio: (ByteArray) -> Unit,
     val onSpeakAnswer: () -> Unit,
     val onOpenGrievance: () -> Unit,
+    val onSetVoiceStatus: (String?) -> Unit = {},
 )

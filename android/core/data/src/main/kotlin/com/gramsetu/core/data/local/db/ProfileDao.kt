@@ -30,6 +30,12 @@ interface ProfileDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entity: ProfileEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: ProfileEntity)
+
+    @Query("DELETE FROM profiles WHERE id = :profileId")
+    suspend fun deleteById(profileId: String)
+
     @Query(
         "UPDATE profiles SET failed_pin_attempts = :attempts, " +
             "locked_until_epoch_ms = :lockedUntil WHERE id = :profileId",
@@ -53,6 +59,12 @@ interface ProfileDao {
     suspend fun insertAndActivate(entity: ProfileEntity) {
         clearAllActiveSessions()
         insert(entity.copy(isActiveSession = true))
+    }
+
+    @Transaction
+    suspend fun upsertAndActivate(entity: ProfileEntity) {
+        clearAllActiveSessions()
+        upsert(entity.copy(isActiveSession = true))
     }
 
     @Transaction

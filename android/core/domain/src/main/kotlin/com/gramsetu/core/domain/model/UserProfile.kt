@@ -15,4 +15,5 @@ data class UserProfile(
     val lockedUntilEpochMs: Long?,
     val isActiveSession: Boolean,
     val createdAtEpochMs: Long,
+    val tenantName: String = "",
 )

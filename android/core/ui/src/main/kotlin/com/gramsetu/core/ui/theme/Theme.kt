@@ -32,14 +32,22 @@ private val GramSetuLightColors =
         onSecondary = Color(0xFFFFFFFF),
         secondaryContainer = Color(0xFFFFE0B8),
         onSecondaryContainer = Color(0xFF331900),
-        background = Color(0xFFFAFAFA),
+        tertiary = Color(0xFF0B57D0),
+        onTertiary = Color(0xFFFFFFFF),
+        tertiaryContainer = Color(0xFFD0E4FF),
+        onTertiaryContainer = Color(0xFF002952),
+        background = Color(0xFFF7F9F8),
         onBackground = Color(0xFF141716),
         surface = Color(0xFFFFFFFF),
         onSurface = Color(0xFF141716),
         surfaceVariant = Color(0xFFE7ECE9),
         onSurfaceVariant = Color(0xFF2F3834),
+        outline = Color(0xFF6F7974),
+        outlineVariant = Color(0xFFC0C9C4),
         error = Color(0xFFB3261E),
         onError = Color(0xFFFFFFFF),
+        errorContainer = Color(0xFFFADAD8),
+        onErrorContainer = Color(0xFF5A0E09),
     )
 
 private val GramSetuTypography =
@@ -58,11 +66,32 @@ private val GramSetuTypography =
                 lineHeight = 28.sp,
                 fontWeight = FontWeight.SemiBold,
             ),
+        titleMedium =
+            TextStyle(
+                fontFamily = GramSetuFontFamily,
+                fontSize = 18.sp,
+                lineHeight = 24.sp,
+                fontWeight = FontWeight.SemiBold,
+            ),
         bodyLarge =
             TextStyle(
                 fontFamily = GramSetuFontFamily,
                 fontSize = 16.sp,
                 lineHeight = 24.sp,
+                fontWeight = FontWeight.Normal,
+            ),
+        bodyMedium =
+            TextStyle(
+                fontFamily = GramSetuFontFamily,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                fontWeight = FontWeight.Normal,
+            ),
+        bodySmall =
+            TextStyle(
+                fontFamily = GramSetuFontFamily,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
                 fontWeight = FontWeight.Normal,
             ),
         labelLarge =
@@ -71,6 +100,13 @@ private val GramSetuTypography =
                 fontSize = 16.sp,
                 lineHeight = 22.sp,
                 fontWeight = FontWeight.SemiBold,
+            ),
+        labelMedium =
+            TextStyle(
+                fontFamily = GramSetuFontFamily,
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                fontWeight = FontWeight.Medium,
             ),
     )
 

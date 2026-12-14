@@ -7,6 +7,7 @@ import com.gramsetu.core.data.local.db.InspectionTaskLocalEntity
 import com.gramsetu.core.data.local.db.OutboxEntity
 import com.gramsetu.core.data.remote.InspectionApi
 import com.gramsetu.core.data.remote.InspectionTaskDto
+import com.gramsetu.core.data.remote.ProblemDetailParser
 import com.gramsetu.core.data.security.EncryptedTokenStore
 import com.gramsetu.core.domain.field.FieldTaskStatus
 import com.gramsetu.core.domain.field.FieldTaskSyncOutcome
@@ -21,9 +22,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.IOException
 import java.time.Instant
@@ -171,17 +173,19 @@ class RoomFieldInspectionRepository
                     FieldTaskSyncOutcome.Synced(entities.size)
                 }
             } catch (e: IOException) {
-                FieldTaskSyncOutcome.OfflineFallback("Offline mode: ${e.message ?: "Network unreachable"}")
+                FieldTaskSyncOutcome.OfflineFallback(ProblemDetailParser.formatNetworkError(e))
+            } catch (_: SerializationException) {
+                FieldTaskSyncOutcome.OfflineFallback("Unexpected task payload from server.")
             }
         }
 
         private fun InspectionTaskDto.toEntity(fetchedAt: Long): InspectionTaskLocalEntity {
             val checklist =
-                checklistJson["items"]?.jsonArray?.mapNotNull {
+                (checklistJson["items"] as? JsonArray)?.mapNotNull {
                     runCatching { it.jsonPrimitive.content }.getOrNull()
                 }.orEmpty()
             val completed =
-                checklistJson["completed"]?.jsonArray?.mapNotNull {
+                (checklistJson["completed"] as? JsonArray)?.mapNotNull {
                     runCatching { it.jsonPrimitive.content }.getOrNull()
                 }.orEmpty()
             return InspectionTaskLocalEntity(

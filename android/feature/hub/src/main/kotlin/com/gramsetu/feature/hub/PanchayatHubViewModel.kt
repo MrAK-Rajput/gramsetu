@@ -24,8 +24,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -46,6 +46,8 @@ private data class HubUiControls(
     val selectedCategory: String? = null,
     val playingNoticeId: String? = null,
     val isRefreshing: Boolean = false,
+    val errorMessage: String? = null,
+    val nowEpochMs: Long = System.currentTimeMillis(),
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -62,20 +64,24 @@ class PanchayatHubViewModel
         private val controls = MutableStateFlow(HubUiControls())
 
         private val tenantIdFlow: Flow<Pair<SessionMode?, String>> =
-            sessionRepository.sessionMode.map { mode ->
+            combine(
+                sessionRepository.sessionMode,
+                onboardingRepository.preferences,
+            ) { mode, prefs ->
                 val tenant =
                     when (mode) {
                         is SessionMode.Guest -> mode.tenantId
                         is SessionMode.Resident -> mode.profile.tenantId
                         is SessionMode.SahayakAssisted -> mode.operatorProfile.tenantId
-                        null -> DEFAULT_TENANT_ID
+                        null -> prefs.selectedTenantId ?: DEFAULT_TENANT_ID
                     }
                 mode to tenant
             }
 
         private val contentFlow: Flow<HubContentBundle> =
-            tenantIdFlow.flatMapLatest { (_, tenantId) ->
-                val now = System.currentTimeMillis()
+            combine(tenantIdFlow, controls) { (_, tenantId), ui ->
+                tenantId to ui.nowEpochMs
+            }.flatMapLatest { (tenantId, now) ->
                 combine(
                     hubRepository.observeActiveNotices(tenantId, now),
                     hubRepository.observeDirectory(tenantId),
@@ -107,11 +113,16 @@ class PanchayatHubViewModel
                 contentFlow,
                 controls,
             ) { prefs, (sessionMode, _), bundle, ui ->
+                val activeNotices =
+                    bundle.notices.filter { notice ->
+                        val expires = notice.expiresAtEpochMs
+                        expires == null || expires > ui.nowEpochMs
+                    }
                 val filteredNotices =
                     if (ui.selectedCategory == null) {
-                        bundle.notices
+                        activeNotices
                     } else {
-                        bundle.notices.filter { it.category.equals(ui.selectedCategory, ignoreCase = true) }
+                        activeNotices.filter { it.category.equals(ui.selectedCategory, ignoreCase = true) }
                     }
                 PanchayatHubUiState(
                     language = prefs.selectedLanguage ?: LanguageCode.HINDI,
@@ -128,6 +139,8 @@ class PanchayatHubViewModel
                     freshness = bundle.freshness,
                     playingNoticeId = ui.playingNoticeId,
                     isRefreshing = ui.isRefreshing,
+                    errorMessage = ui.errorMessage,
+                    nowEpochMs = ui.nowEpochMs,
                 )
             }.stateIn(
                 scope = viewModelScope,
@@ -137,28 +150,48 @@ class PanchayatHubViewModel
 
         init {
             viewModelScope.launch {
-                val tenantId = resolveActiveTenantId(uiState.value.sessionMode)
-                hubRepository.purgeExpiredNotices(tenantId, System.currentTimeMillis())
-                hubRepository.refreshHub(tenantId)
+                val (_, tenantId) = tenantIdFlow.first()
+                executeRefresh(tenantId = tenantId, forceRefresh = false)
             }
         }
 
         fun selectTab(tab: HubTab) {
-            controls.value = controls.value.copy(selectedTab = tab)
+            controls.value =
+                controls.value.copy(
+                    selectedTab = tab,
+                    nowEpochMs = System.currentTimeMillis(),
+                )
         }
 
         fun selectCategory(category: String?) {
-            controls.value = controls.value.copy(selectedCategory = category)
+            controls.value =
+                controls.value.copy(
+                    selectedCategory = category,
+                    nowEpochMs = System.currentTimeMillis(),
+                )
         }
 
         fun refresh() {
             viewModelScope.launch {
-                controls.value = controls.value.copy(isRefreshing = true)
-                val tenantId = resolveActiveTenantId(uiState.value.sessionMode)
-                hubRepository.purgeExpiredNotices(tenantId, System.currentTimeMillis())
-                hubRepository.refreshHub(tenantId, forceRefresh = true)
-                controls.value = controls.value.copy(isRefreshing = false)
+                val (_, tenantId) = tenantIdFlow.first()
+                executeRefresh(tenantId = tenantId, forceRefresh = true)
             }
+        }
+
+        private suspend fun executeRefresh(
+            tenantId: String,
+            forceRefresh: Boolean,
+        ) {
+            val now = System.currentTimeMillis()
+            controls.value = controls.value.copy(isRefreshing = true, errorMessage = null, nowEpochMs = now)
+            hubRepository.purgeExpiredNotices(tenantId, now)
+            val result = hubRepository.refreshHub(tenantId, forceRefresh = forceRefresh)
+            controls.value =
+                controls.value.copy(
+                    isRefreshing = false,
+                    errorMessage = result.errorMessage,
+                    nowEpochMs = System.currentTimeMillis(),
+                )
         }
 
         fun toggleListenNotice(notice: CachedNotice) {
@@ -170,13 +203,32 @@ class PanchayatHubViewModel
             controls.value = controls.value.copy(playingNoticeId = notice.id)
             val language = uiState.value.language
             val localPath = notice.localAudioPath
+            val spokenText = "${notice.title}. ${notice.body}"
             if (localPath != null) {
-                noticeAudioPlayer.playCachedFile(localPath) {
-                    audioPromptPlayer.speak("${notice.title}. ${notice.body}", language)
-                }
+                noticeAudioPlayer.playCachedFile(
+                    filePath = localPath,
+                    onCompleted = { clearPlayingNotice(notice.id) },
+                    onErrorFallback = {
+                        audioPromptPlayer.speak(spokenText, language) {
+                            clearPlayingNotice(notice.id)
+                        }
+                    },
+                )
             } else {
-                audioPromptPlayer.speak("${notice.title}. ${notice.body}", language)
+                audioPromptPlayer.speak(spokenText, language) {
+                    clearPlayingNotice(notice.id)
+                }
             }
+        }
+
+        private fun clearPlayingNotice(noticeId: String) {
+            if (controls.value.playingNoticeId == noticeId) {
+                controls.value = controls.value.copy(playingNoticeId = null)
+            }
+        }
+
+        fun dismissError() {
+            controls.value = controls.value.copy(errorMessage = null)
         }
 
         fun endAssistedOrGuestSession() {
@@ -195,15 +247,6 @@ class PanchayatHubViewModel
             noticeAudioPlayer.stop()
             audioPromptPlayer.stop()
             controls.value = controls.value.copy(playingNoticeId = null)
-        }
-
-        private fun resolveActiveTenantId(sessionMode: SessionMode?): String {
-            return when (sessionMode) {
-                is SessionMode.Guest -> sessionMode.tenantId
-                is SessionMode.Resident -> sessionMode.profile.tenantId
-                is SessionMode.SahayakAssisted -> sessionMode.operatorProfile.tenantId
-                null -> DEFAULT_TENANT_ID
-            }
         }
 
         private companion object {

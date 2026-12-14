@@ -30,6 +30,7 @@ private data class AssistantDraftState(
         ),
     val queryInput: String = "",
     val isLoading: Boolean = false,
+    val isSpeakingAnswer: Boolean = false,
     val answerResult: AssistantAnswerResult? = null,
     val voiceStatusNote: String? = null,
 )
@@ -57,6 +58,7 @@ class AssistantViewModel
                     capabilities = state.capabilities,
                     queryInput = state.queryInput,
                     isLoading = state.isLoading,
+                    isSpeakingAnswer = state.isSpeakingAnswer,
                     answerResult = state.answerResult,
                     voiceStatusNote = state.voiceStatusNote,
                 )
@@ -79,6 +81,10 @@ class AssistantViewModel
 
         fun updateQuery(text: String) {
             draft.value = draft.value.copy(queryInput = text, voiceStatusNote = null)
+        }
+
+        fun setVoiceStatusNote(note: String?) {
+            draft.value = draft.value.copy(voiceStatusNote = note)
         }
 
         fun submitQuickPrompt(prompt: String) {
@@ -105,27 +111,39 @@ class AssistantViewModel
                 draft.value = draft.value.copy(isLoading = true, voiceStatusNote = null)
                 val transcript = speechCoordinator.transcribeRecordedAudio(audioBytes, lang)
                 if (transcript.isNullOrBlank()) {
+                    val offlineMsg =
+                        if (lang == LanguageCode.HINDI) {
+                            "ऑफ़लाइन होने पर वॉइस ट्रांसक्रिप्शन उपलब्ध नहीं है; कृपया प्रश्न टाइप करें।"
+                        } else {
+                            "Speech transcription unavailable offline; type query or escalate."
+                        }
                     draft.value =
                         draft.value.copy(
                             isLoading = false,
-                            voiceStatusNote =
-                                "Speech transcription unavailable offline; type query or escalate.",
+                            voiceStatusNote = offlineMsg,
                         )
                 } else {
-                    draft.value = draft.value.copy(queryInput = transcript, isLoading = false)
+                    draft.value = draft.value.copy(queryInput = transcript, isLoading = true)
                     val result = assistantRepository.askAssistant(transcript, lang)
-                    draft.value = draft.value.copy(answerResult = result)
+                    draft.value = draft.value.copy(isLoading = false, answerResult = result)
                 }
             }
         }
 
         fun speakCurrentAnswer() {
+            if (draft.value.isSpeakingAnswer) {
+                speechCoordinator.stopSpeaking()
+                draft.value = draft.value.copy(isSpeakingAnswer = false)
+                return
+            }
             val answer = draft.value.answerResult?.answer ?: return
+            draft.value = draft.value.copy(isSpeakingAnswer = true)
             speechCoordinator.speak(answer, uiState.value.language)
         }
 
         fun endAssistedOrGuestSession() {
             speechCoordinator.stopSpeaking()
+            draft.value = draft.value.copy(isSpeakingAnswer = false)
             viewModelScope.launch {
                 sessionRepository.endAssistedOrGuestSession()
             }

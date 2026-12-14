@@ -18,6 +18,24 @@ interface OutboxDao {
     @Query("SELECT * FROM grievance_local WHERE client_uuid = :clientUuid LIMIT 1")
     suspend fun getGrievance(clientUuid: String): GrievanceLocalEntity?
 
+    @Query("SELECT * FROM outbox WHERE state IN ('SAVED_ON_DEVICE', 'SYNCING', 'FAILED_RETRY') LIMIT 1")
+    suspend fun peekPending(): OutboxEntity?
+
+    @Query("SELECT * FROM outbox WHERE entity_uuid = :entityUuid LIMIT 1")
+    suspend fun getByEntityUuid(entityUuid: String): OutboxEntity?
+
+    @Query(
+        "SELECT entity_uuid AS entityUuid, last_error AS lastError FROM outbox " +
+            "WHERE last_error IS NOT NULL",
+    )
+    fun observeOutboxErrors(): Flow<List<OutboxErrorRow>>
+
+    @Query(
+        "UPDATE outbox SET state = 'SAVED_ON_DEVICE', next_retry_at_epoch_ms = :nowEpochMs " +
+            "WHERE state = 'SYNCING'",
+    )
+    suspend fun recoverStuckSyncing(nowEpochMs: Long)
+
     @Query(
         "SELECT * FROM outbox WHERE state IN ('SAVED_ON_DEVICE', 'FAILED_RETRY') " +
             "AND next_retry_at_epoch_ms <= :nowEpochMs ORDER BY created_at_epoch_ms ASC",
@@ -77,6 +95,35 @@ interface OutboxDao {
         error: String,
     )
 
+    @Query(
+        "UPDATE outbox SET state = 'FAILED_PERMANENT', attempts = :attempts, " +
+            "next_retry_at_epoch_ms = :nextRetryAt, last_error = :error WHERE id = :outboxId",
+    )
+    suspend fun markOutboxPermanentFailure(
+        outboxId: Long,
+        attempts: Int,
+        nextRetryAt: Long,
+        error: String,
+    )
+
+    @Query(
+        "UPDATE outbox SET state = 'SAVED_ON_DEVICE', next_retry_at_epoch_ms = :nowEpochMs, " +
+            "last_error = NULL WHERE entity_uuid = :entityUuid AND state IN ('FAILED_RETRY', 'FAILED_PERMANENT')",
+    )
+    suspend fun resetOutboxForRetry(
+        entityUuid: String,
+        nowEpochMs: Long,
+    )
+
+    @Query(
+        "UPDATE consent_local SET sync_status = 'SERVER_ACKNOWLEDGED', " +
+            "server_consent_id = :serverConsentId WHERE id = :clientUuid",
+    )
+    suspend fun markConsentAcknowledged(
+        clientUuid: String,
+        serverConsentId: String?,
+    )
+
     @Query("UPDATE grievance_local SET media_asset_ids_json = :assetIdsJson WHERE client_uuid = :clientUuid")
     suspend fun updateGrievanceMediaAssets(
         clientUuid: String,
@@ -115,10 +162,12 @@ interface OutboxDao {
         entityUuid: String,
         trackingId: String?,
         nowEpochMs: Long,
+        serverId: String? = null,
     ) {
         updateOutboxState(outboxId, "SERVER_ACKNOWLEDGED")
         markGrievanceAcknowledged(entityUuid, trackingId, nowEpochMs)
         updateInspectionReportSyncStatus(entityUuid, "SERVER_ACKNOWLEDGED")
+        markConsentAcknowledged(entityUuid, serverId)
     }
 
     @Transaction
@@ -127,7 +176,29 @@ interface OutboxDao {
         updateGrievanceSyncStatus(update.entityUuid, "FAILED_RETRY", update.nowEpochMs)
         updateInspectionReportSyncStatus(update.entityUuid, "FAILED_RETRY")
     }
+
+    @Transaction
+    suspend fun markPermanentFailure(update: OutboxRetryUpdate) {
+        markOutboxPermanentFailure(update.outboxId, update.attempts, update.nextRetryAt, update.error)
+        updateGrievanceSyncStatus(update.entityUuid, "FAILED_PERMANENT", update.nowEpochMs)
+        updateInspectionReportSyncStatus(update.entityUuid, "FAILED_PERMANENT")
+    }
+
+    @Transaction
+    suspend fun retryItem(
+        entityUuid: String,
+        nowEpochMs: Long,
+    ) {
+        resetOutboxForRetry(entityUuid, nowEpochMs)
+        updateGrievanceSyncStatus(entityUuid, "SAVED_ON_DEVICE", nowEpochMs)
+        updateInspectionReportSyncStatus(entityUuid, "SAVED_ON_DEVICE")
+    }
 }
+
+data class OutboxErrorRow(
+    val entityUuid: String,
+    val lastError: String?,
+)
 
 data class OutboxRetryUpdate(
     val outboxId: Long,

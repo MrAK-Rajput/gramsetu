@@ -13,22 +13,29 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -42,6 +49,7 @@ import com.gramsetu.core.domain.model.LanguageCode
 import com.gramsetu.core.domain.model.SessionMode
 import com.gramsetu.core.domain.sync.CachedNotice
 import com.gramsetu.core.ui.components.FreshnessTimestampLabel
+import com.gramsetu.core.ui.components.ProblemErrorBanner
 import com.gramsetu.core.ui.components.SahayakSessionBanner
 
 @Composable
@@ -66,6 +74,7 @@ fun PanchayatHubRoute(
                 onSelectCategory = viewModel::selectCategory,
                 onToggleListenNotice = viewModel::toggleListenNotice,
                 onOpenPortalUrl = onOpenPortalUrl,
+                onDismissError = viewModel::dismissError,
             ),
     )
 }
@@ -97,6 +106,19 @@ fun PanchayatHubScreen(
                     .padding(16.dp),
         ) {
             HubHeaderSection(state = state, actions = actions)
+            if (state.isRefreshing) {
+                Spacer(modifier = Modifier.height(6.dp))
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth().testTag("hub_loading_bar"))
+            }
+            if (state.errorMessage != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                ProblemErrorBanner(
+                    message = state.errorMessage,
+                    retryLabel = stringResource(id = R.string.hub_refresh),
+                    onRetry = actions.onRefresh,
+                    onDismiss = actions.onDismissError,
+                )
+            }
             Spacer(modifier = Modifier.height(8.dp))
             HubTabSelector(selectedTab = state.selectedTab, onSelectTab = actions.onSelectTab)
             Spacer(modifier = Modifier.height(12.dp))
@@ -125,23 +147,37 @@ private fun HubHeaderSection(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TextButton(onClick = actions.onBack, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
-            Text(text = stringResource(id = R.string.hub_back))
+        IconButton(
+            onClick = actions.onBack,
+            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = stringResource(id = R.string.hub_back),
+            )
         }
-        Text(text = stringResource(id = R.string.hub_title), style = MaterialTheme.typography.headlineMedium)
+        Text(
+            text = stringResource(id = R.string.hub_title),
+            style = MaterialTheme.typography.titleLarge,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
         OutlinedButton(
             onClick = actions.onRefresh,
             enabled = !state.isRefreshing,
             modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag("hub_refresh_btn"),
         ) {
+            Icon(imageVector = Icons.Filled.Refresh, contentDescription = null)
             Text(
                 text =
                     stringResource(
                         id = if (state.isRefreshing) R.string.hub_refreshing else R.string.hub_refresh,
                     ),
+                modifier = Modifier.padding(start = 4.dp),
             )
         }
     }
@@ -155,7 +191,7 @@ private fun HubHeaderSection(
     FreshnessTimestampLabel(
         lastFetchedAtEpochMs = state.freshness?.lastFetchedAtEpochMs,
         isOfflineFallback = state.freshness?.lastSyncError != null,
-        nowEpochMs = state.nowEpochMs ?: System.currentTimeMillis(),
+        nowEpochMs = state.nowEpochMs ?: -1L,
     )
 }
 
@@ -171,7 +207,10 @@ private fun HubTabSelector(
             HubTab.DIRECTORY_WORKS to R.string.hub_tab_directory_works,
             HubTab.PORTALS_CHARTER to R.string.hub_tab_portals_charter,
         )
-    TabRow(selectedTabIndex = tabLabels.indexOfFirst { it.first == selectedTab }.coerceAtLeast(0)) {
+    ScrollableTabRow(
+        selectedTabIndex = tabLabels.indexOfFirst { it.first == selectedTab }.coerceAtLeast(0),
+        edgePadding = 0.dp,
+    ) {
         tabLabels.forEach { (tab, labelRes) ->
             Tab(
                 selected = selectedTab == tab,
@@ -245,12 +284,12 @@ private fun NoticeCard(
                                 R.string.hub_tts_fallback_tag
                             },
                     ),
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyMedium,
             )
             notice.expiresAtIso?.let { exp ->
                 Text(
                     text = stringResource(id = R.string.hub_expires_on, exp),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyMedium,
                 )
             }
             Spacer(modifier = Modifier.height(10.dp))
@@ -287,6 +326,7 @@ private fun WeatherMandiTabContent(
                     text = stringResource(id = R.string.hub_weather_title),
                     style = MaterialTheme.typography.titleLarge,
                 )
+                FeedFreshnessMeta(stale = w.stale, fetchedAtIso = w.fetchedAtIso)
                 Text(text = w.station, style = MaterialTheme.typography.bodyLarge)
                 w.temperatureC?.let {
                     Text(
@@ -324,6 +364,7 @@ private fun WeatherMandiTabContent(
                     text = stringResource(id = R.string.hub_mandi_title, m.market),
                     style = MaterialTheme.typography.titleLarge,
                 )
+                FeedFreshnessMeta(stale = m.stale, fetchedAtIso = m.fetchedAtIso)
                 Spacer(modifier = Modifier.height(6.dp))
                 m.commodities.forEach { row ->
                     val label =
@@ -340,6 +381,27 @@ private fun WeatherMandiTabContent(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun FeedFreshnessMeta(
+    stale: Boolean,
+    fetchedAtIso: String,
+) {
+    if (fetchedAtIso.isNotBlank()) {
+        Text(
+            text = stringResource(id = R.string.hub_feed_updated, fetchedAtIso),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    if (stale) {
+        Text(
+            text = stringResource(id = R.string.hub_feed_stale),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.secondary,
+        )
     }
 }
 
@@ -391,26 +453,31 @@ private fun PortalsCharterTabContent(
 ) {
     Text(text = stringResource(id = R.string.hub_portals_title), style = MaterialTheme.typography.titleLarge)
     Spacer(modifier = Modifier.height(6.dp))
-    portals?.links?.forEach { link ->
-        Card(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag("portal_card_${link.id}")) {
-            Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
-                val label =
-                    if (lang == LanguageCode.HINDI && !link.titleHi.isNullOrBlank()) {
-                        link.titleHi.orEmpty()
-                    } else {
-                        link.title
+    val links = portals?.links.orEmpty()
+    if (links.isEmpty()) {
+        Text(text = stringResource(id = R.string.hub_empty_portals), style = MaterialTheme.typography.bodyLarge)
+    } else {
+        links.forEach { link ->
+            Card(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag("portal_card_${link.id}")) {
+                Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                    val label =
+                        if (lang == LanguageCode.HINDI && !link.titleHi.isNullOrBlank()) {
+                            link.titleHi.orEmpty()
+                        } else {
+                            link.title
+                        }
+                    Text(text = label, style = MaterialTheme.typography.titleLarge)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    OutlinedButton(
+                        onClick = { onOpenPortalUrl(link.url) },
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("open_portal_${link.id}"),
+                    ) {
+                        Text(text = stringResource(id = R.string.hub_open_portal))
                     }
-                Text(text = label, style = MaterialTheme.typography.titleLarge)
-                Spacer(modifier = Modifier.height(6.dp))
-                OutlinedButton(
-                    onClick = { onOpenPortalUrl(link.url) },
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 48.dp)
-                            .testTag("open_portal_${link.id}"),
-                ) {
-                    Text(text = stringResource(id = R.string.hub_open_portal))
                 }
             }
         }
@@ -418,15 +485,24 @@ private fun PortalsCharterTabContent(
     Spacer(modifier = Modifier.height(12.dp))
     Text(text = stringResource(id = R.string.hub_charter_title), style = MaterialTheme.typography.titleLarge)
     Spacer(modifier = Modifier.height(6.dp))
-    charter?.services?.forEach { service ->
-        Card(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag("charter_card")) {
-            Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
-                Text(text = service.serviceName, style = MaterialTheme.typography.titleLarge)
-                Text(text = service.department, style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    text = stringResource(id = R.string.hub_charter_sla, service.slaDays, service.feeText),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
+    val services = charter?.services.orEmpty()
+    if (services.isEmpty()) {
+        Text(text = stringResource(id = R.string.hub_empty_charter), style = MaterialTheme.typography.bodyLarge)
+    } else {
+        services.forEachIndexed { idx, service ->
+            val cardTag = if (idx == 0) "charter_card" else "charter_card_$idx"
+            Card(
+                colors = CardDefaults.cardColors(),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag(cardTag),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                    Text(text = service.serviceName, style = MaterialTheme.typography.titleLarge)
+                    Text(text = service.department, style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        text = stringResource(id = R.string.hub_charter_sla, service.slaDays, service.feeText),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
             }
         }
     }

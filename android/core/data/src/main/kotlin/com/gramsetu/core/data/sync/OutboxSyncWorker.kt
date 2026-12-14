@@ -25,6 +25,7 @@ class OutboxSyncWorker
         private val outboxTransport: OutboxTransport,
     ) : CoroutineWorker(appContext, workerParams) {
         override suspend fun doWork(): Result {
+            outboxRepository.recoverStuckSyncing()
             val now = System.currentTimeMillis()
             val pending = outboxRepository.getPendingItems(now)
             var shouldRetry = false
@@ -38,6 +39,7 @@ class OutboxSyncWorker
                             entityType = item.entityType,
                             entityUuid = item.entityUuid,
                             serverTrackingId = outcome.serverTrackingId,
+                            serverId = outcome.serverId,
                         )
                     }
                     is OutboxDispatchResult.TransientFailure -> {
@@ -59,11 +61,10 @@ class OutboxSyncWorker
                     }
                     is OutboxDispatchResult.PermanentFailure -> {
                         val nextAttempt = item.attempts + 1
-                        outboxRepository.markRetry(
+                        outboxRepository.markPermanentFailure(
                             outboxId = item.id,
                             entityUuid = item.entityUuid,
                             attempts = nextAttempt,
-                            nextRetryAtEpochMs = Long.MAX_VALUE,
                             error = outcome.reason,
                         )
                     }

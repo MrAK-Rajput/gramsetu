@@ -34,4 +34,8 @@
     <string name="hub_open_portal">Open Official Portal</string>
     <string name="hub_charter_title">Citizen Charter SLAs</string>
     <string name="hub_charter_sla">SLA: %1$d day(s) · Fee: %2$s</string>
+    <string name="hub_empty_portals">No official portals cached yet.</string>
+    <string name="hub_empty_charter">No citizen charter services cached yet.</string>
+    <string name="hub_feed_stale">Cached feed may be stale</string>
+    <string name="hub_feed_updated">Feed updated: %1$s</string>
 </resources>

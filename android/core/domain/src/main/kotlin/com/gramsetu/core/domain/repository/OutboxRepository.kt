@@ -34,11 +34,14 @@ interface OutboxRepository {
         entityUuid: String,
     )
 
+    suspend fun recoverStuckSyncing() {}
+
     suspend fun markAcknowledged(
         outboxId: Long,
         entityType: com.gramsetu.core.domain.sync.OutboxEntityType,
         entityUuid: String,
         serverTrackingId: String?,
+        serverId: String? = null,
     )
 
     suspend fun markRetry(
@@ -48,6 +51,15 @@ interface OutboxRepository {
         nextRetryAtEpochMs: Long,
         error: String,
     )
+
+    suspend fun markPermanentFailure(
+        outboxId: Long,
+        entityUuid: String,
+        attempts: Int,
+        error: String,
+    ) {}
+
+    suspend fun retryItem(entityUuid: String) {}
 }
 
 interface OutboxScheduler {

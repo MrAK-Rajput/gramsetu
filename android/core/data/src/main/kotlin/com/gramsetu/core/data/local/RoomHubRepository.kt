@@ -14,6 +14,7 @@ import com.gramsetu.core.data.remote.HubNoticeDto
 import com.gramsetu.core.data.remote.MandiPayloadDto
 import com.gramsetu.core.data.remote.PanchayatHubApi
 import com.gramsetu.core.data.remote.PortalPayloadDto
+import com.gramsetu.core.data.remote.ProblemDetailParser
 import com.gramsetu.core.data.remote.WeatherPayloadDto
 import com.gramsetu.core.data.security.EncryptedTokenStore
 import com.gramsetu.core.domain.hub.CachedCharter
@@ -123,9 +124,9 @@ class RoomHubRepository
                         syncAllHubResources(tenantId, bearer, forceRefresh)
                     }
                 } catch (e: IOException) {
-                    recordOfflineError(tenantId, existingCursor, e.message ?: "Offline")
-                } catch (e: SerializationException) {
-                    recordOfflineError(tenantId, existingCursor, e.message ?: "Malformed response")
+                    recordOfflineError(tenantId, existingCursor, ProblemDetailParser.formatNetworkError(e))
+                } catch (_: SerializationException) {
+                    recordOfflineError(tenantId, existingCursor, "Unexpected server response.")
                 }
             return outcome
         }
@@ -150,19 +151,66 @@ class RoomHubRepository
             forceRefresh: Boolean,
         ): HubRefreshResult {
             val now = System.currentTimeMillis()
+            val existingCursor = deltaDao.getCursor(tenantId, CURSOR_RESOURCE_HUB)
             hubDao.purgeExpiredNotices(tenantId, now)
 
-            val noticesResp = hubApi.listNotices(bearer)
-            noticesResp.body()?.takeIf { noticesResp.isSuccessful }?.let { dto ->
-                val entities = dto.items.map { cacheNoticeDto(tenantId, it, now) }
-                hubDao.replaceNoticesForTenant(tenantId, entities)
-            }
+            val errors = mutableListOf<String>()
+            var coreSuccessCount = 0
+            if (syncNoticesResource(tenantId, bearer, now, errors)) coreSuccessCount += 1
+            if (syncDirectoryResource(tenantId, bearer, now, errors)) coreSuccessCount += 1
+            if (syncWorksResource(tenantId, bearer, now, errors)) coreSuccessCount += 1
+            syncCharterAndFeeds(tenantId, bearer, forceRefresh, now, errors)
 
-            val dirResp = hubApi.listDirectory(bearer)
-            dirResp.body()?.takeIf { dirResp.isSuccessful }?.let { dto ->
+            return if (coreSuccessCount == 0 && errors.isNotEmpty()) {
+                recordOfflineError(tenantId, existingCursor, errors.first())
+            } else {
+                val partialWarning = errors.firstOrNull()
+                deltaDao.upsertCursor(
+                    SyncCursorEntity(
+                        tenantId = tenantId,
+                        resource = CURSOR_RESOURCE_HUB,
+                        cursor = null,
+                        lastFetchedAtEpochMs = now,
+                        lastSyncError = partialWarning,
+                    ),
+                )
+                HubRefreshResult(
+                    offlineFallback = false,
+                    fetchedAtEpochMs = now,
+                    errorMessage = partialWarning,
+                )
+            }
+        }
+
+        private suspend fun syncNoticesResource(
+            tenantId: String,
+            bearer: String,
+            now: Long,
+            errors: MutableList<String>,
+        ): Boolean {
+            val resp = hubApi.listNotices(bearer)
+            val body = resp.body()
+            return if (resp.isSuccessful && body != null) {
+                hubDao.replaceNoticesForTenant(tenantId, body.items.map { cacheNoticeDto(tenantId, it, now) })
+                true
+            } else {
+                errors.add(ProblemDetailParser.parseMessage(json, resp))
+                false
+            }
+        }
+
+        private suspend fun syncDirectoryResource(
+            tenantId: String,
+            bearer: String,
+            now: Long,
+            errors: MutableList<String>,
+        ): Boolean {
+            val resp = hubApi.listDirectory(bearer)
+            val body = resp.body()
+            return if (resp.isSuccessful && body != null) {
                 hubDao.replaceDirectoryForTenant(
                     tenantId,
-                    dto.items.map {
+                    body.items.map {
                         CachedDirectoryEntity(
                             id = it.id,
                             tenantId = it.tenantId,
@@ -176,13 +224,25 @@ class RoomHubRepository
                         )
                     },
                 )
+                true
+            } else {
+                errors.add(ProblemDetailParser.parseMessage(json, resp))
+                false
             }
+        }
 
-            val worksResp = hubApi.listWorks(bearer)
-            worksResp.body()?.takeIf { worksResp.isSuccessful }?.let { dto ->
+        private suspend fun syncWorksResource(
+            tenantId: String,
+            bearer: String,
+            now: Long,
+            errors: MutableList<String>,
+        ): Boolean {
+            val resp = hubApi.listWorks(bearer)
+            val body = resp.body()
+            return if (resp.isSuccessful && body != null) {
                 hubDao.replaceWorksForTenant(
                     tenantId,
-                    dto.items.map {
+                    body.items.map {
                         CachedWorkEntity(
                             id = it.id,
                             tenantId = it.tenantId,
@@ -196,19 +256,11 @@ class RoomHubRepository
                         )
                     },
                 )
+                true
+            } else {
+                errors.add(ProblemDetailParser.parseMessage(json, resp))
+                false
             }
-
-            syncCharterAndFeeds(tenantId, bearer, forceRefresh, now)
-            deltaDao.upsertCursor(
-                SyncCursorEntity(
-                    tenantId = tenantId,
-                    resource = CURSOR_RESOURCE_HUB,
-                    cursor = null,
-                    lastFetchedAtEpochMs = now,
-                    lastSyncError = null,
-                ),
-            )
-            return HubRefreshResult(offlineFallback = false, fetchedAtEpochMs = now)
         }
 
         private suspend fun syncCharterAndFeeds(
@@ -216,24 +268,42 @@ class RoomHubRepository
             bearer: String,
             forceRefresh: Boolean,
             now: Long,
+            errors: MutableList<String>,
         ) {
             val charterResp = hubApi.getCharter(bearer)
-            charterResp.body()?.takeIf { charterResp.isSuccessful }?.let { dto ->
+            val charterDto = charterResp.body()
+            if (charterResp.isSuccessful && charterDto != null) {
                 hubDao.upsertFeed(
                     CachedFeedEntity(
                         tenantId = tenantId,
                         sourceType = SOURCE_CHARTER,
-                        payloadJson = json.encodeToString(dto),
-                        fetchedAtIso = dto.fetchedAt,
+                        payloadJson = json.encodeToString(charterDto),
+                        fetchedAtIso = charterDto.fetchedAt,
                         expiresAtIso = null,
                         stale = 0,
                         fetchedAtEpochMs = now,
                     ),
                 )
+            } else {
+                errors.add(ProblemDetailParser.parseMessage(json, charterResp))
             }
-            cacheFeedResponse(tenantId, SOURCE_WEATHER, hubApi.getWeatherFeed(bearer, forceRefresh).body(), now)
-            cacheFeedResponse(tenantId, SOURCE_MANDI, hubApi.getMandiFeed(bearer, forceRefresh).body(), now)
-            cacheFeedResponse(tenantId, SOURCE_PORTAL, hubApi.getPortalsFeed(bearer, forceRefresh).body(), now)
+            cacheFeedCall(tenantId, SOURCE_WEATHER, hubApi.getWeatherFeed(bearer, forceRefresh), now, errors)
+            cacheFeedCall(tenantId, SOURCE_MANDI, hubApi.getMandiFeed(bearer, forceRefresh), now, errors)
+            cacheFeedCall(tenantId, SOURCE_PORTAL, hubApi.getPortalsFeed(bearer, forceRefresh), now, errors)
+        }
+
+        private suspend fun cacheFeedCall(
+            tenantId: String,
+            sourceType: String,
+            resp: retrofit2.Response<FeedCacheResponseDto>,
+            now: Long,
+            errors: MutableList<String>,
+        ) {
+            if (resp.isSuccessful) {
+                cacheFeedResponse(tenantId, sourceType, resp.body(), now)
+            } else {
+                errors.add(ProblemDetailParser.parseMessage(json, resp))
+            }
         }
 
         private suspend fun cacheFeedResponse(
@@ -307,8 +377,8 @@ class RoomHubRepository
                     val req = Request.Builder().url(audioUrl).get().build()
                     okHttpClient.newCall(req).execute().use { resp ->
                         if (resp.isSuccessful) {
-                            resp.body?.bytes()?.let { bytes ->
-                                target.writeBytes(bytes)
+                            resp.body?.byteStream()?.use { input ->
+                                target.outputStream().use { output -> input.copyTo(output) }
                                 target.absolutePath
                             }
                         } else {

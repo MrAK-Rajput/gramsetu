@@ -2,11 +2,13 @@ package com.gramsetu.core.data.sync
 
 import com.gramsetu.core.data.local.QueuedGrievancePayload
 import com.gramsetu.core.data.local.QueuedInspectionReportPayload
+import com.gramsetu.core.data.local.db.GramSetuDatabase
 import com.gramsetu.core.data.local.db.ProfileDao
 import com.gramsetu.core.data.media.MediaUploadManager
 import com.gramsetu.core.data.remote.GrievanceCreateDto
 import com.gramsetu.core.data.remote.GrievanceResponseDto
 import com.gramsetu.core.data.remote.GrievanceSyncApi
+import com.gramsetu.core.data.remote.ProblemDetailParser
 import com.gramsetu.core.data.remote.SyncBatchItemDto
 import com.gramsetu.core.data.remote.SyncBatchRequestDto
 import com.gramsetu.core.data.security.EncryptedTokenStore
@@ -36,13 +38,22 @@ class RetrofitOutboxTransport
         private val tokenStore: EncryptedTokenStore,
         private val mediaUploadManager: MediaUploadManager,
         private val json: Json,
+        private val database: GramSetuDatabase? = null,
     ) : OutboxTransport {
+        constructor(
+            syncApi: GrievanceSyncApi,
+            profileDao: ProfileDao,
+            tokenStore: EncryptedTokenStore,
+            mediaUploadManager: MediaUploadManager,
+            json: Json,
+        ) : this(syncApi, profileDao, tokenStore, mediaUploadManager, json, null)
+
         override suspend fun dispatch(item: OutboxItem): OutboxDispatchResult {
             val activeProfile = profileDao.getActive()
             val tokens = activeProfile?.let { tokenStore.getTokens(it.id) }
             val result: OutboxDispatchResult =
                 if (activeProfile == null || tokens == null) {
-                    OutboxDispatchResult.TransientFailure("No authenticated active profile session.")
+                    OutboxDispatchResult.TransientFailure("Sign in required to sync offline items.")
                 } else {
                     val bearer = "Bearer ${tokens.accessToken}"
                     when (item.entityType) {
@@ -60,21 +71,12 @@ class RetrofitOutboxTransport
         ): OutboxDispatchResult {
             return try {
                 val payload = json.decodeFromString<QueuedGrievancePayload>(item.payloadJson)
-                val mediaResult = mediaUploadManager.ensureUploadedForGrievance(payload.clientUuid)
-                val earlyFailure: OutboxDispatchResult? =
-                    when (mediaResult) {
-                        is MediaUploadResult.DeferredForWifi ->
-                            OutboxDispatchResult.TransientFailure(mediaResult.reason)
-                        is MediaUploadResult.Failed ->
-                            OutboxDispatchResult.TransientFailure(mediaResult.reason)
-                        is MediaUploadResult.Uploaded, null -> null
-                    }
-                if (earlyFailure != null) {
-                    earlyFailure
+                val resolvedConsentId = resolveServerConsentId(bearer, payload.consentLogId)
+                val mediaSummary = mediaUploadManager.ensureAllUploadedForGrievance(payload.clientUuid)
+                val mediaFailure = mapBlockingMediaFailure(mediaSummary.blockingResult)
+                if (mediaFailure != null) {
+                    mediaFailure
                 } else {
-                    val uploadedAssetId =
-                        (mediaResult as? MediaUploadResult.Uploaded)?.mediaAssetId
-                            ?: payload.mediaAssetIds.firstOrNull()
                     val body =
                         GrievanceCreateDto(
                             clientUuid = payload.clientUuid,
@@ -82,8 +84,9 @@ class RetrofitOutboxTransport
                             category = payload.category,
                             description = payload.description,
                             operatorId = payload.operatorId,
-                            consentLogId = payload.consentLogId,
-                            audioAssetId = uploadedAssetId,
+                            consentLogId = resolvedConsentId,
+                            audioAssetId = mediaSummary.audioAssetId ?: payload.mediaAssetIds.firstOrNull(),
+                            mediaAssetIds = mediaSummary.photoAssetIds,
                             latitude = payload.latitude,
                             longitude = payload.longitude,
                         )
@@ -98,7 +101,40 @@ class RetrofitOutboxTransport
             } catch (e: SerializationException) {
                 OutboxDispatchResult.PermanentFailure("Malformed queued payload: ${e.message}")
             } catch (e: IOException) {
-                OutboxDispatchResult.TransientFailure("Network error: ${e.message ?: "I/O failure"}")
+                OutboxDispatchResult.TransientFailure(ProblemDetailParser.formatNetworkError(e))
+            }
+        }
+
+        private suspend fun resolveServerConsentId(
+            bearer: String,
+            localConsentId: String?,
+        ): String? {
+            val localConsent = localConsentId?.let { database?.consentDao()?.getById(it) }
+            val outboxDao = database?.outboxDao()
+            return when {
+                localConsentId == null -> null
+                localConsent == null -> localConsentId
+                !localConsent.serverConsentId.isNullOrBlank() -> localConsent.serverConsentId
+                outboxDao == null -> localConsentId
+                else -> {
+                    val queuedConsent = outboxDao.getByEntityUuid(localConsent.id)
+                    val result =
+                        queuedConsent?.let {
+                            dispatchBatchItem(bearer, it.toDomain(), it.payloadJson)
+                        }
+                    if (queuedConsent != null && result is OutboxDispatchResult.Acknowledged) {
+                        outboxDao.markAcknowledged(
+                            outboxId = queuedConsent.id,
+                            entityUuid = queuedConsent.entityUuid,
+                            trackingId = result.serverTrackingId,
+                            nowEpochMs = System.currentTimeMillis(),
+                            serverId = result.serverId,
+                        )
+                        result.serverId
+                    } else {
+                        localConsentId
+                    }
+                }
             }
         }
 
@@ -109,29 +145,35 @@ class RetrofitOutboxTransport
             return try {
                 val payload = json.decodeFromString<QueuedInspectionReportPayload>(item.payloadJson)
                 val mediaResult = mediaUploadManager.ensureUploadedForInspectionReport(item.entityUuid)
-                val earlyFailure: OutboxDispatchResult? =
-                    when (mediaResult) {
-                        is MediaUploadResult.DeferredForWifi ->
-                            OutboxDispatchResult.TransientFailure(mediaResult.reason)
-                        is MediaUploadResult.Failed ->
-                            OutboxDispatchResult.TransientFailure(mediaResult.reason)
-                        is MediaUploadResult.Uploaded, null -> null
-                    }
+                val earlyFailure = mapBlockingMediaFailure(mediaResult)
                 if (earlyFailure != null) {
                     earlyFailure
                 } else {
+                    val persisted =
+                        database?.inspectionDao()?.getReport(item.entityUuid)?.toDomain(json)
+                            ?.evidenceAssetIds.orEmpty()
                     val uploadedAssetId = (mediaResult as? MediaUploadResult.Uploaded)?.mediaAssetId
                     val mergedEvidence =
-                        if (uploadedAssetId != null && uploadedAssetId !in payload.evidenceAssetIds) {
-                            payload.evidenceAssetIds + uploadedAssetId
-                        } else {
-                            payload.evidenceAssetIds
-                        }
+                        (payload.evidenceAssetIds + persisted + listOfNotNull(uploadedAssetId)).distinct()
                     val enrichedJson = json.encodeToString(payload.copy(evidenceAssetIds = mergedEvidence))
                     dispatchBatchItem(bearer, item, enrichedJson)
                 }
             } catch (e: SerializationException) {
                 OutboxDispatchResult.PermanentFailure("Malformed queued payload: ${e.message}")
+            }
+        }
+
+        private fun mapBlockingMediaFailure(mediaResult: MediaUploadResult?): OutboxDispatchResult? {
+            return when (mediaResult) {
+                is MediaUploadResult.DeferredForWifi ->
+                    OutboxDispatchResult.TransientFailure(mediaResult.reason)
+                is MediaUploadResult.Failed ->
+                    if (mediaResult.reason.startsWith("Unsupported or invalid media file")) {
+                        OutboxDispatchResult.PermanentFailure(mediaResult.reason)
+                    } else {
+                        OutboxDispatchResult.TransientFailure(mediaResult.reason)
+                    }
+                is MediaUploadResult.Uploaded, null -> null
             }
         }
 
@@ -167,14 +209,14 @@ class RetrofitOutboxTransport
                             serverTrackingId = first.serverTrackingId,
                         )
                     response.code() in PERMANENT_CLIENT_ERROR_CODES ->
-                        OutboxDispatchResult.PermanentFailure("HTTP ${response.code()}")
+                        OutboxDispatchResult.PermanentFailure(ProblemDetailParser.parseMessage(json, response))
                     else ->
-                        OutboxDispatchResult.TransientFailure("HTTP ${response.code()}")
+                        OutboxDispatchResult.TransientFailure(ProblemDetailParser.parseMessage(json, response))
                 }
             } catch (e: SerializationException) {
                 OutboxDispatchResult.PermanentFailure("Malformed queued payload: ${e.message}")
             } catch (e: IOException) {
-                OutboxDispatchResult.TransientFailure("Network error: ${e.message ?: "I/O failure"}")
+                OutboxDispatchResult.TransientFailure(ProblemDetailParser.formatNetworkError(e))
             }
         }
 
@@ -187,13 +229,13 @@ class RetrofitOutboxTransport
                         serverTrackingId = dto.trackingId,
                     )
                 response.code() in PERMANENT_CLIENT_ERROR_CODES ->
-                    OutboxDispatchResult.PermanentFailure("HTTP ${response.code()}")
+                    OutboxDispatchResult.PermanentFailure(ProblemDetailParser.parseMessage(json, response))
                 else ->
-                    OutboxDispatchResult.TransientFailure("HTTP ${response.code()}")
+                    OutboxDispatchResult.TransientFailure(ProblemDetailParser.parseMessage(json, response))
             }
         }
 
         private companion object {
-            val PERMANENT_CLIENT_ERROR_CODES = setOf(400, 403, 404, 422)
+            val PERMANENT_CLIENT_ERROR_CODES = setOf(400, 403, 404, 405, 409, 413, 415, 422)
         }
     }

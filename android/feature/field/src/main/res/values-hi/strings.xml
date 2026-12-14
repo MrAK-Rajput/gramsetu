@@ -17,4 +17,10 @@
     <string name="field_mark_completed">कार्य पूर्ण चिह्नित करें</string>
     <string name="field_submit_offline">ऑफलाइन निरीक्षण सहेजें</string>
     <string name="field_recent_reports">स्थानीय निरीक्षण रिपोर्ट (%1$d)</string>
+    <string name="field_pick_gallery">गैलरी से चुनें</string>
+    <string name="field_use_gps_btn">वर्तमान GPS लें</string>
+    <string name="field_retry_btn">पुनः सिंक करें</string>
+    <string name="field_remove_photo">हटाएँ</string>
+    <string name="field_permission_camera_denied">फोटो साक्ष्य लेने के लिए कैमरा अनुमति आवश्यक है।</string>
+    <string name="field_permission_gps_denied">लोकेशन अनुमति अस्वीकृत या GPS उपलब्ध नहीं है।</string>
 </resources>

@@ -6,6 +6,7 @@ import com.gramsetu.core.domain.assistant.AssistantEscalation
 import com.gramsetu.core.domain.model.LanguageCode
 import com.gramsetu.core.domain.repository.ActiveBearerTokenProvider
 import com.gramsetu.core.domain.repository.AssistantRepository
+import kotlinx.serialization.SerializationException
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -32,6 +33,8 @@ class RemoteAssistantRepository
                             )
                         resp.body()?.takeIf { resp.isSuccessful }
                     } catch (_: IOException) {
+                        null
+                    } catch (_: SerializationException) {
                         null
                     }
                 } else {

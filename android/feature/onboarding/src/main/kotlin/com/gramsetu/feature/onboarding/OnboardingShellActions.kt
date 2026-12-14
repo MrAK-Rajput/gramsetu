@@ -10,6 +10,8 @@ data class OnboardingSyncOverview(
     val grievances: List<GrievanceDraft> = emptyList(),
     val pendingOutboxCount: Int = 0,
     val nowEpochMs: Long? = null,
+    val isRefreshingSync: Boolean = false,
+    val syncErrorMessage: String? = null,
 )
 
 data class OnboardingShellActions(

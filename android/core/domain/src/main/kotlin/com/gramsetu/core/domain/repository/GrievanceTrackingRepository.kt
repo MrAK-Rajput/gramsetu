@@ -5,6 +5,8 @@ import com.gramsetu.core.domain.grievance.DuplicateCheckInput
 import com.gramsetu.core.domain.grievance.TrackedGrievanceResult
 
 interface GrievanceTrackingRepository {
+    fun lastErrorMessage(): String? = null
+
     suspend fun trackByTrackingId(trackingId: String): TrackedGrievanceResult?
 
     suspend fun reopenGrievance(

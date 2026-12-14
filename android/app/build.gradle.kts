@@ -30,7 +30,12 @@ android {
 
     buildTypes {
         debug {
-            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8000/\"")
+            val debugApiUrl =
+                (project.findProperty("GRAMSETU_DEBUG_API_BASE_URL") as? String)
+                    ?.trim()
+                    ?.takeIf { it.isNotEmpty() }
+                    ?: "http://10.0.2.2:8000/"
+            buildConfigField("String", "API_BASE_URL", "\"$debugApiUrl\"")
         }
         release {
             val releaseApiUrl =

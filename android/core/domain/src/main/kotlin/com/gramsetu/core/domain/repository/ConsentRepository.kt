@@ -19,4 +19,9 @@ interface ConsentRepository {
     suspend fun recordConsent(input: CaptureConsentInput): ConsentRecord
 
     suspend fun getById(consentId: String): ConsentRecord?
+
+    suspend fun withdrawConsent(
+        consentId: String,
+        reason: String? = null,
+    ): Boolean = false
 }

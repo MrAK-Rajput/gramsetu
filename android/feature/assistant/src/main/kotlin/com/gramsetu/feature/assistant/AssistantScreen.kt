@@ -1,5 +1,9 @@
 package com.gramsetu.feature.assistant
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -13,32 +17,42 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gramsetu.core.domain.assistant.AssistantAnswerResult
 import com.gramsetu.core.domain.audio.HardwareSpeechTier
 import com.gramsetu.core.domain.model.SessionMode
+import com.gramsetu.core.ui.capture.DeviceCaptureHelper
+import com.gramsetu.core.ui.capture.WavAudioRecorder
 import com.gramsetu.core.ui.components.LargeActionButton
+import com.gramsetu.core.ui.components.ProblemErrorBanner
 import com.gramsetu.core.ui.components.SahayakSessionBanner
-
-private val SAMPLE_WAV_HEADER = byteArrayOf(82, 73, 70, 70, 0, 0, 0, 0, 87, 65, 86, 69)
 
 @Composable
 fun AssistantRoute(
@@ -63,6 +77,7 @@ fun AssistantRoute(
                 onPushToTalkAudio = viewModel::submitRecordedAudio,
                 onSpeakAnswer = viewModel::speakCurrentAnswer,
                 onOpenGrievance = onOpenGrievance,
+                onSetVoiceStatus = viewModel::setVoiceStatusNote,
             ),
     )
 }
@@ -99,7 +114,7 @@ fun AssistantScreen(
             AssistantQueryControls(state = state, actions = actions)
             state.answerResult?.let { result ->
                 Spacer(modifier = Modifier.height(14.dp))
-                AssistantResultSection(result = result, actions = actions)
+                AssistantResultSection(state = state, result = result, actions = actions)
             }
         }
     }
@@ -109,11 +124,17 @@ fun AssistantScreen(
 private fun AssistantHeaderRow(actions: AssistantActions) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TextButton(onClick = actions.onBack, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
-            Text(text = stringResource(id = R.string.assistant_back))
+        IconButton(
+            onClick = actions.onBack,
+            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = stringResource(id = R.string.assistant_back),
+            )
         }
         Text(
             text = stringResource(id = R.string.assistant_title),
@@ -127,16 +148,52 @@ private fun AssistantQueryControls(
     state: AssistantUiState,
     actions: AssistantActions,
 ) {
+    val context = LocalContext.current
+    var isRecording by remember { mutableStateOf(false) }
+    val recorder = remember { WavAudioRecorder() }
+    val permDeniedMsg = stringResource(id = R.string.assistant_permission_denied)
+    val emptyAudioMsg = stringResource(id = R.string.assistant_recording_empty)
+    val micPermLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                isRecording = recorder.start(context)
+            } else {
+                actions.onSetVoiceStatus(permDeniedMsg)
+            }
+        }
+
     LargeActionButton(
-        text = stringResource(id = R.string.assistant_ptt_button),
-        onClick = { actions.onPushToTalkAudio(SAMPLE_WAV_HEADER) },
+        text =
+            stringResource(
+                id = if (isRecording) R.string.assistant_ptt_recording else R.string.assistant_ptt_button,
+            ),
+        onClick = {
+            if (isRecording) {
+                isRecording = false
+                val bytes = recorder.stopToWavBytes()
+                if (bytes.isNotEmpty()) {
+                    actions.onPushToTalkAudio(bytes)
+                } else {
+                    actions.onSetVoiceStatus(emptyAudioMsg)
+                }
+            } else if (DeviceCaptureHelper.hasPermission(context, Manifest.permission.RECORD_AUDIO)) {
+                actions.onSetVoiceStatus(null)
+                isRecording = recorder.start(context)
+            } else {
+                micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        },
         modifier = Modifier.testTag("assistant_ptt_btn"),
     )
-    if (state.voiceStatusNote != null) {
+    if (isRecording) {
         Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = stringResource(id = R.string.assistant_ptt_offline_note),
-            style = MaterialTheme.typography.bodyLarge,
+        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+    }
+    if (state.voiceStatusNote != null) {
+        Spacer(modifier = Modifier.height(8.dp))
+        ProblemErrorBanner(
+            message = state.voiceStatusNote.ifBlank { stringResource(id = R.string.assistant_ptt_offline_note) },
+            onDismiss = { actions.onSetVoiceStatus(null) },
             modifier = Modifier.testTag("assistant_voice_note"),
         )
     }
@@ -175,7 +232,7 @@ private fun HardwareTierBadge(state: AssistantUiState) {
             R.string.assistant_tier_cloud_fallback
         }
     Text(
-        text = stringResource(id = labelRes, state.capabilities.totalRamMb),
+        text = stringResource(id = labelRes),
         style = MaterialTheme.typography.labelLarge,
         modifier = Modifier.testTag("hardware_tier_badge"),
     )
@@ -201,61 +258,95 @@ private fun QuickPromptChips(actions: AssistantActions) {
 
 @Composable
 private fun AssistantResultSection(
+    state: AssistantUiState,
     result: AssistantAnswerResult,
     actions: AssistantActions,
 ) {
-    if (result.answer != null && !result.escalation.needed) {
-        Card(modifier = Modifier.fillMaxWidth().testTag("assistant_answer_card")) {
-            Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-                Text(text = result.answer.orEmpty(), style = MaterialTheme.typography.bodyLarge)
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = actions.onSpeakAnswer,
-                    modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("listen_answer_btn"),
-                ) {
-                    Text(text = stringResource(id = R.string.assistant_listen_answer))
-                }
-                if (result.citations.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(10.dp))
+    if (result.answer != null) {
+        AssistantAnswerCard(state = state, result = result, actions = actions)
+    }
+    if (result.escalation.needed) {
+        if (result.answer != null) Spacer(modifier = Modifier.height(10.dp))
+        AssistantEscalationCard(state = state, result = result, actions = actions)
+    }
+}
+
+@Composable
+private fun AssistantAnswerCard(
+    state: AssistantUiState,
+    result: AssistantAnswerResult,
+    actions: AssistantActions,
+) {
+    val uriHandler = LocalUriHandler.current
+    Card(modifier = Modifier.fillMaxWidth().testTag("assistant_answer_card")) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            Text(text = result.answer.orEmpty(), style = MaterialTheme.typography.bodyLarge)
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = actions.onSpeakAnswer,
+                modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("listen_answer_btn"),
+            ) {
+                val labelRes =
+                    if (state.isSpeakingAnswer) R.string.assistant_stop_speaking else R.string.assistant_listen_answer
+                Text(text = stringResource(id = labelRes))
+            }
+            if (result.citations.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = stringResource(id = R.string.assistant_citations_heading),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                result.citations.forEach { cite ->
+                    Text(text = "• ${cite.title} (${cite.passageRef})", style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        text = stringResource(id = R.string.assistant_citations_heading),
-                        style = MaterialTheme.typography.titleLarge,
+                        text = stringResource(id = R.string.assistant_citation_verified, cite.verifiedAt, cite.url),
+                        color = MaterialTheme.colorScheme.primary,
+                        textDecoration = TextDecoration.Underline,
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.clickable { runCatching { uriHandler.openUri(cite.url) } },
                     )
-                    result.citations.forEach { cite ->
-                        Text(
-                            text = "• ${cite.title} (${cite.passageRef})",
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                        Text(
-                            text = stringResource(id = R.string.assistant_citation_verified, cite.verifiedAt, cite.url),
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                    }
                 }
             }
         }
-    } else {
-        Card(modifier = Modifier.fillMaxWidth().testTag("assistant_escalation_card")) {
-            Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-                Text(
-                    text = stringResource(id = R.string.assistant_escalation_title),
-                    style = MaterialTheme.typography.titleLarge,
-                )
-                result.escalation.reason?.let { reason ->
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(text = reason, style = MaterialTheme.typography.bodyLarge)
-                }
-                result.escalation.contact?.let { contact ->
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(text = contact, style = MaterialTheme.typography.labelLarge)
-                }
-                Spacer(modifier = Modifier.height(10.dp))
+    }
+}
+
+@Composable
+private fun AssistantEscalationCard(
+    state: AssistantUiState,
+    result: AssistantAnswerResult,
+    actions: AssistantActions,
+) {
+    Card(modifier = Modifier.fillMaxWidth().testTag("assistant_escalation_card")) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            Text(
+                text = stringResource(id = R.string.assistant_escalation_title),
+                style = MaterialTheme.typography.titleLarge,
+            )
+            result.escalation.reason?.let { reason ->
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(text = reason, style = MaterialTheme.typography.bodyLarge)
+            }
+            result.escalation.contact?.let { contact ->
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(text = contact, style = MaterialTheme.typography.labelLarge)
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            if (state.queryInput.trim().length >= 2) {
                 OutlinedButton(
-                    onClick = actions.onOpenGrievance,
+                    onClick = actions.onSubmitQuery,
+                    enabled = !state.isLoading,
                     modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
                 ) {
-                    Text(text = stringResource(id = R.string.assistant_escalation_file_complaint))
+                    Text(text = stringResource(id = R.string.assistant_retry_btn))
                 }
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+            OutlinedButton(
+                onClick = actions.onOpenGrievance,
+                modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
+            ) {
+                Text(text = stringResource(id = R.string.assistant_escalation_file_complaint))
             }
         }
     }

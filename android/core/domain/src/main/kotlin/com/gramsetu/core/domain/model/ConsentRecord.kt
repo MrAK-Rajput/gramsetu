@@ -28,4 +28,6 @@ data class ConsentRecord(
     val consentGranted: Boolean,
     val syncStatus: SyncStatus,
     val createdAtEpochMs: Long,
+    val serverConsentId: String? = null,
+    val withdrawnAtEpochMs: Long? = null,
 )

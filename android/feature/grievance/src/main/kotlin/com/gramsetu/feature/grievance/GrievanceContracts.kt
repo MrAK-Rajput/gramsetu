@@ -31,6 +31,9 @@ data class GrievanceUiState(
     val feedbackCommentInput: String = "",
     val statusFeedbackBanner: String? = null,
     val duplicateWarnings: List<DuplicateCandidate> = emptyList(),
+    val isLoading: Boolean = false,
+    val isSaving: Boolean = false,
+    val errorMessage: String? = null,
 )
 
 data class GrievanceActions(
@@ -57,4 +60,8 @@ data class GrievanceActions(
     val onSubmitFeedback: (String) -> Unit,
     val onCheckDuplicates: () -> Unit = {},
     val onVerifyResolution: (String) -> Unit = {},
+    val onRemoveMediaPath: (String) -> Unit = {},
+    val onRetryDraftSync: (String) -> Unit = {},
+    val onDismissError: () -> Unit = {},
+    val onSetError: (String) -> Unit = {},
 )

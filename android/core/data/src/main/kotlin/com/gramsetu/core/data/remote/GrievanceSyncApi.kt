@@ -21,6 +21,8 @@ data class GrievanceCreateDto(
     val consentLogId: String? = null,
     @SerialName("audio_asset_id")
     val audioAssetId: String? = null,
+    @SerialName("media_asset_ids")
+    val mediaAssetIds: List<String> = emptyList(),
     val latitude: Double? = null,
     val longitude: Double? = null,
 )

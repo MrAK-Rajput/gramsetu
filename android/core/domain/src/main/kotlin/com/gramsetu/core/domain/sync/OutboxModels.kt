@@ -42,6 +42,7 @@ data class GrievanceDraft(
     val longitude: Double? = null,
     val syncStatus: SyncStatus,
     val serverTrackingId: String? = null,
+    val lastError: String? = null,
     val createdAtEpochMs: Long,
     val updatedAtEpochMs: Long,
 )

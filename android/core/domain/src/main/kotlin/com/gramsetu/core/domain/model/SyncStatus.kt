@@ -9,4 +9,5 @@ enum class SyncStatus {
     SYNCING,
     SERVER_ACKNOWLEDGED,
     FAILED_RETRY,
+    FAILED_PERMANENT,
 }

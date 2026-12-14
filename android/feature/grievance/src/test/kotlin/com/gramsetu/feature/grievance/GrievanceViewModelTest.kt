@@ -266,6 +266,7 @@ private class FakeOutboxRepository : OutboxRepository {
         entityType: OutboxEntityType,
         entityUuid: String,
         serverTrackingId: String?,
+        serverId: String?,
     ) = Unit
 
     override suspend fun markRetry(

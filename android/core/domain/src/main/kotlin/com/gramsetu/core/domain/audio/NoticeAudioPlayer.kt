@@ -9,5 +9,13 @@ interface NoticeAudioPlayer {
         onErrorFallback: () -> Unit,
     )
 
+    fun playCachedFile(
+        filePath: String,
+        onCompleted: () -> Unit,
+        onErrorFallback: () -> Unit,
+    ) {
+        playCachedFile(filePath, onErrorFallback)
+    }
+
     fun stop()
 }

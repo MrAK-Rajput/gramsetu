@@ -11,5 +11,13 @@ interface AudioPromptPlayer {
         language: LanguageCode,
     )
 
+    fun speak(
+        text: String,
+        language: LanguageCode,
+        onComplete: () -> Unit,
+    ) {
+        speak(text, language)
+    }
+
     fun stop()
 }

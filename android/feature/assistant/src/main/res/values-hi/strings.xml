@@ -1,8 +1,8 @@
 <resources>
     <string name="assistant_title">सहायक AI (पेयजल व स्वच्छता)</string>
     <string name="assistant_back">वापस</string>
-    <string name="assistant_tier_on_device">ऑन-डिवाइस वाणी सक्षम (%1$d MB)</string>
-    <string name="assistant_tier_cloud_fallback">क्लाउड ऑडियो फ़ॉलबैक (%1$d MB)</string>
+    <string name="assistant_tier_on_device">ऑन-डिवाइस वाणी सक्षम</string>
+    <string name="assistant_tier_cloud_fallback">क्लाउड ऑडियो फ़ॉलबैक</string>
     <string name="assistant_ptt_button">बोलकर प्रश्न पूछें (माइक दबाएँ)</string>
     <string name="assistant_query_hint">जल जीवन मिशन, हैंडपंप मरम्मत या स्वच्छता के बारे में पूछें…</string>
     <string name="assistant_ask_button">सत्यापित उत्तर पूछें</string>
@@ -14,4 +14,9 @@
     <string name="assistant_escalation_title">पंचायत अधिकारी / हेल्पलाइन से सहायता लें</string>
     <string name="assistant_escalation_file_complaint">इसके बजाय शिकायत दर्ज करें</string>
     <string name="assistant_ptt_offline_note">ऑफ़लाइन होने पर वॉइस ट्रांसक्रिप्शन उपलब्ध नहीं है; लिखें या शिकायत दर्ज करें।</string>
+    <string name="assistant_ptt_recording">सुन रहा है… रोकने व पूछने के लिए दबाएँ</string>
+    <string name="assistant_retry_btn">पुनः प्रयास करें</string>
+    <string name="assistant_stop_speaking">पढ़ना रोकें</string>
+    <string name="assistant_permission_denied">बोलकर पूछने के लिए माइक्रोफ़ोन अनुमति आवश्यक है।</string>
+    <string name="assistant_recording_empty">कोई ऑडियो रिकॉर्ड नहीं हुआ। कृपया फिर से बोलें।</string>
 </resources>
