@@ -3,6 +3,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 ### Added
+- Shared Android Material 3 theme tokens and reusable accessible components for buttons, cards, badges, headers, inputs, timelines, and voice actions; added category/launcher vector resources and navigation transitions (`T-092`).
 - Initial repository bootstrap: planning docs, agent rules, workflows, skills, templates.
 - Local development Docker Compose stack (`infra/docker-compose.yml`) with PostgreSQL 16 + PostGIS + `pgvector` and MinIO (`T-010`).
 - FastAPI backend scaffold (`backend/`) with `uv`, `ruff`, `mypy`, `pytest`, `/v1/healthz`, `/v1/readyz`, RFC 9457 problem-detail error handling, and backend CI job (`T-011`).

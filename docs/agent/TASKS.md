@@ -66,6 +66,7 @@ Statuses: TODO · IN PROGRESS · BLOCKED · REVIEW · DONE. Take the top unblock
 ## Phase 9 — Demo and release
 - [ ] T-090 Demo script, project report assets — TODO
 - [ ] T-091 Release candidate v0.x — TODO
+- [ ] T-092 Shared Android Material 3 theme and reusable UI components — REVIEW (Android SDK unavailable for build/tests)
 
 ## Ideas / Parking lot
 (Agents: add out-of-scope ideas here; do not implement.)
