@@ -1,9 +1,9 @@
 package com.gramsetu.feature.hub
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -11,10 +11,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -26,8 +32,9 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,7 +42,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -50,15 +59,17 @@ import com.gramsetu.core.domain.model.LanguageCode
 import com.gramsetu.core.domain.model.SessionMode
 import com.gramsetu.core.domain.sync.CachedNotice
 import com.gramsetu.core.ui.components.FreshnessTimestampLabel
-import com.gramsetu.core.ui.components.ProblemErrorBanner
 import com.gramsetu.core.ui.components.SahayakSessionBanner
+import com.gramsetu.core.ui.components.SlimOfflineStrip
 import com.gramsetu.core.ui.format.UiFormatters
+import com.gramsetu.core.ui.R as CoreUiR
 
 @Composable
 fun PanchayatHubRoute(
     onBack: () -> Unit,
     onSessionEnded: () -> Unit,
     onOpenPortalUrl: (String) -> Unit,
+    showBackButton: Boolean = true,
     viewModel: PanchayatHubViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -78,6 +89,7 @@ fun PanchayatHubRoute(
                 onOpenPortalUrl = onOpenPortalUrl,
                 onDismissError = viewModel::dismissError,
             ),
+        showBackButton = showBackButton,
     )
 }
 
@@ -86,6 +98,7 @@ fun PanchayatHubScreen(
     state: PanchayatHubUiState,
     actions: PanchayatHubActions,
     modifier: Modifier = Modifier,
+    showBackButton: Boolean = true,
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -107,16 +120,15 @@ fun PanchayatHubScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(16.dp),
         ) {
-            HubHeaderSection(state = state, actions = actions)
+            HubHeaderSection(state = state, actions = actions, showBackButton = showBackButton)
             if (state.isRefreshing) {
                 Spacer(modifier = Modifier.height(6.dp))
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth().testTag("hub_loading_bar"))
             }
             if (state.errorMessage != null) {
                 Spacer(modifier = Modifier.height(8.dp))
-                ProblemErrorBanner(
+                SlimOfflineStrip(
                     message = state.errorMessage,
-                    retryLabel = stringResource(id = R.string.hub_refresh),
                     onRetry = actions.onRefresh,
                     onDismiss = actions.onDismissError,
                 )
@@ -146,20 +158,23 @@ fun PanchayatHubScreen(
 private fun HubHeaderSection(
     state: PanchayatHubUiState,
     actions: PanchayatHubActions,
+    showBackButton: Boolean,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(
-            onClick = actions.onBack,
-            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(id = R.string.hub_back),
-            )
+        if (showBackButton) {
+            IconButton(
+                onClick = actions.onBack,
+                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(id = R.string.hub_back),
+                )
+            }
         }
         Text(
             text = stringResource(id = R.string.hub_title),
@@ -211,22 +226,28 @@ private fun HubTabSelector(
             HubTab.DIRECTORY_WORKS to R.string.hub_tab_directory_works,
             HubTab.PORTALS_CHARTER to R.string.hub_tab_portals_charter,
         )
-    ScrollableTabRow(
+    TabRow(
         selectedTabIndex = tabLabels.indexOfFirst { it.first == selectedTab }.coerceAtLeast(0),
-        edgePadding = 0.dp,
     ) {
         tabLabels.forEach { (tab, labelRes) ->
             Tab(
                 selected = selectedTab == tab,
                 onClick = { onSelectTab(tab) },
                 modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag("hub_tab_${tab.name.lowercase()}"),
-                text = { Text(text = stringResource(id = labelRes), style = MaterialTheme.typography.labelLarge) },
+                text = {
+                    Text(
+                        text = stringResource(id = labelRes),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                    )
+                },
             )
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NoticesTabContent(
     state: PanchayatHubUiState,
@@ -239,8 +260,8 @@ private fun NoticesTabContent(
             "sanitation" to R.string.hub_cat_sanitation,
             "gram_sabha" to R.string.hub_cat_gram_sabha,
         )
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        categories.forEach { (key, labelRes) ->
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(categories, key = { it.first ?: "all" }) { (key, labelRes) ->
             FilterChip(
                 selected = state.selectedCategory == key,
                 onClick = { actions.onSelectCategory(key) },
@@ -306,6 +327,7 @@ private fun NoticeCard(
                 )
             }
             Spacer(modifier = Modifier.height(10.dp))
+            val noticeTitle = notice.localizedTitle(language)
             Button(
                 onClick = onToggleListen,
                 modifier =
@@ -314,8 +336,28 @@ private fun NoticeCard(
                         .defaultMinSize(minHeight = 52.dp)
                         .testTag("listen_notice_${notice.id}"),
             ) {
+                if (isPlaying) {
+                    Icon(
+                        painter = painterResource(id = CoreUiR.drawable.ic_stop),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Filled.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = stringResource(id = if (isPlaying) R.string.hub_stop_audio else R.string.hub_listen),
+                    text =
+                        stringResource(
+                            id = if (isPlaying) R.string.hub_stop_notice else R.string.hub_listen_notice,
+                            noticeTitle,
+                        ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -403,19 +445,37 @@ private fun FeedFreshnessMeta(
     fetchedAtIso: String,
     lang: LanguageCode,
 ) {
-    if (fetchedAtIso.isNotBlank()) {
-        val formatted = UiFormatters.formatFriendlyDateTime(fetchedAtIso, lang)
-        Text(
-            text = stringResource(id = R.string.hub_feed_updated, formatted),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Surface(
+            color = if (stale) scheme.errorContainer else scheme.primaryContainer,
+            shape = MaterialTheme.shapes.extraSmall,
+        ) {
+            Text(
+                text = stringResource(id = if (stale) R.string.hub_feed_age_stale else R.string.hub_feed_age_fresh),
+                style = MaterialTheme.typography.labelMedium,
+                color = if (stale) scheme.onErrorContainer else scheme.onPrimaryContainer,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+        }
+        if (fetchedAtIso.isNotBlank()) {
+            val formatted = UiFormatters.formatFriendlyDateTime(fetchedAtIso, lang)
+            Text(
+                text = stringResource(id = R.string.hub_feed_updated, formatted),
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onSurfaceVariant,
+            )
+        }
     }
     if (stale) {
         Text(
             text = stringResource(id = R.string.hub_feed_stale),
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.error,
+            color = scheme.error,
         )
     }
 }
@@ -434,9 +494,31 @@ private fun DirectoryWorksTabContent(
         directory.forEach { entry ->
             val roleLabel = UiFormatters.localizedRole(context, entry.roleType)
             Card(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag("directory_card_${entry.id}")) {
-                Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     Text(text = entry.name, style = MaterialTheme.typography.titleLarge)
-                    Text(text = "$roleLabel · ${entry.contact}", style = MaterialTheme.typography.bodyLarge)
+                    Text(text = roleLabel, style = MaterialTheme.typography.bodyMedium)
+                    val dialNumber = entry.contact.filter { it.isDigit() || it == '+' }
+                    OutlinedButton(
+                        onClick = {
+                            if (dialNumber.isNotBlank()) {
+                                val dialIntent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$dialNumber"))
+                                runCatching { context.startActivity(dialIntent) }
+                            }
+                        },
+                        enabled = dialNumber.isNotBlank(),
+                        modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag("call_contact_${entry.id}"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Call,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(text = stringResource(id = R.string.hub_call_contact, entry.contact))
+                    }
                 }
             }
         }

@@ -65,6 +65,7 @@ import java.io.File
 @Composable
 fun FieldRoute(
     onBack: () -> Unit,
+    showBackButton: Boolean = true,
     viewModel: FieldViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -85,7 +86,7 @@ fun FieldRoute(
             onDismissError = viewModel::dismissError,
             onSetError = viewModel::setError,
         )
-    FieldScreen(uiState = uiState, callbacks = callbacks)
+    FieldScreen(uiState = uiState, callbacks = callbacks, showBackButton = showBackButton)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -94,6 +95,7 @@ fun FieldScreen(
     uiState: FieldUiState,
     callbacks: FieldFormCallbacks,
     modifier: Modifier = Modifier,
+    showBackButton: Boolean = true,
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -107,14 +109,16 @@ fun FieldScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(
-                        onClick = callbacks.onBack,
-                        modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(id = R.string.field_back),
-                        )
+                    if (showBackButton) {
+                        IconButton(
+                            onClick = callbacks.onBack,
+                            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(id = R.string.field_back),
+                            )
+                        }
                     }
                 },
                 actions = {

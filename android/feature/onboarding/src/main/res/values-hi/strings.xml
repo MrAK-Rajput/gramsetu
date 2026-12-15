@@ -86,4 +86,11 @@
     <string name="sync_signin_button">सिंक के लिए साइन इन करें</string>
     <string name="sync_signin_dialog_title">सिंक के लिए पिन दर्ज करें</string>
     <string name="sync_signin_dialog_body">पंचायत सर्वर से जुड़ने और अपनी सहेजी गई शिकायतें भेजने के लिए अपनी प्रोफ़ाइल का पिन दर्ज करें।</string>
+    <string name="home_tile_report_problem">समस्या दर्ज करें</string>
+    <string name="home_tile_my_complaints">मेरी शिकायतें</string>
+    <string name="home_tile_notices">सूचनाएँ</string>
+    <string name="home_tile_ask_sahayak">सहायक से पूछें</string>
+    <string name="home_guest_chip">अतिथि</string>
+    <string name="home_sync_details_expand">विवरण देखें</string>
+    <string name="home_sync_details_collapse">छुपाएँ</string>
 </resources>

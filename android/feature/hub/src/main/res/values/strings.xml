@@ -5,9 +5,9 @@
     <string name="hub_refreshing">Syncing…</string>
     <string name="hub_guest_readonly">Guest Mode (%1$s) — Read-only</string>
     <string name="hub_tab_notices">Notices</string>
-    <string name="hub_tab_weather_mandi">Weather &amp; Mandi</string>
-    <string name="hub_tab_directory_works">Directory &amp; Works</string>
-    <string name="hub_tab_portals_charter">Portals &amp; Charter</string>
+    <string name="hub_tab_weather_mandi">Weather</string>
+    <string name="hub_tab_directory_works">Contacts</string>
+    <string name="hub_tab_portals_charter">Services</string>
     <string name="hub_cat_all">All</string>
     <string name="hub_cat_water">Water</string>
     <string name="hub_cat_sanitation">Sanitation</string>
@@ -38,4 +38,9 @@
     <string name="hub_empty_charter">No citizen charter services saved yet.</string>
     <string name="hub_feed_stale">Outdated or reference data — live service unavailable</string>
     <string name="hub_feed_updated">Updated: %1$s</string>
+    <string name="hub_listen_notice">Listen: %1$s</string>
+    <string name="hub_stop_notice">Stop: %1$s</string>
+    <string name="hub_call_contact">Call %1$s</string>
+    <string name="hub_feed_age_fresh">Fresh</string>
+    <string name="hub_feed_age_stale">May be stale</string>
 </resources>

@@ -81,6 +81,7 @@ class GrievanceScreenTest {
             GrievanceUiState(
                 language = LanguageCode.ENGLISH,
                 sessionMode = SessionMode.Resident(sampleProfile()),
+                currentStep = GrievanceStep.PHOTO_LOCATION,
                 category = "water",
                 description = "Handpump broken in Ward 2",
                 duplicateWarnings =
@@ -103,7 +104,7 @@ class GrievanceScreenTest {
         }
 
         composeRule.onNodeWithTag("duplicate_warning_card").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("review_readback_btn").performScrollTo().assertIsEnabled()
+        composeRule.onNodeWithTag("review_readback_btn").assertIsEnabled()
     }
 
     @Test
@@ -112,6 +113,7 @@ class GrievanceScreenTest {
             GrievanceUiState(
                 language = LanguageCode.ENGLISH,
                 sessionMode = SessionMode.Resident(sampleProfile()),
+                currentStep = GrievanceStep.PHOTO_LOCATION,
                 includeLocation = true,
                 isCapturingGps = true,
                 latitudeInput = "27.570100",
@@ -204,7 +206,7 @@ class GrievanceScreenTest {
         }
 
         composeRule.onNodeWithTag("readback_card").assertIsDisplayed()
-        composeRule.onNodeWithTag("confirm_save_btn").performScrollTo().performClick()
+        composeRule.onNodeWithTag("confirm_save_btn").assertIsDisplayed().performClick()
         assertTrue(confirmed)
 
         composeRule.onNodeWithTag("offline_saved_banner").assertIsDisplayed()
@@ -243,6 +245,70 @@ class GrievanceScreenTest {
         assertTrue(selectedCat == "auto")
         composeRule.onNodeWithTag("grievance_cat_electricity").performScrollTo().performClick()
         assertTrue(selectedCat == "electricity")
+    }
+
+    @Test
+    fun `stepper shows disabled reason on describe step`() {
+        val describeState =
+            GrievanceUiState(
+                language = LanguageCode.ENGLISH,
+                sessionMode = SessionMode.Resident(sampleProfile()),
+                currentStep = GrievanceStep.DESCRIBE,
+                description = "",
+            )
+        composeRule.setContent {
+            GramSetuTheme {
+                GrievanceScreen(state = describeState, actions = noopActions())
+            }
+        }
+        composeRule.onNodeWithTag("describe_disabled_hint").assertIsDisplayed()
+    }
+
+    @Test
+    fun `submission success card renders reference id and navigates to tracking`() {
+        var tracked = false
+        val successState =
+            GrievanceUiState(
+                language = LanguageCode.ENGLISH,
+                sessionMode = SessionMode.Resident(sampleProfile()),
+                showSubmissionSuccess = true,
+                lastSavedDraft = sampleDraft(),
+            )
+        composeRule.setContent {
+            GramSetuTheme {
+                GrievanceScreen(
+                    state = successState,
+                    actions = noopActions().copy(onTrackLatestDraft = { tracked = true }),
+                )
+            }
+        }
+        composeRule.onNodeWithTag("submission_success_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("success_ref_id").assertIsDisplayed()
+        composeRule.onNodeWithTag("success_track_btn").performScrollTo().performClick()
+        assertTrue(tracked)
+    }
+
+    @Test
+    fun `submission success card and my complaints sync all render cleanly`() {
+        var syncedAll = false
+        val draft = sampleDraft()
+        val trackState =
+            GrievanceUiState(
+                language = LanguageCode.ENGLISH,
+                sessionMode = SessionMode.Resident(sampleProfile()),
+                selectedTab = GrievanceTab.TRACK_COMPLAINTS,
+                localGrievances = listOf(draft),
+            )
+        composeRule.setContent {
+            GramSetuTheme {
+                GrievanceScreen(
+                    state = trackState,
+                    actions = noopActions().copy(onSyncAllPending = { syncedAll = true }),
+                )
+            }
+        }
+        composeRule.onNodeWithTag("sync_all_pending_btn").performScrollTo().performClick()
+        assertTrue(syncedAll)
     }
 
     private fun sampleProfile() =

@@ -69,12 +69,19 @@ class SyncBadgesAndFreshnessUiTest {
         composeRule.onNodeWithTag("sync_overview_card").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("freshness_label").assertIsDisplayed()
         composeRule.onNodeWithText("Updated: 3 min ago").assertIsDisplayed()
-        composeRule.onNodeWithText("Saved notices: 1").assertIsDisplayed()
-        composeRule.onNodeWithText("Waiting to send: 1").assertIsDisplayed()
-        composeRule.onNodeWithText("Waiting for network").assertIsDisplayed()
-        composeRule.onNodeWithText("Received by Panchayat").assertIsDisplayed()
+        composeRule.onNodeWithTag("sync_expand_btn").performClick()
+        composeRule.onNodeWithText("Saved notices: 1").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("pending_outbox_label").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Waiting for network").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Received by Panchayat").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("refresh_sync_btn").performClick()
         assertTrue(refreshTapped)
+        composeRule.onNodeWithTag("home_tile_report_problem").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("home_tile_my_complaints").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("home_tile_notices").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("home_tile_ask_sahayak").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("home_profile_btn").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_lang_btn").assertIsDisplayed()
     }
 
     @Test
@@ -101,7 +108,8 @@ class SyncBadgesAndFreshnessUiTest {
         }
 
         composeRule.onNodeWithTag("sync_overview_card").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Saved notices: 1").assertIsDisplayed()
+        composeRule.onNodeWithTag("sync_expand_btn").performClick()
+        composeRule.onNodeWithText("Saved notices: 1").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("pending_outbox_label").assertDoesNotExist()
         composeRule.onNodeWithTag("sync_signin_btn").assertDoesNotExist()
     }

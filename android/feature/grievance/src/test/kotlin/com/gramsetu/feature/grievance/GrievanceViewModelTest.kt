@@ -107,8 +107,13 @@ class GrievanceViewModelTest {
             assertEquals(80.95, savedInput.longitude)
             assertEquals(1, scheduler.scheduleCalls)
             assertFalse(vm.uiState.value.showReadBackConfirm)
-            assertEquals(GrievanceTab.TRACK_COMPLAINTS, vm.uiState.value.selectedTab)
+            assertTrue(vm.uiState.value.showSubmissionSuccess)
+            assertEquals(GrievanceTab.FILE_COMPLAINT, vm.uiState.value.selectedTab)
             assertNotNull(vm.uiState.value.lastSavedDraft)
+            vm.trackLatestDraft("GS-2026-0001")
+            advanceUntilIdle()
+            assertFalse(vm.uiState.value.showSubmissionSuccess)
+            assertEquals(GrievanceTab.TRACK_COMPLAINTS, vm.uiState.value.selectedTab)
             collectJob.cancel()
         }
 

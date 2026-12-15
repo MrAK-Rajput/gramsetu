@@ -37,6 +37,7 @@ object UiFormatters {
             "gram_sevak" to R.string.label_role_gram_sevak,
             "secretary" to R.string.label_role_secretary,
             "pradhan" to R.string.label_role_pradhan,
+            "sarpanch" to R.string.label_role_pradhan,
             "health_centre" to R.string.label_role_health_centre,
             "school" to R.string.label_role_school,
             "panchayat_bhawan" to R.string.label_role_panchayat_bhawan,
@@ -100,6 +101,25 @@ object UiFormatters {
         language: LanguageCode,
     ): String = formatInstant(Instant.ofEpochMilli(epochMs), language)
 
+    fun localizedOutboxError(
+        context: Context,
+        rawError: String?,
+    ): String? {
+        val cleaned = rawError?.trim().orEmpty()
+        return when {
+            cleaned.isEmpty() -> null
+            cleaned == "OUTBOX_AUTH_REQUIRED" -> context.getString(R.string.error_outbox_auth_required)
+            else -> cleaned
+        }
+    }
+
+    fun formatDurationMmSs(durationMs: Long): String {
+        val totalSeconds = (durationMs / MILLIS_PER_SECOND).coerceAtLeast(0L)
+        val mins = totalSeconds / SECONDS_PER_MINUTE
+        val secs = totalSeconds % SECONDS_PER_MINUTE
+        return String.format(Locale.US, "%d:%02d", mins, secs)
+    }
+
     private fun formatInstant(
         instant: Instant,
         language: LanguageCode,
@@ -128,4 +148,7 @@ object UiFormatters {
                 }
         }
     }
+
+    private const val MILLIS_PER_SECOND = 1_000L
+    private const val SECONDS_PER_MINUTE = 60L
 }

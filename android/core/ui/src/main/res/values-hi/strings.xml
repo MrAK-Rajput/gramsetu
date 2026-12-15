@@ -47,4 +47,10 @@
     <string name="label_status_completed">पूर्ण</string>
     <string name="label_status_planned">प्रस्तावित</string>
     <string name="label_status_open">सक्रिय</string>
+    <string name="slim_offline_retry">पुनः प्रयास</string>
+    <string name="audio_play_clip">आवाज़ सुनें</string>
+    <string name="audio_stop_clip">रोकें</string>
+    <string name="voice_clip_label">रिकॉर्ड की गई आवाज़</string>
+    <string name="photo_attachment_desc">संलग्न फोटो</string>
+    <string name="error_outbox_auth_required">सहेजी शिकायतें भेजने के लिए अपने पिन से साइन इन करें।</string>
 </resources>

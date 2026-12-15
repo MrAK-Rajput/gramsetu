@@ -47,4 +47,10 @@
     <string name="label_status_completed">Completed</string>
     <string name="label_status_planned">Planned</string>
     <string name="label_status_open">Open</string>
+    <string name="slim_offline_retry">Retry</string>
+    <string name="audio_play_clip">Play voice note</string>
+    <string name="audio_stop_clip">Stop voice note</string>
+    <string name="voice_clip_label">Voice recording</string>
+    <string name="photo_attachment_desc">Attached photo</string>
+    <string name="error_outbox_auth_required">Sign in with your PIN to upload saved complaints.</string>
 </resources>

@@ -86,4 +86,11 @@
     <string name="sync_signin_button">Sign In to Sync</string>
     <string name="sync_signin_dialog_title">Verify PIN to Sync</string>
     <string name="sync_signin_dialog_body">Enter your profile PIN to connect with the Panchayat server and upload your saved items.</string>
+    <string name="home_tile_report_problem">Report a problem</string>
+    <string name="home_tile_my_complaints">My complaints</string>
+    <string name="home_tile_notices">Notices</string>
+    <string name="home_tile_ask_sahayak">Ask Sahayak</string>
+    <string name="home_guest_chip">Guest</string>
+    <string name="home_sync_details_expand">Show details</string>
+    <string name="home_sync_details_collapse">Hide details</string>
 </resources>

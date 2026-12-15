@@ -101,6 +101,7 @@ class PanchayatHubScreenTest {
 
         composeRule.onNodeWithTag("hub_tab_directory_works").performClick()
         composeRule.onNodeWithText("Dr. Asha Verma").assertIsDisplayed()
+        composeRule.onNodeWithTag("call_contact_d-1").assertIsDisplayed()
         composeRule.onNodeWithText("Ward 1 Drain Desilting").performScrollTo().assertIsDisplayed()
 
         composeRule.onNodeWithTag("hub_tab_portals_charter").performClick()

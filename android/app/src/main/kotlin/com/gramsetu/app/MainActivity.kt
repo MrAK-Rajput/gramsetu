@@ -4,7 +4,9 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
@@ -16,11 +18,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -34,12 +34,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -66,12 +68,15 @@ import com.gramsetu.feature.onboarding.OnboardingShellRoute
 import com.gramsetu.feature.onboarding.OnboardingSyncOverview
 import com.gramsetu.feature.onboarding.ProfileSwitcherRoute
 import dagger.hilt.android.AndroidEntryPoint
+import android.graphics.Color as AndroidColor
+import com.gramsetu.core.ui.R as CoreUiR
 import com.gramsetu.feature.onboarding.R as OnboardingR
 
 private data class BottomTabSpec(
     val route: String,
     val labelRes: Int,
-    val icon: ImageVector,
+    val vectorIcon: ImageVector? = null,
+    val drawableIconRes: Int? = null,
 )
 
 @AndroidEntryPoint
@@ -79,6 +84,9 @@ class MainActivity : AppCompatActivity() {
     private val mainViewModel: MainViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
+        )
         super.onCreate(savedInstanceState)
         setContent {
             val appState by mainViewModel.uiState.collectAsStateWithLifecycle()
@@ -148,12 +156,8 @@ class MainActivity : AppCompatActivity() {
                         currentRoute = currentRoute,
                         showFieldTab = showFieldTab,
                         onSelectRoute = { target ->
-                            navController.navigate(target) {
-                                popUpTo(navController.graph.findStartDestination().id) {
-                                    saveState = true
-                                }
-                                launchSingleTop = true
-                                restoreState = true
+                            if (target != currentRoute) {
+                                navigateTopLevelTab(navController, target)
                             }
                         },
                     )
@@ -178,21 +182,34 @@ class MainActivity : AppCompatActivity() {
     ) {
         val tabs =
             buildList {
-                add(BottomTabSpec("welcome", OnboardingR.string.nav_home, Icons.Filled.Home))
-                add(BottomTabSpec("hub", OnboardingR.string.nav_hub, Icons.AutoMirrored.Filled.List))
-                add(BottomTabSpec("grievance", OnboardingR.string.nav_grievance, Icons.Filled.Edit))
-                add(BottomTabSpec("assistant", OnboardingR.string.nav_assistant, Icons.Filled.Info))
+                add(BottomTabSpec("welcome", OnboardingR.string.nav_home, vectorIcon = Icons.Filled.Home))
+                add(BottomTabSpec("hub", OnboardingR.string.nav_hub, drawableIconRes = CoreUiR.drawable.ic_campaign))
+                add(BottomTabSpec("grievance", OnboardingR.string.nav_grievance, vectorIcon = Icons.Filled.Edit))
+                add(
+                    BottomTabSpec(
+                        "assistant",
+                        OnboardingR.string.nav_assistant,
+                        drawableIconRes = CoreUiR.drawable.ic_sahayak_chat,
+                    ),
+                )
                 if (showFieldTab) {
-                    add(BottomTabSpec("field", OnboardingR.string.nav_field, Icons.Filled.Build))
+                    add(BottomTabSpec("field", OnboardingR.string.nav_field, vectorIcon = Icons.Filled.Build))
                 }
             }
         NavigationBar {
             tabs.forEach { tab ->
+                val label = stringResource(id = tab.labelRes)
                 NavigationBarItem(
                     selected = currentRoute == tab.route,
                     onClick = { onSelectRoute(tab.route) },
-                    icon = { Icon(imageVector = tab.icon, contentDescription = stringResource(id = tab.labelRes)) },
-                    label = { Text(text = stringResource(id = tab.labelRes)) },
+                    icon = {
+                        when {
+                            tab.vectorIcon != null -> Icon(imageVector = tab.vectorIcon, contentDescription = label)
+                            tab.drawableIconRes != null ->
+                                Icon(painter = painterResource(id = tab.drawableIconRes), contentDescription = label)
+                        }
+                    },
+                    label = { Text(text = label) },
                 )
             }
         }
@@ -215,6 +232,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        var openTrackTabNonce by remember { mutableIntStateOf(0) }
         NavHost(
             navController = navController,
             startDestination = startDestination,
@@ -246,6 +264,10 @@ class MainActivity : AppCompatActivity() {
                     ready = ready,
                     navController = navController,
                     onNavigateToProfileSwitcher = navigateToProfileSwitcher,
+                    onOpenMyComplaints = {
+                        openTrackTabNonce += 1
+                        navigateTopLevelTab(navController, "grievance")
+                    },
                 )
             }
             composable("hub") {
@@ -253,6 +275,7 @@ class MainActivity : AppCompatActivity() {
                     onBack = { navController.popBackStack() },
                     onSessionEnded = navigateToProfileSwitcher,
                     onOpenPortalUrl = { url -> openExternalPortal(url) },
+                    showBackButton = false,
                 )
             }
             composable("grievance") {
@@ -260,18 +283,31 @@ class MainActivity : AppCompatActivity() {
                     onBack = { navController.popBackStack() },
                     onSwitchProfile = navigateToProfileSwitcher,
                     onSessionEnded = navigateToProfileSwitcher,
+                    openTrackTabNonce = openTrackTabNonce,
                 )
             }
             composable("assistant") {
                 AssistantRoute(
                     onBack = { navController.popBackStack() },
                     onSessionEnded = navigateToProfileSwitcher,
-                    onOpenGrievance = { navController.navigate("grievance") { launchSingleTop = true } },
+                    onOpenGrievance = { navigateTopLevelTab(navController, "grievance") },
+                    showBackButton = false,
                 )
             }
             composable("field") {
-                FieldRoute(onBack = { navController.popBackStack() })
+                FieldRoute(onBack = { navController.popBackStack() }, showBackButton = false)
             }
+        }
+    }
+
+    private fun navigateTopLevelTab(
+        navController: NavHostController,
+        route: String,
+    ) {
+        navController.navigate(route) {
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
         }
     }
 
@@ -280,6 +316,7 @@ class MainActivity : AppCompatActivity() {
         ready: AppAuthSessionState.Ready,
         navController: NavHostController,
         onNavigateToProfileSwitcher: () -> Unit,
+        onOpenMyComplaints: () -> Unit,
     ) {
         var showLinkPinDialog by remember { mutableStateOf(false) }
 
@@ -302,9 +339,10 @@ class MainActivity : AppCompatActivity() {
                     onChangeLanguage = { navController.navigate("language_onboarding") { launchSingleTop = true } },
                     onSwitchProfile = onNavigateToProfileSwitcher,
                     onEndAssistedOrGuest = onNavigateToProfileSwitcher,
-                    onContinue = { navController.navigate("hub") { launchSingleTop = true } },
-                    onOpenGrievance = { navController.navigate("grievance") { launchSingleTop = true } },
-                    onOpenAssistant = { navController.navigate("assistant") { launchSingleTop = true } },
+                    onContinue = { navigateTopLevelTab(navController, "hub") },
+                    onOpenGrievance = { navigateTopLevelTab(navController, "grievance") },
+                    onOpenMyComplaints = onOpenMyComplaints,
+                    onOpenAssistant = { navigateTopLevelTab(navController, "assistant") },
                     onOpenFieldMode = { navController.navigate("field") { launchSingleTop = true } },
                     onRefreshSync = { mainViewModel.refreshSync() },
                     onRequestServerSignIn = {

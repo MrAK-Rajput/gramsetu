@@ -7,6 +7,7 @@ import com.gramsetu.core.domain.audio.AudioPromptPlayer
 import com.gramsetu.core.domain.grievance.DuplicateCheckInput
 import com.gramsetu.core.domain.model.LanguageCode
 import com.gramsetu.core.domain.model.SessionMode
+import com.gramsetu.core.domain.model.SyncStatus
 import com.gramsetu.core.domain.repository.GrievanceTrackingRepository
 import com.gramsetu.core.domain.repository.OnboardingRepository
 import com.gramsetu.core.domain.repository.OutboxRepository
@@ -15,7 +16,9 @@ import com.gramsetu.core.domain.repository.ProfileRepository
 import com.gramsetu.core.domain.repository.ServerLinkResult
 import com.gramsetu.core.domain.repository.SessionRepository
 import com.gramsetu.core.domain.sync.GrievanceDraft
+import com.gramsetu.core.ui.capture.DeviceCaptureHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,11 +30,13 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
+@Suppress("LargeClass", "TooManyFunctions")
 class GrievanceViewModel
     @Inject
     @Suppress("LongParameterList")
@@ -165,6 +170,8 @@ class GrievanceViewModel
                     gpsPermanentlyDenied = f.gpsPermanentlyDenied,
                     locationLabel = f.locationLabel,
                     showReadBackConfirm = f.showReadBackConfirm,
+                    currentStep = f.currentStep,
+                    showSubmissionSuccess = f.showSubmissionSuccess,
                     lastSavedDraft = f.lastSavedDraft,
                     localGrievances = drafts,
                     trackingIdQuery = f.trackingIdQuery,
@@ -186,10 +193,76 @@ class GrievanceViewModel
 
         fun selectTab(tab: GrievanceTab) =
             updateFormAndSaveState {
-                it.copy(selectedTab = tab, lastSavedDraft = null, statusFeedbackBanner = null, errorMessage = null)
+                it.copy(
+                    selectedTab = tab,
+                    lastSavedDraft = null,
+                    showSubmissionSuccess = false,
+                    statusFeedbackBanner = null,
+                    errorMessage = null,
+                )
             }
 
-        fun dismissSavedBanner() = updateFormAndSaveState { it.copy(lastSavedDraft = null) }
+        fun dismissSavedBanner() =
+            updateFormAndSaveState {
+                it.copy(lastSavedDraft = null, showSubmissionSuccess = false)
+            }
+
+        fun selectStep(step: GrievanceStep) =
+            updateFormAndPersistDraft {
+                it.copy(
+                    currentStep = step,
+                    showReadBackConfirm = step == GrievanceStep.REVIEW,
+                    showSubmissionSuccess = false,
+                    errorMessage = null,
+                )
+            }
+
+        fun nextStep() {
+            val current = uiState.value
+            val next = GrievanceDraftHelper.resolveStepOnNext(current)
+            when {
+                next != null -> selectStep(next)
+                current.currentStep == GrievanceStep.PHOTO_LOCATION -> requestReadBack()
+                current.currentStep == GrievanceStep.REVIEW -> confirmAndSaveOffline()
+            }
+        }
+
+        fun previousStep() = selectStep(GrievanceDraftHelper.previousStepOf(form.value.currentStep))
+
+        fun doneAfterSubmit() {
+            updateFormAndPersistDraft {
+                it.copy(
+                    currentStep = GrievanceStep.CATEGORY,
+                    showSubmissionSuccess = false,
+                    lastSavedDraft = null,
+                )
+            }
+        }
+
+        fun trackLatestDraft(trackingOrLocalId: String) {
+            updateFormAndSaveState {
+                it.copy(
+                    selectedTab = GrievanceTab.TRACK_COMPLAINTS,
+                    showSubmissionSuccess = false,
+                    trackingIdQuery = trackingOrLocalId,
+                )
+            }
+            if (trackingOrLocalId.startsWith("GS-")) {
+                lookupTrackingId(trackingOrLocalId)
+            }
+        }
+
+        fun syncAllPending() {
+            viewModelScope.launch {
+                val retryable =
+                    uiState.value.localGrievances.filter {
+                        it.syncStatus == SyncStatus.FAILED_RETRY ||
+                            it.syncStatus == SyncStatus.FAILED_PERMANENT
+                    }
+                retryable.forEach { outboxRepository.retryItem(it.clientUuid) }
+                outboxScheduler.scheduleImmediateOrWhenOnline()
+            }
+        }
 
         fun selectCategory(category: String) =
             updateFormAndPersistDraft { it.copy(category = category, duplicateCheckState = DuplicateCheckUiState.Idle) }
@@ -204,10 +277,28 @@ class GrievanceViewModel
         fun completeCameraCapture() {
             val pendingPath = GrievanceDraftHelper.takePendingCapturePath(savedStateHandle) ?: return
             val file = File(pendingPath)
-            if (file.exists() && file.length() > 0L) {
-                attachMediaPath(file.absolutePath)
-            } else {
+            if (!file.exists() || file.length() == 0L) {
                 runCatching { file.delete() }
+                return
+            }
+            val originalPath = file.absolutePath
+            attachMediaPath(originalPath)
+            if (file.length() >= MIN_IMAGE_COMPRESS_BYTES) {
+                viewModelScope.launch {
+                    val cleanPath =
+                        withContext(Dispatchers.IO) {
+                            DeviceCaptureHelper.compressCapturedImageInPlace(originalPath)
+                        }
+                    if (cleanPath != originalPath) {
+                        updateFormAndPersistDraft { current ->
+                            val updated =
+                                current.attachedMediaPaths.map { path ->
+                                    if (path == originalPath) cleanPath else path
+                                }
+                            current.copy(attachedMediaPaths = updated)
+                        }
+                    }
+                }
             }
         }
 
@@ -391,7 +482,10 @@ class GrievanceViewModel
 
         fun requestReadBack() {
             val current = uiState.value
-            if (current.description.trim().length < 3) return
+            val hasTextOrAudio =
+                current.description.trim().length >= 3 ||
+                    current.attachedMediaPaths.any { DeviceCaptureHelper.isAudioPath(it) }
+            if (!hasTextOrAudio) return
             val (_, coordError) =
                 if (current.includeLocation) {
                     GrievanceDraftHelper.validateOptionalCoordinates(
@@ -407,7 +501,14 @@ class GrievanceViewModel
                 updateFormAndSaveState { it.copy(gpsErrorMessage = coordError, errorMessage = coordError) }
                 return
             }
-            updateFormAndSaveState { it.copy(showReadBackConfirm = true, errorMessage = null, gpsErrorMessage = null) }
+            updateFormAndPersistDraft {
+                it.copy(
+                    currentStep = GrievanceStep.REVIEW,
+                    showReadBackConfirm = true,
+                    errorMessage = null,
+                    gpsErrorMessage = null,
+                )
+            }
             speakReadBack()
         }
 
@@ -425,7 +526,9 @@ class GrievanceViewModel
 
         fun dismissReadBack() {
             audioPromptPlayer.stop()
-            updateFormAndSaveState { it.copy(showReadBackConfirm = false) }
+            updateFormAndPersistDraft {
+                it.copy(showReadBackConfirm = false, currentStep = GrievanceStep.PHOTO_LOCATION)
+            }
         }
 
         fun confirmAndSaveOffline() {
@@ -638,5 +741,6 @@ class GrievanceViewModel
         private companion object {
             const val DEFAULT_TENANT_ID = "0193a8f0-0000-7000-8000-000000000001"
             const val MAX_ATTACHMENTS = 5
+            const val MIN_IMAGE_COMPRESS_BYTES = 128L
         }
     }

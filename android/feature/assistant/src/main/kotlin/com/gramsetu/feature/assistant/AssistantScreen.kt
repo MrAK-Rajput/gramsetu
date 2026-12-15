@@ -64,6 +64,7 @@ fun AssistantRoute(
     onBack: () -> Unit,
     onSessionEnded: () -> Unit,
     onOpenGrievance: () -> Unit,
+    showBackButton: Boolean = true,
     viewModel: AssistantViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -84,6 +85,7 @@ fun AssistantRoute(
                 onOpenGrievance = onOpenGrievance,
                 onSetVoiceStatus = viewModel::setVoiceStatusNote,
             ),
+        showBackButton = showBackButton,
     )
 }
 
@@ -92,6 +94,7 @@ fun AssistantScreen(
     state: AssistantUiState,
     actions: AssistantActions,
     modifier: Modifier = Modifier,
+    showBackButton: Boolean = true,
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val emptyAudioMsg = stringResource(id = R.string.assistant_recording_empty)
@@ -137,7 +140,7 @@ fun AssistantScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(16.dp),
         ) {
-            AssistantHeaderRow(actions = guardedActions)
+            AssistantHeaderRow(actions = guardedActions, showBackButton = showBackButton)
             HardwareTierBadge(state = state)
             Spacer(modifier = Modifier.height(10.dp))
             AssistantQueryControls(
@@ -154,20 +157,25 @@ fun AssistantScreen(
 }
 
 @Composable
-private fun AssistantHeaderRow(actions: AssistantActions) {
+private fun AssistantHeaderRow(
+    actions: AssistantActions,
+    showBackButton: Boolean,
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(
-            onClick = actions.onBack,
-            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(id = R.string.assistant_back),
-            )
+        if (showBackButton) {
+            IconButton(
+                onClick = actions.onBack,
+                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(id = R.string.assistant_back),
+                )
+            }
         }
         Text(
             text = stringResource(id = R.string.assistant_title),

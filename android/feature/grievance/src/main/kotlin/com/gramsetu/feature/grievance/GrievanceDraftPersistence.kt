@@ -9,11 +9,14 @@ import com.gramsetu.core.domain.model.SessionMode
 import com.gramsetu.core.domain.model.TenantBoundingBox
 import com.gramsetu.core.domain.repository.CreateGrievanceOfflineInput
 import com.gramsetu.core.domain.sync.GrievanceDraft
+import com.gramsetu.core.ui.capture.DeviceCaptureHelper
 import java.io.File
 import java.time.Instant
 
 internal data class GrievanceDraftForm(
     val selectedTab: GrievanceTab = GrievanceTab.FILE_COMPLAINT,
+    val currentStep: GrievanceStep = GrievanceStep.CATEGORY,
+    val showSubmissionSuccess: Boolean = false,
     val category: String = "water",
     val channel: String = "app",
     val description: String = "",
@@ -49,6 +52,7 @@ internal data class GrievanceActorTriple(
 
 internal object GrievanceDraftHelper {
     private const val KEY_SELECTED_TAB = "draft_tab"
+    private const val KEY_CURRENT_STEP = "draft_step"
     private const val KEY_CATEGORY = "draft_category"
     private const val KEY_CHANNEL = "draft_channel"
     private const val KEY_DESCRIPTION = "draft_description"
@@ -66,9 +70,13 @@ internal object GrievanceDraftHelper {
         val tab =
             tabName?.let { runCatching { GrievanceTab.valueOf(it) }.getOrNull() }
                 ?: GrievanceTab.FILE_COMPLAINT
+        val step =
+            handle.get<String>(KEY_CURRENT_STEP)?.let { runCatching { GrievanceStep.valueOf(it) }.getOrNull() }
+                ?: GrievanceStep.CATEGORY
         val media = handle.get<ArrayList<String>>(KEY_MEDIA_PATHS)?.toList().orEmpty()
         return GrievanceDraftForm(
             selectedTab = tab,
+            currentStep = step,
             category = handle.get<String>(KEY_CATEGORY) ?: "water",
             channel = handle.get<String>(KEY_CHANNEL) ?: "app",
             description = handle.get<String>(KEY_DESCRIPTION) ?: "",
@@ -87,6 +95,7 @@ internal object GrievanceDraftHelper {
         state: GrievanceDraftForm,
     ) {
         handle[KEY_SELECTED_TAB] = state.selectedTab.name
+        handle[KEY_CURRENT_STEP] = state.currentStep.name
         handle[KEY_CATEGORY] = state.category
         handle[KEY_CHANNEL] = state.channel
         handle[KEY_DESCRIPTION] = state.description
@@ -234,15 +243,24 @@ internal object GrievanceDraftHelper {
         actors: GrievanceActorTriple,
         current: GrievanceUiState,
         coords: Pair<Double?, Double?>,
-    ): CreateGrievanceOfflineInput =
-        CreateGrievanceOfflineInput(
+    ): CreateGrievanceOfflineInput {
+        val rawDesc = current.description.trim()
+        val effectiveDesc =
+            if (rawDesc.length >= 3) {
+                rawDesc
+            } else if (current.attachedMediaPaths.isNotEmpty()) {
+                if (current.language == LanguageCode.HINDI) "आवाज़ संदेश संलग्न है" else "Voice note attached"
+            } else {
+                rawDesc
+            }
+        return CreateGrievanceOfflineInput(
             tenantId = actors.tenantId,
             reporterId = actors.reporterId,
             operatorId = actors.operatorId,
             consentLogId = actors.consentLogId,
             channel = current.channel,
             category = current.category,
-            description = current.description.trim(),
+            description = effectiveDesc,
             localMediaPaths = current.attachedMediaPaths,
             latitude = coords.first,
             longitude = coords.second,
@@ -250,6 +268,7 @@ internal object GrievanceDraftHelper {
                 current.locationLabel.trim()
                     .takeIf { current.includeLocation && it.isNotEmpty() },
         )
+    }
 
     fun buildOfflineInputFromForm(
         actors: GrievanceActorTriple,
@@ -273,11 +292,34 @@ internal object GrievanceDraftHelper {
         )
     }
 
+    fun previousStepOf(step: GrievanceStep): GrievanceStep =
+        when (step) {
+            GrievanceStep.CATEGORY -> GrievanceStep.CATEGORY
+            GrievanceStep.DESCRIBE -> GrievanceStep.CATEGORY
+            GrievanceStep.PHOTO_LOCATION -> GrievanceStep.DESCRIBE
+            GrievanceStep.REVIEW -> GrievanceStep.PHOTO_LOCATION
+        }
+
+    fun resolveStepOnNext(current: GrievanceUiState): GrievanceStep? =
+        when (current.currentStep) {
+            GrievanceStep.CATEGORY -> GrievanceStep.DESCRIBE
+            GrievanceStep.DESCRIBE -> {
+                val hasTextOrAudio =
+                    current.description.trim().length >= 3 ||
+                        current.attachedMediaPaths.any { DeviceCaptureHelper.isAudioPath(it) }
+                if (hasTextOrAudio) GrievanceStep.PHOTO_LOCATION else null
+            }
+            GrievanceStep.PHOTO_LOCATION, GrievanceStep.REVIEW -> null
+        }
+
     fun resetAfterSubmit(
         current: GrievanceDraftForm,
         saved: GrievanceDraft,
     ): GrievanceDraftForm =
         current.copy(
+            selectedTab = GrievanceTab.FILE_COMPLAINT,
+            currentStep = GrievanceStep.CATEGORY,
+            showSubmissionSuccess = true,
             category = "water",
             channel = "app",
             description = "",
@@ -291,7 +333,6 @@ internal object GrievanceDraftHelper {
             locationLabel = "",
             showReadBackConfirm = false,
             lastSavedDraft = saved,
-            selectedTab = GrievanceTab.TRACK_COMPLAINTS,
             duplicateWarnings = emptyList(),
             duplicateCheckState = DuplicateCheckUiState.Idle,
             isSaving = false,
@@ -304,10 +345,14 @@ internal object GrievanceDraftHelper {
         language: LanguageCode,
     ): String {
         val localizedCategory = localizedCategory(category, language)
+        val descText =
+            description.trim().ifEmpty {
+                if (language == LanguageCode.HINDI) "आवाज़ संदेश संलग्न है" else "Voice note attached"
+            }
         return if (language == LanguageCode.HINDI) {
-            "श्रेणी: $localizedCategory। विवरण: ${description.trim()}। संलग्न फ़ाइलें: $mediaCount।"
+            "श्रेणी: $localizedCategory। विवरण: $descText। संलग्न फ़ाइलें: $mediaCount।"
         } else {
-            "Category: $localizedCategory. Complaint: ${description.trim()}. Attachments: $mediaCount."
+            "Category: $localizedCategory. Complaint: $descText. Attachments: $mediaCount."
         }
     }
 

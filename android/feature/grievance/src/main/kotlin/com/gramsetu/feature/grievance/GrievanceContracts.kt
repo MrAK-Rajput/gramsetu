@@ -12,6 +12,13 @@ enum class GrievanceTab {
     TRACK_COMPLAINTS,
 }
 
+enum class GrievanceStep {
+    CATEGORY,
+    DESCRIBE,
+    PHOTO_LOCATION,
+    REVIEW,
+}
+
 sealed interface DuplicateCheckUiState {
     data object Idle : DuplicateCheckUiState
 
@@ -44,6 +51,8 @@ data class GrievanceUiState(
     val gpsPermanentlyDenied: Boolean = false,
     val locationLabel: String = "",
     val showReadBackConfirm: Boolean = false,
+    val currentStep: GrievanceStep = GrievanceStep.CATEGORY,
+    val showSubmissionSuccess: Boolean = false,
     val lastSavedDraft: GrievanceDraft? = null,
     val localGrievances: List<GrievanceDraft> = emptyList(),
     val trackingIdQuery: String = "",
@@ -96,4 +105,10 @@ data class GrievanceActions(
     val onApplyGpsFix: (Double, Double, Float) -> Unit = { _, _, _ -> },
     val onGpsCaptureError: (String, Boolean) -> Unit = { _, _ -> },
     val onClearGpsFix: () -> Unit = {},
+    val onSelectStep: (GrievanceStep) -> Unit = {},
+    val onNextStep: () -> Unit = {},
+    val onPreviousStep: () -> Unit = {},
+    val onSyncAllPending: () -> Unit = {},
+    val onTrackLatestDraft: (String) -> Unit = {},
+    val onDoneAfterSubmit: () -> Unit = {},
 )

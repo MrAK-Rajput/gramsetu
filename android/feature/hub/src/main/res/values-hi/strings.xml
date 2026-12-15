@@ -5,9 +5,9 @@
     <string name="hub_refreshing">सिंक हो रहा है…</string>
     <string name="hub_guest_readonly">अतिथि मोड (%1$s) — केवल पठन</string>
     <string name="hub_tab_notices">सूचनाएँ</string>
-    <string name="hub_tab_weather_mandi">मौसम और मंडी</string>
-    <string name="hub_tab_directory_works">संपर्क और कार्य</string>
-    <string name="hub_tab_portals_charter">पोर्टल और चार्टर</string>
+    <string name="hub_tab_weather_mandi">मौसम</string>
+    <string name="hub_tab_directory_works">संपर्क</string>
+    <string name="hub_tab_portals_charter">सेवाएँ</string>
     <string name="hub_cat_all">सभी</string>
     <string name="hub_cat_water">जल</string>
     <string name="hub_cat_sanitation">स्वच्छता</string>
@@ -38,4 +38,9 @@
     <string name="hub_empty_charter">अभी कोई नागरिक चार्टर सेवा सहेजी नहीं गई है।</string>
     <string name="hub_feed_stale">जानकारी पुरानी हो सकती है — लाइव सेवा अनुपलब्ध</string>
     <string name="hub_feed_updated">अंतिम अपडेट: %1$s</string>
+    <string name="hub_listen_notice">सुनें: %1$s</string>
+    <string name="hub_stop_notice">रोकें: %1$s</string>
+    <string name="hub_call_contact">कॉल करें %1$s</string>
+    <string name="hub_feed_age_fresh">ताज़ा</string>
+    <string name="hub_feed_age_stale">पुरानी जानकारी</string>
 </resources>

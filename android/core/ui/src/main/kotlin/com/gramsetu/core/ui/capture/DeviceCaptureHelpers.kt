@@ -7,10 +7,13 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.location.Location
 import android.location.LocationManager
 import android.media.AudioFormat
 import android.media.AudioRecord
+import android.media.MediaMetadataRetriever
 import android.media.MediaRecorder
 import android.net.Uri
 import android.os.Build
@@ -23,10 +26,12 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.location.LocationManagerCompat
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -67,6 +72,9 @@ enum class MicStopReason {
 object DeviceCaptureHelper {
     private const val RECENT_FIX_MAX_AGE_MS = 300_000L
     private const val DEFAULT_GPS_TIMEOUT_MS = 10_000L
+    private const val MAX_IMAGE_DIMENSION_PX = 1_280
+    private const val JPEG_QUALITY = 80
+    private const val THUMBNAIL_MAX_PX = 256
 
     fun createCameraCaptureTarget(
         context: Context,
@@ -90,12 +98,132 @@ object DeviceCaptureHelper {
                 ?: if (mime?.startsWith("audio/") == true) "aac" else "jpg"
         val dir = File(context.cacheDir, "captures").apply { mkdirs() }
         val target = File(dir, "${fallbackPrefix}_${System.currentTimeMillis()}.$ext")
-        return runCatching {
-            resolver.openInputStream(uri)?.use { input ->
-                FileOutputStream(target).use { output -> input.copyTo(output) }
+        val copied =
+            runCatching {
+                resolver.openInputStream(uri)?.use { input ->
+                    FileOutputStream(target).use { output -> input.copyTo(output) }
+                }
+                target.exists() && target.length() > 0L
+            }.getOrDefault(false)
+        val resultPath =
+            if (!copied) {
+                null
+            } else if (mime?.startsWith("image/") == true || isImagePath(target.absolutePath)) {
+                compressCapturedImageInPlace(target.absolutePath)
+            } else {
+                target.absolutePath
             }
-            if (target.exists() && target.length() > 0L) target.absolutePath else null
-        }.getOrNull()
+        return resultPath
+    }
+
+    fun compressCapturedImageInPlace(filePath: String): String {
+        val source = File(filePath)
+        val compressedFile = File(source.parentFile, "${source.nameWithoutExtension}_clean.jpg")
+        val ok = compressImageToCleanJpeg(source.absolutePath, compressedFile)
+        val resultPath =
+            if (ok && compressedFile.exists() && compressedFile.length() > 0L) {
+                runCatching { source.delete() }
+                compressedFile.absolutePath
+            } else {
+                runCatching { compressedFile.delete() }
+                filePath
+            }
+        return resultPath
+    }
+
+    fun compressImageToCleanJpeg(
+        sourcePath: String,
+        targetFile: File,
+        maxDimensionPx: Int = MAX_IMAGE_DIMENSION_PX,
+        quality: Int = JPEG_QUALITY,
+    ): Boolean {
+        val bitmap = decodeSampledBitmap(sourcePath, maxDimensionPx) ?: return false
+        return try {
+            FileOutputStream(targetFile).use { out ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)
+            }
+            true
+        } catch (_: Throwable) {
+            false
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    fun decodeSampledBitmap(
+        filePath: String,
+        maxDimensionPx: Int = THUMBNAIL_MAX_PX,
+    ): Bitmap? {
+        val decoded =
+            runCatching {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(filePath, bounds)
+                if (bounds.outWidth > 0 && bounds.outHeight > 0) {
+                    val sampleSize = computeInSampleSize(bounds.outWidth, bounds.outHeight, maxDimensionPx)
+                    val opts =
+                        BitmapFactory.Options().apply {
+                            inSampleSize = sampleSize
+                            inPreferredConfig = Bitmap.Config.RGB_565
+                        }
+                    BitmapFactory.decodeFile(filePath, opts)
+                } else {
+                    null
+                }
+            }.getOrNull()
+        return decoded?.let { scaleDownIfNeeded(it, maxDimensionPx) }
+    }
+
+    suspend fun readAudioDurationMs(path: String): Long? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val file = File(path)
+                if (!file.exists() || file.length() == 0L) return@runCatching null
+                val retriever = MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(file.absolutePath)
+                    retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                } finally {
+                    retriever.release()
+                }
+            }.getOrNull()
+        }
+
+    fun isImagePath(path: String): Boolean {
+        val lower = path.lowercase()
+        return lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png") || lower.endsWith(".webp")
+    }
+
+    fun isAudioPath(path: String): Boolean {
+        val lower = path.lowercase()
+        return lower.endsWith(".wav") || lower.endsWith(".aac") || lower.endsWith(".m4a") ||
+            lower.endsWith(".mp3") || lower.endsWith(".ogg") || lower.endsWith(".3gp")
+    }
+
+    private fun computeInSampleSize(
+        width: Int,
+        height: Int,
+        maxDim: Int,
+    ): Int {
+        var inSampleSize = 1
+        val largest = maxOf(width, height)
+        while ((largest / inSampleSize) > maxDim * 2) {
+            inSampleSize *= 2
+        }
+        return inSampleSize
+    }
+
+    private fun scaleDownIfNeeded(
+        bitmap: Bitmap,
+        maxDim: Int,
+    ): Bitmap {
+        val largest = maxOf(bitmap.width, bitmap.height)
+        if (largest <= maxDim) return bitmap
+        val ratio = maxDim.toFloat() / largest.toFloat()
+        val dstW = (bitmap.width * ratio).toInt().coerceAtLeast(1)
+        val dstH = (bitmap.height * ratio).toInt().coerceAtLeast(1)
+        val scaled = Bitmap.createScaledBitmap(bitmap, dstW, dstH, true)
+        if (scaled !== bitmap) bitmap.recycle()
+        return scaled
     }
 
     fun hasPermission(
