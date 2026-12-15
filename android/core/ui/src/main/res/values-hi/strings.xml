@@ -53,4 +53,10 @@
     <string name="voice_clip_label">रिकॉर्ड की गई आवाज़</string>
     <string name="photo_attachment_desc">संलग्न फोटो</string>
     <string name="error_outbox_auth_required">सहेजी शिकायतें भेजने के लिए अपने पिन से साइन इन करें।</string>
+    <string name="action_loading">लोड हो रहा है…</string>
+    <string name="voice_tap_to_speak">बोलने के लिए दबाएँ</string>
+    <string name="voice_listening_now">सुन रहे हैं… रोकने के लिए दबाएँ</string>
+    <string name="voice_processing_now">आवाज़ समझी जा रही है…</string>
+    <string name="step_progress_a11y">चरण %1$d / %2$d: %3$s</string>
+    <string name="navigate_back_desc">वापस</string>
 </resources>

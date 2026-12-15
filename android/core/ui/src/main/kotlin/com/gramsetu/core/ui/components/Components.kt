@@ -15,8 +15,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -44,42 +42,9 @@ import com.gramsetu.core.domain.model.SyncStatus
 import com.gramsetu.core.domain.sync.FreshnessFormatter
 import com.gramsetu.core.domain.sync.FreshnessRelativeTime
 import com.gramsetu.core.ui.R
+import com.gramsetu.core.ui.theme.GramSetuPillShape
+import com.gramsetu.core.ui.theme.GramSetuTheme
 import kotlinx.coroutines.delay
-
-/**
- * Accessible primary button enforcing >= 56dp touch target with icon + label.
- */
-@Composable
-fun LargeActionButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
-    enabled: Boolean = true,
-) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = 56.dp),
-        contentPadding = ButtonDefaults.ContentPadding,
-    ) {
-        if (icon != null) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(24.dp),
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-        }
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-        )
-    }
-}
 
 private data class SyncBadgeVisual(
     val labelRes: Int,
@@ -97,29 +62,35 @@ fun SyncStatusBadge(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val semantic = GramSetuTheme.colors
     val visual =
         when (status) {
             SyncStatus.DRAFT ->
-                SyncBadgeVisual(R.string.sync_status_draft, scheme.surfaceVariant, scheme.onSurface, Icons.Default.Info)
+                SyncBadgeVisual(
+                    R.string.sync_status_draft,
+                    scheme.surfaceContainerHigh,
+                    scheme.onSurface,
+                    Icons.Default.Info,
+                )
             SyncStatus.SAVED_ON_DEVICE ->
                 SyncBadgeVisual(
                     R.string.sync_status_saved_on_device,
-                    scheme.secondaryContainer,
-                    scheme.onSecondaryContainer,
+                    semantic.warningContainer,
+                    semantic.onWarningContainer,
                     Icons.Default.Refresh,
                 )
             SyncStatus.SYNCING ->
                 SyncBadgeVisual(
                     R.string.sync_status_syncing,
-                    scheme.tertiaryContainer,
-                    scheme.onTertiaryContainer,
+                    semantic.infoContainer,
+                    semantic.onInfoContainer,
                     Icons.Default.Refresh,
                 )
             SyncStatus.SERVER_ACKNOWLEDGED ->
                 SyncBadgeVisual(
                     R.string.sync_status_server_acknowledged,
-                    scheme.primaryContainer,
-                    scheme.onPrimaryContainer,
+                    semantic.successContainer,
+                    semantic.onSuccessContainer,
                     Icons.Default.Check,
                 )
             SyncStatus.FAILED_RETRY,
@@ -136,11 +107,11 @@ fun SyncStatusBadge(
 
     Surface(
         color = visual.bgColor,
-        shape = MaterialTheme.shapes.small,
+        shape = GramSetuPillShape,
         modifier = modifier.semantics { contentDescription = label },
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -169,40 +140,42 @@ fun SahayakSessionBanner(
     onEndSession: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val spacing = GramSetuTheme.spacing
     Surface(
-        color = MaterialTheme.colorScheme.secondaryContainer,
+        color = scheme.secondaryContainer,
         modifier = modifier.fillMaxWidth().testTag("sahayak_banner"),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.lg, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(id = R.string.sahayak_banner_title, beneficiaryName),
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    color = scheme.onSecondaryContainer,
                     style = MaterialTheme.typography.labelLarge,
                 )
                 Text(
                     text = stringResource(id = R.string.sahayak_banner_operator, operatorName),
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    color = scheme.onSecondaryContainer,
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
             TextButton(
                 onClick = onEndSession,
-                modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag("end_sahayak_btn"),
+                modifier = Modifier.defaultMinSize(minHeight = spacing.touchTargetMin).testTag("end_sahayak_btn"),
             ) {
                 Icon(
                     imageVector = Icons.Default.Close,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    tint = scheme.onSecondaryContainer,
                     modifier = Modifier.size(18.dp),
                 )
-                Spacer(modifier = Modifier.width(4.dp))
+                Spacer(modifier = Modifier.width(spacing.xs))
                 Text(
                     text = stringResource(id = R.string.sahayak_banner_end),
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    color = scheme.onSecondaryContainer,
                 )
             }
         }
@@ -287,48 +260,51 @@ fun ProblemErrorBanner(
     onRetry: (() -> Unit)? = null,
     onDismiss: (() -> Unit)? = null,
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val spacing = GramSetuTheme.spacing
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = scheme.errorContainer),
         modifier = modifier.fillMaxWidth().testTag("error_banner"),
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(spacing.md),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {
                 Icon(
                     imageVector = Icons.Default.Warning,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                    tint = scheme.onErrorContainer,
                 )
                 Text(
                     text = message,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    color = scheme.onErrorContainer,
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f),
                 )
             }
             if (onRetry != null || onDismiss != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                     if (onRetry != null && retryLabel != null) {
                         TextButton(
                             onClick = onRetry,
-                            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                            modifier = Modifier.defaultMinSize(minHeight = spacing.touchTargetMin),
                         ) {
-                            Text(text = retryLabel, color = MaterialTheme.colorScheme.onErrorContainer)
+                            Text(text = retryLabel, color = scheme.onErrorContainer)
                         }
                     }
                     if (onDismiss != null) {
                         TextButton(
                             onClick = onDismiss,
-                            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                            modifier = Modifier.defaultMinSize(minHeight = spacing.touchTargetMin),
                         ) {
                             Text(
                                 text = stringResource(id = android.R.string.ok),
-                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                color = scheme.onErrorContainer,
                             )
                         }
                     }
@@ -348,47 +324,52 @@ fun SlimOfflineStrip(
     onRetry: (() -> Unit)? = null,
     onDismiss: (() -> Unit)? = null,
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val spacing = GramSetuTheme.spacing
     Surface(
-        color = MaterialTheme.colorScheme.secondaryContainer,
+        color = scheme.secondaryContainer,
         shape = MaterialTheme.shapes.small,
         modifier = modifier.fillMaxWidth().testTag("slim_offline_strip"),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.md, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
             Icon(
                 painter = painterResource(id = R.drawable.ic_cloud_off),
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                tint = scheme.onSecondaryContainer,
                 modifier = Modifier.size(18.dp),
             )
             Text(
                 text = message,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                color = scheme.onSecondaryContainer,
                 modifier = Modifier.weight(1f),
             )
             if (onRetry != null) {
                 TextButton(
                     onClick = onRetry,
-                    modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag("slim_offline_retry"),
+                    modifier =
+                        Modifier
+                            .defaultMinSize(minHeight = spacing.touchTargetMin)
+                            .testTag("slim_offline_retry"),
                 ) {
                     Text(
                         text = stringResource(id = R.string.slim_offline_retry),
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        color = scheme.onSecondaryContainer,
                     )
                 }
             }
             if (onDismiss != null) {
                 TextButton(
                     onClick = onDismiss,
-                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                    modifier = Modifier.defaultMinSize(minHeight = spacing.touchTargetMin),
                 ) {
                     Text(
                         text = stringResource(id = android.R.string.ok),
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        color = scheme.onSecondaryContainer,
                     )
                 }
             }
@@ -406,27 +387,28 @@ fun InlineControlError(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
 ) {
+    val scheme = MaterialTheme.colorScheme
     Row(
-        modifier = modifier.fillMaxWidth().padding(top = 4.dp),
+        modifier = modifier.fillMaxWidth().padding(top = GramSetuTheme.spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Icon(
             imageVector = Icons.Default.Warning,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.error,
+            tint = scheme.error,
             modifier = Modifier.size(18.dp),
         )
         Text(
             text = message,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error,
+            color = scheme.error,
             modifier = Modifier.weight(1f),
         )
         if (actionLabel != null && onAction != null) {
             TextButton(
                 onClick = onAction,
-                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                modifier = Modifier.defaultMinSize(minHeight = GramSetuTheme.spacing.touchTargetMin),
             ) {
                 Text(text = actionLabel)
             }

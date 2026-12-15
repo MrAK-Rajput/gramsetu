@@ -117,3 +117,7 @@ jobs:
         run: |
           uv run pytest -v
           uv run python -m app.eval.run_eval
+
+      - name: Check Maven Central connectivity
+        run: |
+          curl -fIL --retry 3 https://repo.maven.apache.org/maven2/
