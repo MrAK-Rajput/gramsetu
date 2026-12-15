@@ -127,8 +127,10 @@ class ProfileSwitcherViewModel
                     tenantsState.value = tenants
                     val current = uiState.value
                     val matched = tenants.firstOrNull { it.id == current.selectedTenantId }
-                    if (matched != null && matched.name != current.selectedTenantName) {
-                        onboardingRepository.setSelectedTenant(matched.id, matched.name)
+                    if (matched != null &&
+                        (matched.name != current.selectedTenantName || matched.bbox != null)
+                    ) {
+                        onboardingRepository.setSelectedTenantWithBbox(matched.id, matched.name, matched.bbox)
                     }
                 }
             }
@@ -139,7 +141,8 @@ class ProfileSwitcherViewModel
             tenantName: String,
         ) {
             viewModelScope.launch {
-                onboardingRepository.setSelectedTenant(tenantId, tenantName)
+                val matched = tenantsState.value.firstOrNull { it.id == tenantId }
+                onboardingRepository.setSelectedTenantWithBbox(tenantId, tenantName, matched?.bbox)
                 statusNoteState.value = null
                 errorState.value = null
             }

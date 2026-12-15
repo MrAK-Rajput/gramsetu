@@ -40,6 +40,7 @@ def create_ai_app(settings: AiSettings | None = None) -> FastAPI:
         application.state.speech_provider = speech_provider
         application.state.rag_service = rag_service
         application.state.triage_agent = triage_agent
+        await rag_service.ensure_loaded()
         yield
 
     application = FastAPI(

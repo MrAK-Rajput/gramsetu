@@ -15,6 +15,10 @@
     <string name="assistant_escalation_file_complaint">इसके बजाय शिकायत दर्ज करें</string>
     <string name="assistant_ptt_offline_note">ऑफ़लाइन होने पर वॉइस ट्रांसक्रिप्शन उपलब्ध नहीं है; लिखें या शिकायत दर्ज करें।</string>
     <string name="assistant_ptt_recording">सुन रहा है… रोकने व पूछने के लिए दबाएँ</string>
+    <string name="assistant_ptt_recording_timer">सुन रहा है (%1$d से.)… रोकने व पूछने के लिए दबाएँ</string>
+    <string name="assistant_ptt_processing">वॉइस प्रश्न समझा जा रहा है…</string>
+    <string name="assistant_mic_unavailable">इस फ़ोन पर माइक्रोफ़ोन शुरू नहीं हो सका।</string>
+    <string name="assistant_open_settings">ऐप सेटिंग्स खोलें</string>
     <string name="assistant_retry_btn">पुनः प्रयास करें</string>
     <string name="assistant_stop_speaking">पढ़ना रोकें</string>
     <string name="assistant_permission_denied">बोलकर पूछने के लिए माइक्रोफ़ोन अनुमति आवश्यक है।</string>

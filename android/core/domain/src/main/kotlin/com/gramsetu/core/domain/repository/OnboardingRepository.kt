@@ -2,6 +2,7 @@ package com.gramsetu.core.domain.repository
 
 import com.gramsetu.core.domain.model.LanguageCode
 import com.gramsetu.core.domain.model.OnboardingPreferences
+import com.gramsetu.core.domain.model.TenantBoundingBox
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -16,4 +17,12 @@ interface OnboardingRepository {
         tenantId: String,
         tenantName: String,
     )
+
+    suspend fun setSelectedTenantWithBbox(
+        tenantId: String,
+        tenantName: String,
+        bbox: TenantBoundingBox? = null,
+    ) {
+        setSelectedTenant(tenantId, tenantName)
+    }
 }

@@ -6,6 +6,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import com.gramsetu.core.domain.assistant.AssistantAnswerResult
 import com.gramsetu.core.domain.assistant.AssistantCitation
 import com.gramsetu.core.domain.assistant.AssistantEscalation
@@ -14,7 +17,11 @@ import com.gramsetu.core.domain.audio.HardwareSpeechTier
 import com.gramsetu.core.domain.audio.SpeechPackState
 import com.gramsetu.core.domain.model.LanguageCode
 import com.gramsetu.core.domain.model.SessionMode
+import com.gramsetu.core.ui.capture.LifecycleVoiceRecorderController
+import com.gramsetu.core.ui.capture.MicUiState
+import com.gramsetu.core.ui.capture.rememberLifecycleVoiceRecorderController
 import com.gramsetu.core.ui.theme.GramSetuTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -111,6 +118,30 @@ class AssistantScreenTest {
         composeRule.onNodeWithText("Nearest PHC / GP Sachiv").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("File Formal Grievance Instead").performScrollTo().performClick()
         assertTrue(openedGrievance)
+    }
+
+    @Test
+    fun `mic controller stops listening on background ON_STOP and transitions cleanly`() {
+        lateinit var registry: LifecycleRegistry
+        val lifecycleOwner =
+            object : LifecycleOwner {
+                override val lifecycle: Lifecycle
+                    get() = registry
+            }
+        registry = LifecycleRegistry(lifecycleOwner).apply { currentState = Lifecycle.State.RESUMED }
+        lateinit var controller: LifecycleVoiceRecorderController
+        composeRule.setContent {
+            GramSetuTheme {
+                controller = rememberLifecycleVoiceRecorderController(lifecycleOwner)
+            }
+        }
+
+        composeRule.runOnIdle {
+            controller.markListening()
+            assertEquals(MicUiState.LISTENING, controller.micState)
+            registry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
+            assertEquals(MicUiState.IDLE, controller.micState)
+        }
     }
 
     private fun sampleActions(

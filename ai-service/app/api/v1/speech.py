@@ -4,7 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
-from app.asr_tts.provider import SpeechProvider
+from app.asr_tts.provider import AsrUnavailableError, SpeechProvider
 from app.core.security import verify_internal_api_key
 from app.schemas.ai import (
     SynthesizeRequest,
@@ -54,6 +54,11 @@ async def transcribe_speech(
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from exc
+    except AsrUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=str(exc),
         ) from exc
     return TranscribeResponse(

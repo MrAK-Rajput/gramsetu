@@ -5,8 +5,9 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from fastapi import status
+from geoalchemy2 import Geometry
 from geoalchemy2.elements import WKTElement
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, cast, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -17,6 +18,7 @@ from app.models.core import (
     ConsentLog,
     Department,
     DirectoryEntry,
+    GramPanchayat,
     Grievance,
     GrievanceEmbedding,
     GrievanceEvent,
@@ -194,6 +196,11 @@ class SqlAlchemySyncRepository:
                 media_asset_ids=[str(uid) for uid in payload.media_asset_ids],
                 transcript_status=transcript_status,
                 location=point,
+                location_label=(
+                    payload.location_label.strip()
+                    if payload.location_label and payload.location_label.strip()
+                    else None
+                ),
                 status=initial_status,
                 priority=routing.priority,
                 urgency_score=routing.urgency_score,
@@ -297,6 +304,7 @@ class SqlAlchemySyncRepository:
                 transcript_status=transcript_status,
                 status=initial_status,
                 priority=routing.priority,
+                location_label=grievance.location_label,
                 urgency_score=routing.urgency_score,
                 sla_due_at=routing.sla_due_at,
                 cluster_id=routing.cluster_id,
@@ -505,6 +513,33 @@ class SqlAlchemySyncRepository:
                     title="Forbidden",
                     detail="One or more media attachments belong to another user.",
                     error_type="https://gramsetu.local/problems/media-ownership-denied",
+                )
+        if payload.latitude is not None and payload.longitude is not None:
+            point_geom = func.ST_SetSRID(
+                func.ST_MakePoint(payload.longitude, payload.latitude), 4326
+            )
+            tenant_geom = cast(
+                GramPanchayat.geo_boundary,
+                Geometry(geometry_type="MULTIPOLYGON", srid=4326),
+            )
+            is_inside = await session.scalar(
+                select(
+                    func.ST_Covers(func.ST_Buffer(tenant_geom, 0.005), point_geom)
+                ).where(
+                    GramPanchayat.id == tenant_id,
+                    GramPanchayat.geo_boundary.is_not(None),
+                )
+            )
+            if is_inside is False:
+                raise ProblemDetailError(
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    title="Location Outside Gram Panchayat Boundary",
+                    detail=(
+                        "Submitted coordinates lie outside this Gram Panchayat boundary. "
+                        "Select your ward/landmark instead or recapture GPS on site."
+                    ),
+                    error_type="https://gramsetu.local/problems/location-out-of-bounds",
+                    error_code="LOCATION_OUT_OF_BOUNDS",
                 )
 
     async def _assert_user_in_tenant(

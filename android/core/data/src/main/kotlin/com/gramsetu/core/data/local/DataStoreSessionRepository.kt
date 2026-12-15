@@ -14,12 +14,43 @@ import com.gramsetu.core.domain.repository.SessionRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
 private val Context.sessionDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "gramsetu_session_mode",
 )
+
+private object SessionKeys {
+    val IS_GUEST = booleanPreferencesKey("is_guest")
+    val GUEST_TENANT_ID = stringPreferencesKey("guest_tenant_id")
+    val GUEST_TENANT_NAME = stringPreferencesKey("guest_tenant_name")
+    val SAHAYAK_BENEFICIARY_ID = stringPreferencesKey("sahayak_beneficiary_id")
+    val SAHAYAK_BENEFICIARY_NAME = stringPreferencesKey("sahayak_beneficiary_name")
+    val SAHAYAK_CONSENT_ID = stringPreferencesKey("sahayak_consent_id")
+}
+
+/**
+ * Lightweight reader for Guest mode state so OkHttp authenticators can enforce
+ * Guest-vs-Resident token separation without depending on ProfileRepository or Retrofit.
+ */
+@Singleton
+class GuestModeStateStore
+    @Inject
+    constructor(
+        @ApplicationContext private val context: Context,
+    ) {
+        suspend fun isGuestActive(): Boolean {
+            return context.sessionDataStore.data.map { it[SessionKeys.IS_GUEST] == true }.first()
+        }
+
+        suspend fun guestTenantId(): String? =
+            context.sessionDataStore.data.map { prefs ->
+                if (prefs[SessionKeys.IS_GUEST] == true) prefs[SessionKeys.GUEST_TENANT_ID] else null
+            }.first()
+    }
 
 @Singleton
 class DataStoreSessionRepository
@@ -28,26 +59,17 @@ class DataStoreSessionRepository
         @ApplicationContext private val context: Context,
         profileRepository: ProfileRepository,
     ) : SessionRepository {
-        private object Keys {
-            val IS_GUEST = booleanPreferencesKey("is_guest")
-            val GUEST_TENANT_ID = stringPreferencesKey("guest_tenant_id")
-            val GUEST_TENANT_NAME = stringPreferencesKey("guest_tenant_name")
-            val SAHAYAK_BENEFICIARY_ID = stringPreferencesKey("sahayak_beneficiary_id")
-            val SAHAYAK_BENEFICIARY_NAME = stringPreferencesKey("sahayak_beneficiary_name")
-            val SAHAYAK_CONSENT_ID = stringPreferencesKey("sahayak_consent_id")
-        }
-
         override val sessionMode: Flow<SessionMode?> =
             combine(
                 context.sessionDataStore.data,
                 profileRepository.activeProfile,
             ) { prefs, activeProfile ->
-                val isGuest = prefs[Keys.IS_GUEST] == true
-                val guestTenantId = prefs[Keys.GUEST_TENANT_ID]
-                val guestTenantName = prefs[Keys.GUEST_TENANT_NAME]
-                val beneficiaryId = prefs[Keys.SAHAYAK_BENEFICIARY_ID]
-                val beneficiaryName = prefs[Keys.SAHAYAK_BENEFICIARY_NAME]
-                val consentId = prefs[Keys.SAHAYAK_CONSENT_ID]
+                val isGuest = prefs[SessionKeys.IS_GUEST] == true
+                val guestTenantId = prefs[SessionKeys.GUEST_TENANT_ID]
+                val guestTenantName = prefs[SessionKeys.GUEST_TENANT_NAME]
+                val beneficiaryId = prefs[SessionKeys.SAHAYAK_BENEFICIARY_ID]
+                val beneficiaryName = prefs[SessionKeys.SAHAYAK_BENEFICIARY_NAME]
+                val consentId = prefs[SessionKeys.SAHAYAK_CONSENT_ID]
 
                 when {
                     isGuest && guestTenantId != null ->
@@ -76,9 +98,9 @@ class DataStoreSessionRepository
         ) {
             context.sessionDataStore.edit { prefs ->
                 prefs.clear()
-                prefs[Keys.IS_GUEST] = true
-                prefs[Keys.GUEST_TENANT_ID] = tenantId
-                prefs[Keys.GUEST_TENANT_NAME] = tenantName
+                prefs[SessionKeys.IS_GUEST] = true
+                prefs[SessionKeys.GUEST_TENANT_ID] = tenantId
+                prefs[SessionKeys.GUEST_TENANT_NAME] = tenantName
             }
         }
 
@@ -90,10 +112,10 @@ class DataStoreSessionRepository
         ) {
             context.sessionDataStore.edit { prefs ->
                 prefs.clear()
-                prefs[Keys.IS_GUEST] = false
-                prefs[Keys.SAHAYAK_BENEFICIARY_ID] = beneficiaryId
-                prefs[Keys.SAHAYAK_BENEFICIARY_NAME] = beneficiaryName
-                prefs[Keys.SAHAYAK_CONSENT_ID] = consentLogId
+                prefs[SessionKeys.IS_GUEST] = false
+                prefs[SessionKeys.SAHAYAK_BENEFICIARY_ID] = beneficiaryId
+                prefs[SessionKeys.SAHAYAK_BENEFICIARY_NAME] = beneficiaryName
+                prefs[SessionKeys.SAHAYAK_CONSENT_ID] = consentLogId
             }
         }
 

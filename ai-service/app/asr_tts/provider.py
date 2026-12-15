@@ -18,6 +18,10 @@ from app.pii.scrubber import scrub_pii
 logger = logging.getLogger(__name__)
 
 
+class AsrUnavailableError(RuntimeError):
+    """Raised when live Gemini speech transcription is disabled or unreachable."""
+
+
 @dataclass(frozen=True)
 class SynthesisResult:
     """Synthesized speech payload matching backend NoticeTtsSynthesizer contract."""
@@ -144,18 +148,13 @@ class SpeechProvider:
                         provider="gemini",
                     )
             except Exception as exc:  # noqa: BLE001
-                logger.warning("Gemini ASR unavailable; falling back locally: %s", exc)
+                logger.warning("Gemini ASR failed: %s", exc)
+                raise AsrUnavailableError(
+                    "Speech transcription failed or Gemini ASR is temporarily unreachable."
+                ) from exc
 
-        fallback_text = (
-            "ऑफ़लाइन रिकॉर्ड किया गया वॉयस संदेश प्राप्त हुआ (स्थानीय फ़ॉलबैक)"
-            if language.lower().startswith("hi")
-            else "Recorded offline voice note captured (local fallback transcript)"
-        )
-        return TranscriptionResult(
-            text=fallback_text,
-            language=language,
-            confidence=0.50,
-            provider="local_fallback",
+        raise AsrUnavailableError(
+            "Speech transcription requires an active Gemini ASR connection and cannot run offline."
         )
 
     async def translate(

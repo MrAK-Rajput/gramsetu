@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,10 +36,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,17 +51,25 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gramsetu.core.domain.grievance.TrackedGrievanceResult
 import com.gramsetu.core.domain.model.SessionMode
 import com.gramsetu.core.domain.model.SyncStatus
 import com.gramsetu.core.ui.capture.DeviceCaptureHelper
-import com.gramsetu.core.ui.capture.WavAudioRecorder
+import com.gramsetu.core.ui.capture.GpsCaptureOutcome
+import com.gramsetu.core.ui.capture.LifecycleVoiceRecorderController
+import com.gramsetu.core.ui.capture.MicStopReason
+import com.gramsetu.core.ui.capture.MicUiState
+import com.gramsetu.core.ui.capture.collectMetrics
+import com.gramsetu.core.ui.capture.rememberLifecycleVoiceRecorderController
 import com.gramsetu.core.ui.components.LargeActionButton
 import com.gramsetu.core.ui.components.ProblemErrorBanner
 import com.gramsetu.core.ui.components.SahayakSessionBanner
 import com.gramsetu.core.ui.components.SyncStatusBadge
+import kotlinx.coroutines.launch
 import java.io.File
+import kotlin.math.roundToInt
 
 @Composable
 fun GrievanceRoute(
@@ -107,6 +118,11 @@ fun GrievanceRoute(
                 onCancelCameraCapture = viewModel::cancelCameraCapture,
                 onLinkWithPin = viewModel::linkWithPin,
                 onDismissSavedBanner = viewModel::dismissSavedBanner,
+                onLocationLabelChange = viewModel::updateLocationLabel,
+                onStartGpsCapture = viewModel::startGpsCapture,
+                onApplyGpsFix = viewModel::applyGpsFix,
+                onGpsCaptureError = viewModel::onGpsCaptureError,
+                onClearGpsFix = viewModel::clearGpsFix,
             ),
     )
 }
@@ -344,28 +360,23 @@ private fun GrievanceMediaCaptureSection(
     actions: GrievanceActions,
 ) {
     val context = LocalContext.current
-    var isRecordingAudio by remember { mutableStateOf(false) }
-    val audioRecorder = remember { WavAudioRecorder() }
-    val cameraDeniedMsg = stringResource(id = R.string.grievance_permission_camera_denied)
-    val audioDeniedMsg = stringResource(id = R.string.grievance_permission_audio_denied)
-
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val emptyAudioMsg = stringResource(id = R.string.grievance_recording_empty)
+    val voiceController =
+        rememberGrievanceVoiceController(
+            lifecycleOwner = lifecycleOwner,
+            emptyAudioMsg = emptyAudioMsg,
+            onAttachAudio = actions.onAttachMediaPath,
+        )
+    val startVoiceRecord =
+        rememberStartVoiceHandler(
+            voiceController = voiceController,
+            emptyAudioMsg = emptyAudioMsg,
+            onAttachAudio = actions.onAttachMediaPath,
+        )
     val cameraLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { captured ->
-            if (captured) {
-                actions.onCompleteCameraCapture()
-            } else {
-                actions.onCancelCameraCapture()
-            }
-        }
-    val cameraPermLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) {
-                val target = DeviceCaptureHelper.createCameraCaptureTarget(context, "grievance_photo")
-                actions.onPrepareCameraCapture(target.file.absolutePath)
-                cameraLauncher.launch(target.contentUri)
-            } else {
-                actions.onSetError(cameraDeniedMsg)
-            }
+            if (captured) actions.onCompleteCameraCapture() else actions.onCancelCameraCapture()
         }
     val galleryLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -374,18 +385,19 @@ private fun GrievanceMediaCaptureSection(
                     ?.let(actions.onAttachMediaPath)
             }
         }
+    val cameraPermLauncher =
+        rememberCameraPermissionLauncher(actions = actions) { uri -> cameraLauncher.launch(uri) }
     val audioPermLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) {
-                isRecordingAudio = audioRecorder.start(context)
-            } else {
-                actions.onSetError(audioDeniedMsg)
-            }
-        }
+        rememberAudioPermissionLauncher(
+            voiceController = voiceController,
+            onGranted = startVoiceRecord,
+            onDenied = actions.onSetError,
+        )
 
     MediaCaptureButtonsRow(
-        isRecordingAudio = isRecordingAudio,
+        voiceController = voiceController,
         onCameraClick = {
+            voiceController.cancelActiveRecording()
             if (DeviceCaptureHelper.hasPermission(context, Manifest.permission.CAMERA)) {
                 val target = DeviceCaptureHelper.createCameraCaptureTarget(context, "grievance_photo")
                 actions.onPrepareCameraCapture(target.file.absolutePath)
@@ -394,21 +406,142 @@ private fun GrievanceMediaCaptureSection(
                 cameraPermLauncher.launch(Manifest.permission.CAMERA)
             }
         },
-        onGalleryClick = { galleryLauncher.launch("image/*") },
+        onGalleryClick = {
+            voiceController.cancelActiveRecording()
+            galleryLauncher.launch("image/*")
+        },
         onAudioToggle = {
-            if (isRecordingAudio) {
-                isRecordingAudio = false
-                audioRecorder.stopToCacheFile(context, "grievance_voice")?.let { file ->
-                    actions.onAttachMediaPath(file.absolutePath)
-                }
-            } else if (DeviceCaptureHelper.hasPermission(context, Manifest.permission.RECORD_AUDIO)) {
-                isRecordingAudio = audioRecorder.start(context)
-            } else {
-                audioPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
-            }
+            handleAudioToggle(
+                context = context,
+                voiceController = voiceController,
+                startVoiceRecord = startVoiceRecord,
+                requestPerm = { audioPermLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+                onAttachMediaPath = actions.onAttachMediaPath,
+            )
         },
     )
+    GrievanceMicErrorBanner(voiceController = voiceController)
     AttachedMediaChips(paths = state.attachedMediaPaths, onRemove = actions.onRemoveMediaPath)
+}
+
+@Composable
+private fun rememberCameraPermissionLauncher(
+    actions: GrievanceActions,
+    onLaunchCamera: (android.net.Uri) -> Unit,
+): androidx.activity.result.ActivityResultLauncher<String> {
+    val context = LocalContext.current
+    return rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            val target = DeviceCaptureHelper.createCameraCaptureTarget(context, "grievance_photo")
+            actions.onPrepareCameraCapture(target.file.absolutePath)
+            onLaunchCamera(target.contentUri)
+        } else {
+            actions.onSetError(context.getString(R.string.grievance_permission_camera_denied))
+        }
+    }
+}
+
+@Composable
+private fun rememberAudioPermissionLauncher(
+    voiceController: LifecycleVoiceRecorderController,
+    onGranted: () -> Unit,
+    onDenied: (String) -> Unit,
+): androidx.activity.result.ActivityResultLauncher<String> {
+    val context = LocalContext.current
+    return rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            onGranted()
+        } else {
+            val msg = context.getString(R.string.grievance_permission_audio_denied)
+            val blocked = DeviceCaptureHelper.isPermissionPermanentlyDenied(context, Manifest.permission.RECORD_AUDIO)
+            voiceController.markError(msg, permanentlyDenied = blocked)
+            onDenied(msg)
+        }
+    }
+}
+
+private fun handleAudioToggle(
+    context: android.content.Context,
+    voiceController: LifecycleVoiceRecorderController,
+    startVoiceRecord: () -> Unit,
+    requestPerm: () -> Unit,
+    onAttachMediaPath: (String) -> Unit,
+) {
+    if (voiceController.micState == MicUiState.LISTENING) {
+        val file = voiceController.recorder.stopToCacheFile(context, "grievance_voice")
+        if (file != null) {
+            voiceController.markIdle()
+            onAttachMediaPath(file.absolutePath)
+        } else {
+            voiceController.markError(context.getString(R.string.grievance_recording_empty))
+        }
+    } else if (DeviceCaptureHelper.hasPermission(context, Manifest.permission.RECORD_AUDIO)) {
+        startVoiceRecord()
+    } else {
+        requestPerm()
+    }
+}
+
+@Composable
+private fun rememberGrievanceVoiceController(
+    lifecycleOwner: androidx.lifecycle.LifecycleOwner,
+    emptyAudioMsg: String,
+    onAttachAudio: (String) -> Unit,
+): LifecycleVoiceRecorderController {
+    val context = LocalContext.current
+    lateinit var controller: LifecycleVoiceRecorderController
+    controller =
+        rememberLifecycleVoiceRecorderController(lifecycleOwner) { reason, _ ->
+            if (reason == MicStopReason.SILENCE || reason == MicStopReason.TIMEOUT) {
+                controller.recorder.stopToCacheFile(context, "grievance_voice")?.let { file ->
+                    controller.markIdle()
+                    onAttachAudio(file.absolutePath)
+                } ?: controller.markError(emptyAudioMsg)
+            }
+        }
+    return controller
+}
+
+@Composable
+private fun rememberStartVoiceHandler(
+    voiceController: LifecycleVoiceRecorderController,
+    emptyAudioMsg: String,
+    onAttachAudio: (String) -> Unit,
+): () -> Unit {
+    val context = LocalContext.current
+    val micUnavailableMsg = stringResource(id = R.string.grievance_mic_unavailable)
+    return {
+        val started =
+            voiceController.recorder.start(context) { reason ->
+                if (reason == MicStopReason.SILENCE || reason == MicStopReason.TIMEOUT) {
+                    voiceController.recorder.stopToCacheFile(context, "grievance_voice")?.let { file ->
+                        voiceController.markIdle()
+                        onAttachAudio(file.absolutePath)
+                    } ?: voiceController.markError(emptyAudioMsg)
+                }
+            }
+        if (started) voiceController.markListening() else voiceController.markError(micUnavailableMsg)
+    }
+}
+
+@Composable
+private fun GrievanceMicErrorBanner(voiceController: LifecycleVoiceRecorderController) {
+    val context = LocalContext.current
+    voiceController.errorMessage?.let { micErr ->
+        ProblemErrorBanner(
+            message = micErr,
+            onDismiss = { voiceController.markIdle() },
+            modifier = Modifier.testTag("grievance_mic_error"),
+        )
+        if (voiceController.isPermissionPermanentlyDenied) {
+            TextButton(
+                onClick = { DeviceCaptureHelper.openAppSettings(context) },
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+            ) {
+                Text(text = stringResource(id = R.string.grievance_open_settings))
+            }
+        }
+    }
 }
 
 @Composable
@@ -417,30 +550,43 @@ private fun GrievanceGpsCaptureSection(
     actions: GrievanceActions,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val gpsDeniedMsg = stringResource(id = R.string.grievance_permission_gps_denied)
+    val gpsDisabledMsg = stringResource(id = R.string.grievance_permission_gps_disabled)
+    val gpsNoFixMsg = stringResource(id = R.string.grievance_gps_no_fix)
+    val runActiveGps: () -> Unit = {
+        actions.onStartGpsCapture()
+        scope.launch {
+            when (val outcome = DeviceCaptureHelper.captureCurrentLocation(context)) {
+                is GpsCaptureOutcome.Success ->
+                    actions.onApplyGpsFix(outcome.latitude, outcome.longitude, outcome.accuracyMeters)
+                GpsCaptureOutcome.PermissionMissing -> actions.onGpsCaptureError(gpsDeniedMsg, false)
+                GpsCaptureOutcome.LocationDisabled -> actions.onGpsCaptureError(gpsDisabledMsg, false)
+                GpsCaptureOutcome.NoFix -> actions.onGpsCaptureError(gpsNoFixMsg, false)
+            }
+        }
+    }
     val locationPermLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-            val granted = result.values.any { it }
-            val coords = if (granted) DeviceCaptureHelper.readLastKnownCoordinates(context) else null
-            if (coords != null) {
-                actions.onLatitudeChange("%.6f".format(coords.first))
-                actions.onLongitudeChange("%.6f".format(coords.second))
+            if (result.values.any { it }) {
+                runActiveGps()
             } else {
-                actions.onSetError(gpsDeniedMsg)
+                val permBlocked =
+                    DeviceCaptureHelper.isPermissionPermanentlyDenied(
+                        context,
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION,
+                    )
+                actions.onGpsCaptureError(gpsDeniedMsg, permBlocked)
             }
         }
     GpsControlsSection(
         state = state,
         actions = actions,
+        onOpenAppSettings = { DeviceCaptureHelper.openAppSettings(context) },
         onRequestCurrentGps = {
             if (DeviceCaptureHelper.hasLocationPermission(context)) {
-                val coords = DeviceCaptureHelper.readLastKnownCoordinates(context)
-                if (coords != null) {
-                    actions.onLatitudeChange("%.6f".format(coords.first))
-                    actions.onLongitudeChange("%.6f".format(coords.second))
-                } else {
-                    actions.onSetError(gpsDeniedMsg)
-                }
+                runActiveGps()
             } else {
                 locationPermLauncher.launch(
                     arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
@@ -452,11 +598,13 @@ private fun GrievanceGpsCaptureSection(
 
 @Composable
 private fun MediaCaptureButtonsRow(
-    isRecordingAudio: Boolean,
+    voiceController: LifecycleVoiceRecorderController,
     onCameraClick: () -> Unit,
     onGalleryClick: () -> Unit,
     onAudioToggle: () -> Unit,
 ) {
+    val (elapsedSeconds, amplitudeLevel) = voiceController.recorder.collectMetrics()
+    val micState = voiceController.micState
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(
             onClick = onCameraClick,
@@ -478,14 +626,18 @@ private fun MediaCaptureButtonsRow(
     ) {
         Text(
             text =
-                stringResource(
-                    id =
-                        if (isRecordingAudio) {
-                            R.string.grievance_stop_recording
-                        } else {
-                            R.string.grievance_attach_audio
-                        },
-                ),
+                if (micState == MicUiState.LISTENING) {
+                    stringResource(id = R.string.grievance_recording_timer, elapsedSeconds)
+                } else {
+                    stringResource(id = R.string.grievance_attach_audio)
+                },
+        )
+    }
+    if (micState == MicUiState.LISTENING) {
+        Spacer(modifier = Modifier.height(4.dp))
+        LinearProgressIndicator(
+            progress = { amplitudeLevel.coerceIn(0.08f, 1f) },
+            modifier = Modifier.fillMaxWidth().testTag("grievance_mic_level"),
         )
     }
 }
@@ -524,6 +676,7 @@ private fun AttachedMediaChips(
 private fun GpsControlsSection(
     state: GrievanceUiState,
     actions: GrievanceActions,
+    onOpenAppSettings: () -> Unit,
     onRequestCurrentGps: () -> Unit,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -534,31 +687,103 @@ private fun GpsControlsSection(
         )
         Text(text = stringResource(id = R.string.grievance_include_gps), style = MaterialTheme.typography.bodyLarge)
     }
-    if (state.includeLocation) {
+    if (!state.includeLocation) return
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val btnLabelRes =
+            if (state.isCapturingGps) R.string.grievance_capturing_gps else R.string.grievance_use_gps_btn
         OutlinedButton(
             onClick = onRequestCurrentGps,
-            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("use_gps_btn"),
+            enabled = !state.isCapturingGps,
+            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp).testTag("use_gps_btn"),
         ) {
-            Text(text = stringResource(id = R.string.grievance_use_gps_btn))
+            Text(text = stringResource(id = btnLabelRes))
         }
-        Spacer(modifier = Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
-                value = state.latitudeInput,
-                onValueChange = actions.onLatitudeChange,
-                label = { Text(text = stringResource(id = R.string.grievance_lat_label)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.weight(1f).testTag("lat_input"),
+        if (state.isCapturingGps) {
+            CircularProgressIndicator(modifier = Modifier.testTag("gps_capture_progress"))
+        }
+    }
+    GpsLockedAndErrorStatus(state = state, actions = actions, onOpenAppSettings = onOpenAppSettings)
+    Spacer(modifier = Modifier.height(8.dp))
+    WardAndLandmarkFallback(state = state, onLocationLabelChange = actions.onLocationLabelChange)
+}
+
+@Composable
+private fun GpsLockedAndErrorStatus(
+    state: GrievanceUiState,
+    actions: GrievanceActions,
+    onOpenAppSettings: () -> Unit,
+) {
+    if (state.latitudeInput.isNotBlank() && state.longitudeInput.isNotBlank()) {
+        val accuracyM = (state.gpsAccuracyMeters ?: 20f).roundToInt()
+        val gpsText =
+            stringResource(
+                id = R.string.grievance_gps_locked,
+                state.latitudeInput,
+                state.longitudeInput,
+                accuracyM,
             )
-            OutlinedTextField(
-                value = state.longitudeInput,
-                onValueChange = actions.onLongitudeChange,
-                label = { Text(text = stringResource(id = R.string.grievance_lon_label)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.weight(1f).testTag("lon_input"),
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = gpsText,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f).testTag("gps_locked_label"),
+            )
+            TextButton(onClick = actions.onClearGpsFix, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
+                Text(text = stringResource(id = R.string.grievance_clear_gps))
+            }
+        }
+    }
+    state.gpsErrorMessage?.let { gpsErr ->
+        Spacer(modifier = Modifier.height(6.dp))
+        ProblemErrorBanner(message = gpsErr, modifier = Modifier.testTag("gps_inline_error"))
+        if (state.gpsPermanentlyDenied) {
+            TextButton(
+                onClick = onOpenAppSettings,
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag("gps_open_settings_btn"),
+            ) {
+                Text(text = stringResource(id = R.string.grievance_open_settings))
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WardAndLandmarkFallback(
+    state: GrievanceUiState,
+    onLocationLabelChange: (String) -> Unit,
+) {
+    Text(
+        text = stringResource(id = R.string.grievance_location_fallback_label),
+        style = MaterialTheme.typography.labelLarge,
+    )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (wardNum in 1..6) {
+            val wardLabel = stringResource(id = R.string.grievance_ward_chip, wardNum)
+            FilterChip(
+                selected = state.locationLabel == wardLabel,
+                onClick = { onLocationLabelChange(wardLabel) },
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag("ward_chip_$wardNum"),
+                label = { Text(text = wardLabel) },
             )
         }
     }
+    OutlinedTextField(
+        value = state.locationLabel,
+        onValueChange = onLocationLabelChange,
+        label = { Text(text = stringResource(id = R.string.grievance_landmark_hint)) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth().testTag("landmark_input"),
+    )
 }
 
 @Composable

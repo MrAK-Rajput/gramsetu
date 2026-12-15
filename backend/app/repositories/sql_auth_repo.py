@@ -4,13 +4,14 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import status
-from sqlalchemy import select, update
+from geoalchemy2 import Geometry
+from sqlalchemy import cast, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.auth.roles import Role
 from app.core.errors import ProblemDetailError
 from app.models.core import AuditLog, ConsentLog, GramPanchayat, ResidentProfile, User
-from app.repositories.auth_repo import TenantRecord, UserRecord
+from app.repositories.auth_repo import TenantBbox, TenantRecord, UserRecord
 
 
 class SqlAlchemyTenantRepository:
@@ -20,7 +21,21 @@ class SqlAlchemyTenantRepository:
         self._session_factory = session_factory
 
     @staticmethod
-    def _to_record(row: GramPanchayat) -> TenantRecord:
+    def _to_record(
+        row: GramPanchayat,
+        min_lat: float | None = None,
+        max_lat: float | None = None,
+        min_lon: float | None = None,
+        max_lon: float | None = None,
+    ) -> TenantRecord:
+        bbox = (
+            TenantBbox(min_lat=min_lat, max_lat=max_lat, min_lon=min_lon, max_lon=max_lon)
+            if min_lat is not None
+            and max_lat is not None
+            and min_lon is not None
+            and max_lon is not None
+            else None
+        )
         return TenantRecord(
             id=row.id,
             name=row.name,
@@ -28,27 +43,52 @@ class SqlAlchemyTenantRepository:
             state=row.state,
             languages=list(row.languages),
             is_active=row.is_active,
+            bbox=bbox,
             created_at=row.created_at,
         )
 
     async def list_active(self) -> list[TenantRecord]:
         async with self._session_factory() as session:
+            geom = cast(
+                GramPanchayat.geo_boundary,
+                Geometry(geometry_type="MULTIPOLYGON", srid=4326),
+            )
             stmt = (
-                select(GramPanchayat)
+                select(
+                    GramPanchayat,
+                    func.ST_YMin(geom),
+                    func.ST_YMax(geom),
+                    func.ST_XMin(geom),
+                    func.ST_XMax(geom),
+                )
                 .where(GramPanchayat.is_active.is_(True))
                 .order_by(GramPanchayat.name.asc())
             )
-            rows = (await session.scalars(stmt)).all()
-            return [self._to_record(row) for row in rows]
+            rows = (await session.execute(stmt)).all()
+            return [self._to_record(row[0], row[1], row[2], row[3], row[4]) for row in rows]
 
     async def get_by_id(self, tenant_id: UUID) -> TenantRecord | None:
         async with self._session_factory() as session:
-            stmt = select(GramPanchayat).where(
+            geom = cast(
+                GramPanchayat.geo_boundary,
+                Geometry(geometry_type="MULTIPOLYGON", srid=4326),
+            )
+            stmt = select(
+                GramPanchayat,
+                func.ST_YMin(geom),
+                func.ST_YMax(geom),
+                func.ST_XMin(geom),
+                func.ST_XMax(geom),
+            ).where(
                 GramPanchayat.id == tenant_id,
                 GramPanchayat.is_active.is_(True),
             )
-            row = await session.scalar(stmt)
-            return self._to_record(row) if row is not None else None
+            row = (await session.execute(stmt)).one_or_none()
+            return (
+                self._to_record(row[0], row[1], row[2], row[3], row[4])
+                if row is not None
+                else None
+            )
 
 
 class SqlAlchemyAuthUserRepository:

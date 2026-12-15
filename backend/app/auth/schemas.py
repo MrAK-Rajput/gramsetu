@@ -105,6 +105,15 @@ class MeUpdateRequest(BaseModel):
     ward: str | None = Field(default=None, max_length=64)
 
 
+class TenantBoundingBox(BaseModel):
+    """Geographic bounding box enclosing the Gram Panchayat boundary."""
+
+    min_lat: float
+    max_lat: float
+    min_lon: float
+    max_lon: float
+
+
 class TenantSummary(BaseModel):
     """Public Gram Panchayat metadata for onboarding tenant selection."""
 
@@ -113,6 +122,7 @@ class TenantSummary(BaseModel):
     district: str
     state: str
     languages: list[str]
+    bbox: TenantBoundingBox | None = None
     created_at: datetime | None = None
 
 

@@ -9,6 +9,16 @@ from app.auth.roles import Role
 
 
 @dataclass
+class TenantBbox:
+    """Geographic bounding box for a Gram Panchayat."""
+
+    min_lat: float
+    max_lat: float
+    min_lon: float
+    max_lon: float
+
+
+@dataclass
 class TenantRecord:
     """Internal tenant representation."""
 
@@ -18,6 +28,7 @@ class TenantRecord:
     state: str
     languages: list[str]
     is_active: bool = True
+    bbox: TenantBbox | None = None
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
 

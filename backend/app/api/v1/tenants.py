@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Request, status
 
-from app.auth.schemas import TenantSummary
+from app.auth.schemas import TenantBoundingBox, TenantSummary
 from app.repositories.auth_repo import TenantRepository
 
 router = APIRouter(tags=["tenants"])
@@ -20,6 +20,16 @@ async def list_tenants(request: Request) -> list[TenantSummary]:
             district=tenant.district,
             state=tenant.state,
             languages=tenant.languages,
+            bbox=(
+                TenantBoundingBox(
+                    min_lat=tenant.bbox.min_lat,
+                    max_lat=tenant.bbox.max_lat,
+                    min_lon=tenant.bbox.min_lon,
+                    max_lon=tenant.bbox.max_lon,
+                )
+                if tenant.bbox is not None
+                else None
+            ),
             created_at=tenant.created_at,
         )
         for tenant in tenants

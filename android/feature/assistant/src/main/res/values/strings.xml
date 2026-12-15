@@ -15,6 +15,10 @@
     <string name="assistant_escalation_file_complaint">File Formal Grievance Instead</string>
     <string name="assistant_ptt_offline_note">Voice transcript unavailable offline; please type or file offline grievance.</string>
     <string name="assistant_ptt_recording">Listening… Tap to Stop &amp; Ask</string>
+    <string name="assistant_ptt_recording_timer">Listening (%1$ds)… Tap to Stop &amp; Ask</string>
+    <string name="assistant_ptt_processing">Processing voice question…</string>
+    <string name="assistant_mic_unavailable">Microphone could not be started on this device.</string>
+    <string name="assistant_open_settings">Open App Settings</string>
     <string name="assistant_retry_btn">Retry Question</string>
     <string name="assistant_stop_speaking">Stop Reading</string>
     <string name="assistant_permission_denied">Microphone permission is needed for voice questions.</string>

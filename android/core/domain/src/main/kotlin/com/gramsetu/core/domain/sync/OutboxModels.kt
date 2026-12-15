@@ -40,6 +40,7 @@ data class GrievanceDraft(
     val localMediaPaths: List<String> = emptyList(),
     val latitude: Double? = null,
     val longitude: Double? = null,
+    val locationLabel: String? = null,
     val syncStatus: SyncStatus,
     val serverTrackingId: String? = null,
     val lastError: String? = null,

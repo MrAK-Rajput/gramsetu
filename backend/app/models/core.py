@@ -374,6 +374,7 @@ class Grievance(Base):
     location: Mapped[Any | None] = mapped_column(
         Geography(geometry_type="POINT", srid=4326, spatial_index=False), nullable=True
     )
+    location_label: Mapped[str | None] = mapped_column(String(160), nullable=True)
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="SUBMITTED")
     priority: Mapped[str] = mapped_column(String(32), nullable=False, default="normal")
     urgency_score: Mapped[int | None] = mapped_column(Integer, nullable=True)

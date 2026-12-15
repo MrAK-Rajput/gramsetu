@@ -107,6 +107,37 @@ class GrievanceScreenTest {
     }
 
     @Test
+    fun `resident grievance form removes manual lat lon and shows active GPS and Ward fallback`() {
+        val state =
+            GrievanceUiState(
+                language = LanguageCode.ENGLISH,
+                sessionMode = SessionMode.Resident(sampleProfile()),
+                includeLocation = true,
+                isCapturingGps = true,
+                latitudeInput = "27.570100",
+                longitudeInput = "80.680100",
+                gpsAccuracyMeters = 12f,
+                gpsErrorMessage = "Sample inline GPS error",
+                gpsPermanentlyDenied = true,
+            )
+        composeRule.setContent {
+            GramSetuTheme {
+                GrievanceScreen(state = state, actions = noopActions())
+            }
+        }
+
+        composeRule.onNodeWithTag("lat_input").assertDoesNotExist()
+        composeRule.onNodeWithTag("lon_input").assertDoesNotExist()
+        composeRule.onNodeWithTag("use_gps_btn").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("gps_capture_progress").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("gps_locked_label").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("gps_inline_error").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("gps_open_settings_btn").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("ward_chip_2").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("landmark_input").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun `resolved ticket displays verify resolution and reopen actions for resident`() {
         var verifiedId: String? = null
         val state =

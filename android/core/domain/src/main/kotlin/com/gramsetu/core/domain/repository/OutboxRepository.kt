@@ -15,6 +15,7 @@ data class CreateGrievanceOfflineInput(
     val localMediaPaths: List<String> = emptyList(),
     val latitude: Double? = null,
     val longitude: Double? = null,
+    val locationLabel: String? = null,
 )
 
 /**

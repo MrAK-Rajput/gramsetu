@@ -30,11 +30,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -44,12 +43,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gramsetu.core.domain.assistant.AssistantAnswerResult
 import com.gramsetu.core.domain.audio.HardwareSpeechTier
 import com.gramsetu.core.domain.model.SessionMode
 import com.gramsetu.core.ui.capture.DeviceCaptureHelper
-import com.gramsetu.core.ui.capture.WavAudioRecorder
+import com.gramsetu.core.ui.capture.LifecycleVoiceRecorderController
+import com.gramsetu.core.ui.capture.MicStopReason
+import com.gramsetu.core.ui.capture.MicUiState
+import com.gramsetu.core.ui.capture.collectMetrics
+import com.gramsetu.core.ui.capture.rememberLifecycleVoiceRecorderController
 import com.gramsetu.core.ui.components.LargeActionButton
 import com.gramsetu.core.ui.components.ProblemErrorBanner
 import com.gramsetu.core.ui.components.SahayakSessionBanner
@@ -88,6 +92,30 @@ fun AssistantScreen(
     actions: AssistantActions,
     modifier: Modifier = Modifier,
 ) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val emptyAudioMsg = stringResource(id = R.string.assistant_recording_empty)
+    lateinit var voiceController: LifecycleVoiceRecorderController
+    voiceController =
+        rememberLifecycleVoiceRecorderController(lifecycleOwner) { reason, _ ->
+            if (reason == MicStopReason.SILENCE || reason == MicStopReason.TIMEOUT) {
+                val bytes = voiceController.stopAndConsumeBytes()
+                if (bytes.isNotEmpty()) {
+                    actions.onPushToTalkAudio(bytes)
+                } else {
+                    voiceController.markError(emptyAudioMsg)
+                }
+            }
+        }
+    LaunchedEffect(state.isLoading, state.voiceStatusNote) {
+        if (!state.isLoading && voiceController.micState == MicUiState.PROCESSING) {
+            if (state.voiceStatusNote != null) {
+                voiceController.markError(state.voiceStatusNote)
+            } else {
+                voiceController.markIdle()
+            }
+        }
+    }
+    val guardedActions = guardAssistantActions(actions, voiceController)
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
@@ -95,7 +123,7 @@ fun AssistantScreen(
                 SahayakSessionBanner(
                     beneficiaryName = state.sessionMode.beneficiaryName,
                     operatorName = state.sessionMode.operatorProfile.displayName,
-                    onEndSession = actions.onEndAssistedOrGuest,
+                    onEndSession = guardedActions.onEndAssistedOrGuest,
                 )
             }
         },
@@ -108,13 +136,17 @@ fun AssistantScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(16.dp),
         ) {
-            AssistantHeaderRow(actions = actions)
+            AssistantHeaderRow(actions = guardedActions)
             HardwareTierBadge(state = state)
             Spacer(modifier = Modifier.height(10.dp))
-            AssistantQueryControls(state = state, actions = actions)
+            AssistantQueryControls(
+                state = state,
+                actions = guardedActions,
+                voiceController = voiceController,
+            )
             state.answerResult?.let { result ->
                 Spacer(modifier = Modifier.height(14.dp))
-                AssistantResultSection(state = state, result = result, actions = actions)
+                AssistantResultSection(state = state, result = result, actions = guardedActions)
             }
         }
     }
@@ -147,56 +179,64 @@ private fun AssistantHeaderRow(actions: AssistantActions) {
 private fun AssistantQueryControls(
     state: AssistantUiState,
     actions: AssistantActions,
+    voiceController: LifecycleVoiceRecorderController,
 ) {
     val context = LocalContext.current
-    var isRecording by remember { mutableStateOf(false) }
-    val recorder = remember { WavAudioRecorder() }
     val permDeniedMsg = stringResource(id = R.string.assistant_permission_denied)
     val emptyAudioMsg = stringResource(id = R.string.assistant_recording_empty)
+    val recorderUnavailableMsg = stringResource(id = R.string.assistant_mic_unavailable)
+    val startCapture =
+        rememberStartCaptureHandler(
+            actions = actions,
+            voiceController = voiceController,
+            emptyAudioMsg = emptyAudioMsg,
+            recorderUnavailableMsg = recorderUnavailableMsg,
+        )
     val micPermLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) {
-                isRecording = recorder.start(context)
+                startCapture()
             } else {
+                val permBlocked =
+                    DeviceCaptureHelper.isPermissionPermanentlyDenied(
+                        context,
+                        Manifest.permission.RECORD_AUDIO,
+                    )
+                voiceController.markError(permDeniedMsg, permanentlyDenied = permBlocked)
                 actions.onSetVoiceStatus(permDeniedMsg)
             }
         }
 
-    LargeActionButton(
-        text =
-            stringResource(
-                id = if (isRecording) R.string.assistant_ptt_recording else R.string.assistant_ptt_button,
-            ),
-        onClick = {
-            if (isRecording) {
-                isRecording = false
-                val bytes = recorder.stopToWavBytes()
-                if (bytes.isNotEmpty()) {
-                    actions.onPushToTalkAudio(bytes)
-                } else {
-                    actions.onSetVoiceStatus(emptyAudioMsg)
+    AssistantMicButtonAndStatus(
+        state = state,
+        voiceController = voiceController,
+        onToggleMic = {
+            when (voiceController.micState) {
+                MicUiState.LISTENING -> {
+                    val bytes = voiceController.stopAndConsumeBytes()
+                    if (bytes.isNotEmpty()) {
+                        actions.onPushToTalkAudio(bytes)
+                    } else {
+                        voiceController.markError(emptyAudioMsg)
+                        actions.onSetVoiceStatus(emptyAudioMsg)
+                    }
                 }
-            } else if (DeviceCaptureHelper.hasPermission(context, Manifest.permission.RECORD_AUDIO)) {
-                actions.onSetVoiceStatus(null)
-                isRecording = recorder.start(context)
-            } else {
-                micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                MicUiState.PROCESSING -> Unit
+                MicUiState.IDLE, MicUiState.ERROR -> {
+                    if (DeviceCaptureHelper.hasPermission(context, Manifest.permission.RECORD_AUDIO)) {
+                        startCapture()
+                    } else {
+                        micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    }
+                }
             }
         },
-        modifier = Modifier.testTag("assistant_ptt_btn"),
+        onOpenSettings = { DeviceCaptureHelper.openAppSettings(context) },
+        onDismissError = {
+            voiceController.markIdle()
+            actions.onSetVoiceStatus(null)
+        },
     )
-    if (isRecording) {
-        Spacer(modifier = Modifier.height(6.dp))
-        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-    }
-    if (state.voiceStatusNote != null) {
-        Spacer(modifier = Modifier.height(8.dp))
-        ProblemErrorBanner(
-            message = state.voiceStatusNote.ifBlank { stringResource(id = R.string.assistant_ptt_offline_note) },
-            onDismiss = { actions.onSetVoiceStatus(null) },
-            modifier = Modifier.testTag("assistant_voice_note"),
-        )
-    }
     Spacer(modifier = Modifier.height(10.dp))
     QuickPromptChips(actions = actions)
     Spacer(modifier = Modifier.height(8.dp))
@@ -218,6 +258,123 @@ private fun AssistantQueryControls(
     if (state.isLoading) {
         Spacer(modifier = Modifier.height(8.dp))
         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+    }
+}
+
+private fun guardAssistantActions(
+    actions: AssistantActions,
+    voiceController: LifecycleVoiceRecorderController,
+): AssistantActions =
+    actions.copy(
+        onBack = {
+            voiceController.cancelActiveRecording()
+            actions.onBack()
+        },
+        onEndAssistedOrGuest = {
+            voiceController.cancelActiveRecording()
+            actions.onEndAssistedOrGuest()
+        },
+        onSelectQuickPrompt = { prompt ->
+            voiceController.cancelActiveRecording()
+            actions.onSelectQuickPrompt(prompt)
+        },
+        onSubmitQuery = {
+            voiceController.cancelActiveRecording()
+            actions.onSubmitQuery()
+        },
+        onSpeakAnswer = {
+            voiceController.cancelActiveRecording()
+            actions.onSpeakAnswer()
+        },
+        onOpenGrievance = {
+            voiceController.cancelActiveRecording()
+            actions.onOpenGrievance()
+        },
+    )
+
+@Composable
+private fun rememberStartCaptureHandler(
+    actions: AssistantActions,
+    voiceController: LifecycleVoiceRecorderController,
+    emptyAudioMsg: String,
+    recorderUnavailableMsg: String,
+): () -> Unit {
+    val context = LocalContext.current
+    return {
+        actions.onSetVoiceStatus(null)
+        val started =
+            voiceController.recorder.start(context) { reason ->
+                if (reason == MicStopReason.SILENCE || reason == MicStopReason.TIMEOUT) {
+                    val bytes = voiceController.stopAndConsumeBytes()
+                    if (bytes.isNotEmpty()) {
+                        actions.onPushToTalkAudio(bytes)
+                    } else {
+                        voiceController.markError(emptyAudioMsg)
+                    }
+                }
+            }
+        if (started) {
+            voiceController.markListening()
+        } else {
+            voiceController.markError(recorderUnavailableMsg)
+        }
+    }
+}
+
+@Composable
+private fun AssistantMicButtonAndStatus(
+    state: AssistantUiState,
+    voiceController: LifecycleVoiceRecorderController,
+    onToggleMic: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onDismissError: () -> Unit,
+) {
+    val (elapsedSec, amplitude) = voiceController.recorder.collectMetrics()
+    val micState =
+        if (state.isLoading && voiceController.micState == MicUiState.PROCESSING) {
+            MicUiState.PROCESSING
+        } else {
+            voiceController.micState
+        }
+    val voiceError = state.voiceStatusNote ?: voiceController.errorMessage
+    val permanentlyDenied = voiceController.isPermissionPermanentlyDenied
+    val label =
+        when (micState) {
+            MicUiState.LISTENING -> stringResource(id = R.string.assistant_ptt_recording_timer, elapsedSec)
+            MicUiState.PROCESSING -> stringResource(id = R.string.assistant_ptt_processing)
+            MicUiState.IDLE, MicUiState.ERROR -> stringResource(id = R.string.assistant_ptt_button)
+        }
+    LargeActionButton(
+        text = label,
+        onClick = onToggleMic,
+        enabled = micState != MicUiState.PROCESSING,
+        modifier = Modifier.testTag("assistant_ptt_btn"),
+    )
+    if (micState == MicUiState.LISTENING) {
+        Spacer(modifier = Modifier.height(6.dp))
+        LinearProgressIndicator(
+            progress = { amplitude.coerceIn(0.08f, 1f) },
+            modifier = Modifier.fillMaxWidth().testTag("assistant_mic_level"),
+        )
+    } else if (micState == MicUiState.PROCESSING) {
+        Spacer(modifier = Modifier.height(6.dp))
+        LinearProgressIndicator(modifier = Modifier.fillMaxWidth().testTag("assistant_mic_processing"))
+    }
+    if (voiceError != null) {
+        Spacer(modifier = Modifier.height(8.dp))
+        ProblemErrorBanner(
+            message = voiceError.ifBlank { stringResource(id = R.string.assistant_ptt_offline_note) },
+            onDismiss = onDismissError,
+            modifier = Modifier.testTag("assistant_voice_note"),
+        )
+        if (permanentlyDenied) {
+            TextButton(
+                onClick = onOpenSettings,
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag("assistant_open_settings_btn"),
+            ) {
+                Text(text = stringResource(id = R.string.assistant_open_settings))
+            }
+        }
     }
 }
 

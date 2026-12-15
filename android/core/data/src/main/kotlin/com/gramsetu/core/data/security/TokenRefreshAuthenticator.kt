@@ -1,5 +1,6 @@
 package com.gramsetu.core.data.security
 
+import com.gramsetu.core.data.local.GuestModeStateStore
 import com.gramsetu.core.data.local.db.ProfileDao
 import com.gramsetu.core.data.remote.RefreshRequestDto
 import com.gramsetu.core.data.remote.TokenResponseDto
@@ -32,6 +33,7 @@ class TokenRefreshAuthenticator
         private val profileDao: ProfileDao,
         private val tokenStore: EncryptedTokenStore,
         private val json: Json,
+        private val guestModeStateStore: GuestModeStateStore,
     ) : Authenticator {
         private val refreshLock = Any()
         private val refreshClient: OkHttpClient by lazy {
@@ -51,6 +53,9 @@ class TokenRefreshAuthenticator
             }
             return synchronized(refreshLock) {
                 runBlocking {
+                    if (guestModeStateStore.isGuestActive()) {
+                        return@runBlocking null
+                    }
                     refreshAndRebuildRequest(response.request)
                 }
             }

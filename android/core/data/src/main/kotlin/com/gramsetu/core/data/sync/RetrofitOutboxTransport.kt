@@ -89,6 +89,7 @@ class RetrofitOutboxTransport
                             mediaAssetIds = mediaSummary.photoAssetIds,
                             latitude = payload.latitude,
                             longitude = payload.longitude,
+                            locationLabel = payload.locationLabel,
                         )
                     val response =
                         syncApi.createGrievance(

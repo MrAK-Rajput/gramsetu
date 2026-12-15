@@ -25,6 +25,8 @@ data class GrievanceCreateDto(
     val mediaAssetIds: List<String> = emptyList(),
     val latitude: Double? = null,
     val longitude: Double? = null,
+    @SerialName("location_label")
+    val locationLabel: String? = null,
 )
 
 @Serializable

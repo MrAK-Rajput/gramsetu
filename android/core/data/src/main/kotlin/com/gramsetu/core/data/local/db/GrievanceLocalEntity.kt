@@ -41,6 +41,8 @@ data class GrievanceLocalEntity(
     val latitude: Double?,
     @ColumnInfo(name = "longitude")
     val longitude: Double?,
+    @ColumnInfo(name = "location_label")
+    val locationLabel: String? = null,
     @ColumnInfo(name = "sync_status")
     val syncStatus: String,
     @ColumnInfo(name = "server_tracking_id")
@@ -67,6 +69,7 @@ data class GrievanceLocalEntity(
             localMediaPaths = localPaths,
             latitude = latitude,
             longitude = longitude,
+            locationLabel = locationLabel,
             syncStatus = runCatching { SyncStatus.valueOf(syncStatus) }.getOrDefault(SyncStatus.SAVED_ON_DEVICE),
             serverTrackingId = serverTrackingId,
             createdAtEpochMs = createdAtEpochMs,

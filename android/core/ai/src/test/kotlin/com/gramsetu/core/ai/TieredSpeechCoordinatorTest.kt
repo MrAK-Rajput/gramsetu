@@ -44,10 +44,18 @@ class TieredSpeechCoordinatorTest {
                 }
             val tokenProvider = FakeBearerProvider("Bearer jwt-tok")
             val classifier = DeviceTierClassifier(context)
+            val fakeLocalEngine =
+                object : OnDeviceSpeechEngine {
+                    override suspend fun transcribeLocalPack(
+                        packDir: java.io.File,
+                        audioBytes: ByteArray,
+                        language: LanguageCode,
+                    ): String? = if (audioBytes.isNotEmpty()) "हैंडपंप तीन दिन से खराब है" else null
+                }
             val coordinator =
                 TieredSpeechCoordinator(
                     classifier = classifier,
-                    onDeviceEngine = PackManifestOnDeviceSpeechEngine(),
+                    onDeviceEngine = fakeLocalEngine,
                     transcribeApi = api,
                     tokenProvider = tokenProvider,
                     audioPromptPlayer = NoopAudioPlayer(),
@@ -56,15 +64,23 @@ class TieredSpeechCoordinatorTest {
             val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
             val sampleAudio = byteArrayOf(1, 2, 3, 4)
 
-            // Case 1: >= 3 GB + installed pack runs on-device without hitting cloud
+            // Case 0: PackManifestOnDeviceSpeechEngine never returns canned fake text
+            val stubPackDir = classifier.packDirectoryFor(LanguageCode.HINDI).apply { mkdirs() }
+            File(stubPackDir, "model.manifest").writeText("sherpa-onnx-hi")
+            assertNull(
+                PackManifestOnDeviceSpeechEngine().transcribeLocalPack(
+                    stubPackDir,
+                    sampleAudio,
+                    LanguageCode.HINDI,
+                ),
+            )
+
+            // Case 1: >= 3 GB + installed pack + real decoder runs on-device without hitting cloud
             setRam(am, 3_900L)
-            val packDir = classifier.packDirectoryFor(LanguageCode.HINDI)
-            packDir.mkdirs()
-            File(packDir, "model.manifest").writeText("sherpa-onnx-hi")
             val onDeviceResult = coordinator.transcribeRecordedAudio(sampleAudio, LanguageCode.HINDI)
-            assertEquals("[sherpa-onnx-hi] On-device offline transcript captured", onDeviceResult)
+            assertEquals("हैंडपंप तीन दिन से खराब है", onDeviceResult)
             assertEquals(0, cloudCalls)
-            packDir.deleteRecursively()
+            stubPackDir.deleteRecursively()
 
             // Case 2: 2 GB phone uses recorded-audio cloud fallback endpoint
             setRam(am, 1_950L)

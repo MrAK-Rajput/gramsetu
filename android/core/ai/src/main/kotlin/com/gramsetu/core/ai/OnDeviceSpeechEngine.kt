@@ -26,11 +26,11 @@ class PackManifestOnDeviceSpeechEngine
             audioBytes: ByteArray,
             language: LanguageCode,
         ): String? {
+            // Do not synthesize fake transcripts offline; return null until a real local ASR decoder is active.
             val manifest = File(packDir, "model.manifest")
             if (!manifest.exists() || audioBytes.isEmpty()) {
                 return null
             }
-            val label = manifest.readText().trim().ifEmpty { language.nativeLabel }
-            return "[$label] On-device offline transcript captured"
+            return null
         }
     }

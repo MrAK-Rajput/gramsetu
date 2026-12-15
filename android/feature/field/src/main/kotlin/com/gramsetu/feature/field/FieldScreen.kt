@@ -40,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,8 +56,10 @@ import com.gramsetu.core.domain.field.InspectionReportSubmission
 import com.gramsetu.core.domain.field.InspectionTaskItem
 import com.gramsetu.core.ui.capture.CaptureTarget
 import com.gramsetu.core.ui.capture.DeviceCaptureHelper
+import com.gramsetu.core.ui.capture.GpsCaptureOutcome
 import com.gramsetu.core.ui.components.ProblemErrorBanner
 import com.gramsetu.core.ui.components.SyncStatusBadge
+import kotlinx.coroutines.launch
 import java.io.File
 
 @Composable
@@ -382,14 +385,23 @@ private fun FieldGpsCaptureSection(
     callbacks: FieldFormCallbacks,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val gpsDeniedMsg = stringResource(id = R.string.field_permission_gps_denied)
+    val runFieldGps: () -> Unit = {
+        scope.launch {
+            when (val outcome = DeviceCaptureHelper.captureCurrentLocation(context)) {
+                is GpsCaptureOutcome.Success -> {
+                    callbacks.onLatitudeChanged("%.6f".format(outcome.latitude))
+                    callbacks.onLongitudeChanged("%.6f".format(outcome.longitude))
+                }
+                else -> callbacks.onSetError(gpsDeniedMsg)
+            }
+        }
+    }
     val gpsPermLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
-            val granted = res.values.any { it }
-            val coords = if (granted) DeviceCaptureHelper.readLastKnownCoordinates(context) else null
-            if (coords != null) {
-                callbacks.onLatitudeChanged("%.6f".format(coords.first))
-                callbacks.onLongitudeChanged("%.6f".format(coords.second))
+            if (res.values.any { it }) {
+                runFieldGps()
             } else {
                 callbacks.onSetError(gpsDeniedMsg)
             }
@@ -407,13 +419,7 @@ private fun FieldGpsCaptureSection(
         OutlinedButton(
             onClick = {
                 if (DeviceCaptureHelper.hasLocationPermission(context)) {
-                    val coords = DeviceCaptureHelper.readLastKnownCoordinates(context)
-                    if (coords != null) {
-                        callbacks.onLatitudeChanged("%.6f".format(coords.first))
-                        callbacks.onLongitudeChanged("%.6f".format(coords.second))
-                    } else {
-                        callbacks.onSetError(gpsDeniedMsg)
-                    }
+                    runFieldGps()
                 } else {
                     gpsPermLauncher.launch(
                         arrayOf(

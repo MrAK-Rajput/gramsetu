@@ -20,6 +20,7 @@ class GrievanceCreateRequest(BaseModel):
     media_asset_ids: list[UUID] = Field(default_factory=list, max_length=5)
     latitude: float | None = Field(default=None, ge=-90.0, le=90.0)
     longitude: float | None = Field(default=None, ge=-180.0, le=180.0)
+    location_label: str | None = Field(default=None, max_length=160)
     client_created_at: datetime | None = None
 
     @model_validator(mode="after")
@@ -49,6 +50,7 @@ class GrievanceCreateResponse(BaseModel):
     transcript_status: str
     status: str
     priority: str
+    location_label: str | None = None
     urgency_score: int | None = None
     sla_due_at: datetime | None = None
     cluster_id: UUID | None = None

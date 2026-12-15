@@ -44,7 +44,7 @@ class Settings(BaseSettings):
     max_upload_size_mb: int = 5
     media_presign_ttl_seconds: int = 900
 
-    ai_service_url: str = "http://localhost:8001"
+    ai_service_url: str = "http://127.0.0.1:8001"
     ai_service_api_key: str = "change-me"
     enable_background_workers: bool = False
     background_worker_interval_seconds: int = 30

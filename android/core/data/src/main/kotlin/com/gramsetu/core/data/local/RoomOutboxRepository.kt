@@ -32,6 +32,7 @@ data class QueuedGrievancePayload(
     val mediaAssetIds: List<String> = emptyList(),
     val latitude: Double? = null,
     val longitude: Double? = null,
+    val locationLabel: String? = null,
 )
 
 @Singleton
@@ -94,6 +95,7 @@ class RoomOutboxRepository
                     localMediaPathsJson = GrievanceLocalEntity.encodeList(input.localMediaPaths, json),
                     latitude = input.latitude,
                     longitude = input.longitude,
+                    locationLabel = input.locationLabel?.trim()?.takeIf { it.isNotEmpty() },
                     syncStatus = SyncStatus.SAVED_ON_DEVICE.name,
                     serverTrackingId = null,
                     createdAtEpochMs = now,
@@ -111,6 +113,7 @@ class RoomOutboxRepository
                     description = input.description.trim(),
                     latitude = input.latitude,
                     longitude = input.longitude,
+                    locationLabel = input.locationLabel?.trim()?.takeIf { it.isNotEmpty() },
                 )
             val outbox =
                 OutboxEntity(
@@ -145,6 +148,7 @@ class RoomOutboxRepository
                     localMediaPathsJson = GrievanceLocalEntity.encodeList(input.localMediaPaths, json),
                     latitude = input.latitude,
                     longitude = input.longitude,
+                    locationLabel = input.locationLabel?.trim()?.takeIf { it.isNotEmpty() },
                     syncStatus = SyncStatus.DRAFT.name,
                     serverTrackingId = null,
                     createdAtEpochMs = existing?.createdAtEpochMs ?: now,

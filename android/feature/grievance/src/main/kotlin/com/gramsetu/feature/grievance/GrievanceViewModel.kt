@@ -151,6 +151,7 @@ class GrievanceViewModel
                     sessionMode = mode,
                     isSessionLoaded = true,
                     needsServerSignIn = needsSignIn,
+                    selectedTenantBbox = prefs.selectedTenantBbox,
                     selectedTab = f.selectedTab,
                     category = f.category,
                     channel = f.channel,
@@ -159,6 +160,11 @@ class GrievanceViewModel
                     includeLocation = f.includeLocation,
                     latitudeInput = f.latitudeInput,
                     longitudeInput = f.longitudeInput,
+                    gpsAccuracyMeters = f.gpsAccuracyMeters,
+                    isCapturingGps = f.isCapturingGps,
+                    gpsErrorMessage = f.gpsErrorMessage,
+                    gpsPermanentlyDenied = f.gpsPermanentlyDenied,
+                    locationLabel = f.locationLabel,
                     showReadBackConfirm = f.showReadBackConfirm,
                     lastSavedDraft = f.lastSavedDraft,
                     localGrievances = drafts,
@@ -220,15 +226,100 @@ class GrievanceViewModel
         }
 
         fun setLocationEnabled(enabled: Boolean) {
-            updateFormAndPersistDraft { it.copy(includeLocation = enabled, errorMessage = null) }
+            updateFormAndPersistDraft {
+                it.copy(
+                    includeLocation = enabled,
+                    gpsErrorMessage = if (enabled) it.gpsErrorMessage else null,
+                    errorMessage = null,
+                )
+            }
         }
 
         fun updateLatitude(value: String) {
-            updateFormAndPersistDraft { it.copy(latitudeInput = value, errorMessage = null) }
+            updateFormAndPersistDraft { it.copy(latitudeInput = value, gpsErrorMessage = null, errorMessage = null) }
         }
 
         fun updateLongitude(value: String) {
-            updateFormAndPersistDraft { it.copy(longitudeInput = value, errorMessage = null) }
+            updateFormAndPersistDraft { it.copy(longitudeInput = value, gpsErrorMessage = null, errorMessage = null) }
+        }
+
+        fun updateLocationLabel(label: String) {
+            updateFormAndPersistDraft { it.copy(locationLabel = label, gpsErrorMessage = null, errorMessage = null) }
+        }
+
+        fun startGpsCapture() {
+            updateFormAndSaveState {
+                it.copy(
+                    includeLocation = true,
+                    isCapturingGps = true,
+                    gpsErrorMessage = null,
+                    gpsPermanentlyDenied = false,
+                )
+            }
+        }
+
+        fun applyGpsFix(
+            latitude: Double,
+            longitude: Double,
+            accuracyMeters: Float,
+        ) {
+            val current = uiState.value
+            val latStr = "%.6f".format(latitude)
+            val lonStr = "%.6f".format(longitude)
+            val (_, boundsError) =
+                GrievanceDraftHelper.validateOptionalCoordinates(
+                    latStr = latStr,
+                    lonStr = lonStr,
+                    bbox = current.selectedTenantBbox,
+                    language = current.language,
+                )
+            if (boundsError != null) {
+                updateFormAndSaveState {
+                    it.copy(
+                        isCapturingGps = false,
+                        gpsErrorMessage = boundsError,
+                        gpsPermanentlyDenied = false,
+                    )
+                }
+            } else {
+                updateFormAndPersistDraft {
+                    it.copy(
+                        includeLocation = true,
+                        isCapturingGps = false,
+                        latitudeInput = latStr,
+                        longitudeInput = lonStr,
+                        gpsAccuracyMeters = accuracyMeters,
+                        gpsErrorMessage = null,
+                        gpsPermanentlyDenied = false,
+                        errorMessage = null,
+                    )
+                }
+            }
+        }
+
+        fun onGpsCaptureError(
+            message: String,
+            permanentlyDenied: Boolean,
+        ) {
+            updateFormAndSaveState {
+                it.copy(
+                    isCapturingGps = false,
+                    gpsErrorMessage = message,
+                    gpsPermanentlyDenied = permanentlyDenied,
+                )
+            }
+        }
+
+        fun clearGpsFix() {
+            updateFormAndPersistDraft {
+                it.copy(
+                    latitudeInput = "",
+                    longitudeInput = "",
+                    gpsAccuracyMeters = null,
+                    gpsErrorMessage = null,
+                    gpsPermanentlyDenied = false,
+                )
+            }
         }
 
         fun setError(message: String) = updateFormAndSaveState { it.copy(errorMessage = message) }
@@ -286,18 +377,22 @@ class GrievanceViewModel
         fun requestReadBack() {
             val current = uiState.value
             if (current.description.trim().length < 3) return
-            val coords = GrievanceDraftHelper.resolveCoordinates(current.latitudeInput, current.longitudeInput)
-            if (current.includeLocation && coords == null) {
-                val msg =
-                    if (current.language == LanguageCode.HINDI) {
-                        "अक्षांश और देशांतर दोनों मान्य रूप में दर्ज करें।"
-                    } else {
-                        "Provide both valid Latitude (-90..90) and Longitude (-180..180)."
-                    }
-                updateFormAndSaveState { it.copy(errorMessage = msg) }
+            val (_, coordError) =
+                if (current.includeLocation) {
+                    GrievanceDraftHelper.validateOptionalCoordinates(
+                        latStr = current.latitudeInput,
+                        lonStr = current.longitudeInput,
+                        bbox = current.selectedTenantBbox,
+                        language = current.language,
+                    )
+                } else {
+                    null to null
+                }
+            if (coordError != null) {
+                updateFormAndSaveState { it.copy(gpsErrorMessage = coordError, errorMessage = coordError) }
                 return
             }
-            updateFormAndSaveState { it.copy(showReadBackConfirm = true, errorMessage = null) }
+            updateFormAndSaveState { it.copy(showReadBackConfirm = true, errorMessage = null, gpsErrorMessage = null) }
             speakReadBack()
         }
 
@@ -322,19 +417,24 @@ class GrievanceViewModel
         fun confirmAndSaveOffline() {
             val current = uiState.value
             val actors = if (current.isSaving) null else GrievanceDraftHelper.resolveActors(current.sessionMode)
-            val coords =
+            val (coords, coordError) =
                 if (current.includeLocation) {
-                    GrievanceDraftHelper.resolveCoordinates(current.latitudeInput, current.longitudeInput)
+                    GrievanceDraftHelper.validateOptionalCoordinates(
+                        latStr = current.latitudeInput,
+                        lonStr = current.longitudeInput,
+                        bbox = current.selectedTenantBbox,
+                        language = current.language,
+                    )
                 } else {
                     null to null
                 }
             when {
                 actors == null -> Unit
-                coords == null ->
+                coordError != null ->
                     updateFormAndSaveState {
-                        it.copy(errorMessage = "Provide both valid Latitude and Longitude.")
+                        it.copy(gpsErrorMessage = coordError, errorMessage = coordError)
                     }
-                else -> launchSaveOffline(current, actors, coords)
+                else -> launchSaveOffline(current, actors, coords ?: (null to null))
             }
         }
 
@@ -358,6 +458,9 @@ class GrievanceViewModel
                             localMediaPaths = current.attachedMediaPaths,
                             latitude = coords.first,
                             longitude = coords.second,
+                            locationLabel =
+                                current.locationLabel.trim()
+                                    .takeIf { current.includeLocation && it.isNotEmpty() },
                         ),
                     )
                 outboxScheduler.scheduleImmediateOrWhenOnline()
@@ -371,6 +474,10 @@ class GrievanceViewModel
                         includeLocation = false,
                         latitudeInput = "",
                         longitudeInput = "",
+                        gpsAccuracyMeters = null,
+                        gpsErrorMessage = null,
+                        gpsPermanentlyDenied = false,
+                        locationLabel = "",
                         showReadBackConfirm = false,
                         lastSavedDraft = saved,
                         selectedTab = GrievanceTab.TRACK_COMPLAINTS,
@@ -545,6 +652,9 @@ class GrievanceViewModel
                             localMediaPaths = next.attachedMediaPaths,
                             latitude = if (next.includeLocation) coords?.first else null,
                             longitude = if (next.includeLocation) coords?.second else null,
+                            locationLabel =
+                                next.locationLabel.trim()
+                                    .takeIf { next.includeLocation && it.isNotEmpty() },
                         ),
                     )
                 }

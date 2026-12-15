@@ -4,6 +4,7 @@ import com.gramsetu.core.domain.grievance.DuplicateCandidate
 import com.gramsetu.core.domain.grievance.TrackedGrievanceResult
 import com.gramsetu.core.domain.model.LanguageCode
 import com.gramsetu.core.domain.model.SessionMode
+import com.gramsetu.core.domain.model.TenantBoundingBox
 import com.gramsetu.core.domain.sync.GrievanceDraft
 
 enum class GrievanceTab {
@@ -16,6 +17,7 @@ data class GrievanceUiState(
     val sessionMode: SessionMode? = null,
     val isSessionLoaded: Boolean = true,
     val needsServerSignIn: Boolean = false,
+    val selectedTenantBbox: TenantBoundingBox? = null,
     val selectedTab: GrievanceTab = GrievanceTab.FILE_COMPLAINT,
     val category: String = "water",
     val channel: String = "app",
@@ -24,6 +26,11 @@ data class GrievanceUiState(
     val includeLocation: Boolean = false,
     val latitudeInput: String = "",
     val longitudeInput: String = "",
+    val gpsAccuracyMeters: Float? = null,
+    val isCapturingGps: Boolean = false,
+    val gpsErrorMessage: String? = null,
+    val gpsPermanentlyDenied: Boolean = false,
+    val locationLabel: String = "",
     val showReadBackConfirm: Boolean = false,
     val lastSavedDraft: GrievanceDraft? = null,
     val localGrievances: List<GrievanceDraft> = emptyList(),
@@ -71,4 +78,9 @@ data class GrievanceActions(
     val onCancelCameraCapture: () -> Unit = {},
     val onLinkWithPin: (String) -> Unit = {},
     val onDismissSavedBanner: () -> Unit = {},
+    val onLocationLabelChange: (String) -> Unit = {},
+    val onStartGpsCapture: () -> Unit = {},
+    val onApplyGpsFix: (Double, Double, Float) -> Unit = { _, _, _ -> },
+    val onGpsCaptureError: (String, Boolean) -> Unit = { _, _ -> },
+    val onClearGpsFix: () -> Unit = {},
 )

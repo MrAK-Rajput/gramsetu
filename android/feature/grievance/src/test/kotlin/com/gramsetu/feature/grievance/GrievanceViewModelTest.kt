@@ -10,6 +10,7 @@ import com.gramsetu.core.domain.model.LanguageCode
 import com.gramsetu.core.domain.model.OnboardingPreferences
 import com.gramsetu.core.domain.model.SessionMode
 import com.gramsetu.core.domain.model.SyncStatus
+import com.gramsetu.core.domain.model.TenantBoundingBox
 import com.gramsetu.core.domain.model.UserProfile
 import com.gramsetu.core.domain.model.UserRole
 import com.gramsetu.core.domain.repository.CreateGrievanceOfflineInput
@@ -170,24 +171,73 @@ class GrievanceViewModelTest {
             collectVerify.cancel()
         }
 
+    @Suppress("LongParameterList")
     private fun createViewModel(
         session: SessionMode,
         outbox: FakeOutboxRepository = FakeOutboxRepository(),
         scheduler: CountingScheduler = CountingScheduler(),
         audio: RecordingAudioPromptPlayer = RecordingAudioPromptPlayer(),
         savedStateHandle: SavedStateHandle = SavedStateHandle(),
+        bbox: TenantBoundingBox? = null,
     ): GrievanceViewModel {
         return GrievanceViewModel(
             savedStateHandle = savedStateHandle,
             outboxRepository = outbox,
             outboxScheduler = scheduler,
             trackingRepository = FakeTrackingRepository(),
-            onboardingRepository = FakeOnboardingRepository(LanguageCode.ENGLISH),
+            onboardingRepository = FakeOnboardingRepository(LanguageCode.ENGLISH, bbox),
             sessionRepository = FakeSessionRepository(session),
             audioPromptPlayer = audio,
             profileRepository = null,
         )
     }
+
+    @Test
+    fun `optional location allows Ward fallback without GPS and rejects out-of-bounds coordinates`() =
+        runTest {
+            val outbox = FakeOutboxRepository()
+            val rampurBbox =
+                TenantBoundingBox(
+                    minLat = 27.5600,
+                    maxLat = 27.5800,
+                    minLon = 80.6700,
+                    maxLon = 80.6900,
+                )
+            val vm =
+                createViewModel(
+                    session = SessionMode.Resident(sampleProfile("res-1", UserRole.RESIDENT)),
+                    outbox = outbox,
+                    bbox = rampurBbox,
+                )
+            val job = backgroundScope.launch { vm.uiState.collect() }
+            advanceUntilIdle()
+
+            // Box checked + Ward fallback ONLY (no GPS lat/lon) saves cleanly!
+            vm.updateDescription("Tap broken in Ward 2")
+            vm.setLocationEnabled(true)
+            vm.updateLocationLabel("Ward 2")
+            advanceUntilIdle()
+            vm.requestReadBack()
+            advanceUntilIdle()
+            assertTrue(vm.uiState.value.showReadBackConfirm)
+            vm.confirmAndSaveOffline()
+            advanceUntilIdle()
+            assertEquals(1, outbox.savedInputs.size)
+            assertEquals("Ward 2", outbox.savedInputs.single().locationLabel)
+
+            // Out-of-bounds coordinates (65.0, 55.0) are rejected locally with gpsErrorMessage
+            vm.applyGpsFix(65.0, 55.0, 12f)
+            advanceUntilIdle()
+            assertNotNull(vm.uiState.value.gpsErrorMessage)
+            assertEquals("", vm.uiState.value.latitudeInput)
+
+            // Inside Rampur GP bbox is accepted cleanly
+            vm.applyGpsFix(27.5701, 80.6801, 9f)
+            advanceUntilIdle()
+            assertEquals(null, vm.uiState.value.gpsErrorMessage)
+            assertEquals("27.570100", vm.uiState.value.latitudeInput)
+            job.cancel()
+        }
 
     @Test
     fun `camera capture and cancel preserve draft text, location toggle, and restore across recreation`() =
@@ -438,9 +488,17 @@ private class FakeTrackingRepository : GrievanceTrackingRepository {
     ): Boolean = true
 }
 
-private class FakeOnboardingRepository(initialLang: LanguageCode) : OnboardingRepository {
+private class FakeOnboardingRepository(
+    initialLang: LanguageCode,
+    bbox: TenantBoundingBox? = null,
+) : OnboardingRepository {
     override val preferences: Flow<OnboardingPreferences> =
-        MutableStateFlow(OnboardingPreferences(selectedLanguage = initialLang))
+        MutableStateFlow(
+            OnboardingPreferences(
+                selectedLanguage = initialLang,
+                selectedTenantBbox = bbox,
+            ),
+        )
 
     override suspend fun setLanguage(language: LanguageCode) = Unit
 

@@ -5,6 +5,7 @@ import com.gramsetu.core.domain.grievance.DuplicateCandidate
 import com.gramsetu.core.domain.grievance.TrackedGrievanceResult
 import com.gramsetu.core.domain.model.LanguageCode
 import com.gramsetu.core.domain.model.SessionMode
+import com.gramsetu.core.domain.model.TenantBoundingBox
 import com.gramsetu.core.domain.sync.GrievanceDraft
 import java.io.File
 
@@ -17,6 +18,11 @@ internal data class GrievanceDraftForm(
     val includeLocation: Boolean = false,
     val latitudeInput: String = "",
     val longitudeInput: String = "",
+    val gpsAccuracyMeters: Float? = null,
+    val isCapturingGps: Boolean = false,
+    val gpsErrorMessage: String? = null,
+    val gpsPermanentlyDenied: Boolean = false,
+    val locationLabel: String = "",
     val showReadBackConfirm: Boolean = false,
     val lastSavedDraft: GrievanceDraft? = null,
     val trackingIdQuery: String = "",
@@ -46,6 +52,8 @@ internal object GrievanceDraftHelper {
     private const val KEY_INCLUDE_LOCATION = "draft_include_location"
     private const val KEY_LATITUDE = "draft_lat"
     private const val KEY_LONGITUDE = "draft_lon"
+    private const val KEY_GPS_ACCURACY = "draft_gps_acc"
+    private const val KEY_LOCATION_LABEL = "draft_location_label"
     private const val KEY_SHOW_READBACK = "draft_show_readback"
     private const val KEY_PENDING_CAPTURE_PATH = "draft_pending_capture_path"
 
@@ -64,6 +72,8 @@ internal object GrievanceDraftHelper {
             includeLocation = handle.get<Boolean>(KEY_INCLUDE_LOCATION) ?: false,
             latitudeInput = handle.get<String>(KEY_LATITUDE) ?: "",
             longitudeInput = handle.get<String>(KEY_LONGITUDE) ?: "",
+            gpsAccuracyMeters = handle.get<Float>(KEY_GPS_ACCURACY),
+            locationLabel = handle.get<String>(KEY_LOCATION_LABEL) ?: "",
             showReadBackConfirm = handle.get<Boolean>(KEY_SHOW_READBACK) ?: false,
         )
     }
@@ -80,6 +90,8 @@ internal object GrievanceDraftHelper {
         handle[KEY_INCLUDE_LOCATION] = state.includeLocation
         handle[KEY_LATITUDE] = state.latitudeInput
         handle[KEY_LONGITUDE] = state.longitudeInput
+        handle[KEY_GPS_ACCURACY] = state.gpsAccuracyMeters
+        handle[KEY_LOCATION_LABEL] = state.locationLabel
         handle[KEY_SHOW_READBACK] = state.showReadBackConfirm
     }
 
@@ -100,15 +112,17 @@ internal object GrievanceDraftHelper {
         current: GrievanceDraftForm,
         draft: GrievanceDraft,
     ): GrievanceDraftForm {
-        val hasCoords = draft.latitude != null && draft.longitude != null
+        val hasLocation =
+            (draft.latitude != null && draft.longitude != null) || !draft.locationLabel.isNullOrBlank()
         return current.copy(
             category = draft.category.ifBlank { "water" },
             channel = draft.channel.ifBlank { "app" },
             description = draft.description,
             attachedMediaPaths = draft.localMediaPaths.filter { File(it).exists() },
-            includeLocation = hasCoords,
+            includeLocation = hasLocation,
             latitudeInput = draft.latitude?.toString().orEmpty(),
             longitudeInput = draft.longitude?.toString().orEmpty(),
+            locationLabel = draft.locationLabel.orEmpty(),
         )
     }
 
@@ -120,6 +134,44 @@ internal object GrievanceDraftHelper {
         val lon = lonStr.trim().toDoubleOrNull()
         val coordinates = if (lat != null && lon != null) lat to lon else null
         return coordinates?.takeIf { (y, x) -> y in -90.0..90.0 && x in -180.0..180.0 }
+    }
+
+    fun validateOptionalCoordinates(
+        latStr: String,
+        lonStr: String,
+        bbox: TenantBoundingBox?,
+        language: LanguageCode,
+    ): Pair<Pair<Double, Double>?, String?> {
+        val latRaw = latStr.trim()
+        val lonRaw = lonStr.trim()
+        val error: String?
+        var validCoords: Pair<Double, Double>? = null
+        if (latRaw.isEmpty() && lonRaw.isEmpty()) {
+            error = null
+        } else {
+            val lat = latRaw.toDoubleOrNull()
+            val lon = lonRaw.toDoubleOrNull()
+            error =
+                when {
+                    lat == null || lon == null || lat !in -90.0..90.0 || lon !in -180.0..180.0 ->
+                        if (language == LanguageCode.HINDI) {
+                            "अमान्य अक्षांश या देशांतर (-90..90, -180..180)। कृपया GPS दोबारा लें या वार्ड चुनें।"
+                        } else {
+                            "Invalid GPS coordinates. Recapture GPS or select your ward/landmark instead."
+                        }
+                    bbox != null && !bbox.contains(lat, lon) ->
+                        if (language == LanguageCode.HINDI) {
+                            "यह स्थान आपकी ग्राम पंचायत की सीमा के बाहर है। कृपया GPS दोबारा लें या वार्ड चुनें।"
+                        } else {
+                            "Location lies outside this Gram Panchayat boundary. Recapture GPS or pick a Ward instead."
+                        }
+                    else -> {
+                        validCoords = lat to lon
+                        null
+                    }
+                }
+        }
+        return validCoords to error
     }
 
     fun localizedCategory(

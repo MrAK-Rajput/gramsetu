@@ -20,7 +20,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         InspectionTaskLocalEntity::class,
         InspectionReportLocalEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
 )
 abstract class GramSetuDatabase : RoomDatabase() {
@@ -351,6 +351,13 @@ abstract class GramSetuDatabase : RoomDatabase() {
                 }
             }
 
+        val MIGRATION_9_10: Migration =
+            object : Migration(9, 10) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE `grievance_local` ADD COLUMN `location_label` TEXT")
+                }
+            }
+
         fun <T : RoomDatabase> RoomDatabase.Builder<T>.addAllMigrations(): RoomDatabase.Builder<T> =
             addMigrations(
                 MIGRATION_1_2,
@@ -361,6 +368,7 @@ abstract class GramSetuDatabase : RoomDatabase() {
                 MIGRATION_6_7,
                 MIGRATION_7_8,
                 MIGRATION_8_9,
+                MIGRATION_9_10,
             )
     }
 }

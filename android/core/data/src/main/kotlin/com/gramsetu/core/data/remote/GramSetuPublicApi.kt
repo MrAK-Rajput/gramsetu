@@ -1,8 +1,30 @@
 package com.gramsetu.core.data.remote
 
 import com.gramsetu.core.domain.model.GramPanchayat
+import com.gramsetu.core.domain.model.TenantBoundingBox
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import retrofit2.http.GET
+
+@Serializable
+data class TenantBoundingBoxDto(
+    @SerialName("min_lat")
+    val minLat: Double,
+    @SerialName("max_lat")
+    val maxLat: Double,
+    @SerialName("min_lon")
+    val minLon: Double,
+    @SerialName("max_lon")
+    val maxLon: Double,
+) {
+    fun toDomain(): TenantBoundingBox =
+        TenantBoundingBox(
+            minLat = minLat,
+            maxLat = maxLat,
+            minLon = minLon,
+            maxLon = maxLon,
+        )
+}
 
 @Serializable
 data class TenantDto(
@@ -11,6 +33,7 @@ data class TenantDto(
     val district: String,
     val state: String,
     val languages: List<String>,
+    val bbox: TenantBoundingBoxDto? = null,
 ) {
     fun toDomain(): GramPanchayat =
         GramPanchayat(
@@ -19,6 +42,7 @@ data class TenantDto(
             district = district,
             state = state,
             languages = languages,
+            bbox = bbox?.toDomain(),
         )
 }
 
