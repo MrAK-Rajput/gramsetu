@@ -5,5 +5,8 @@
 - [ ] Airplane-mode and sync reliability tests pass
 - [ ] AI golden sets meet targets; results logged
 - [ ] Privacy/security review done; no secrets in repo/build
+- [ ] If using the free-cloud demo, use synthetic-only data, verify provider quotas, and record that cold starts/pauses are acceptable
+- [ ] Backend, AI service, web-admin, database extensions, and signed media upload smoke checks pass on the deployed HTTPS URLs
+- [ ] Backend pytest runs only against the local disposable test database (`TEST_DATABASE_URL`); never point it at a hosted database
 - [ ] CHANGELOG, versions, tags updated
 - [ ] Rollback plan confirmed; backups verified

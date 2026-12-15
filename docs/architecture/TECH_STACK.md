@@ -17,5 +17,7 @@ React / Next.js (TypeScript strict), role-based UI, charts for village analytics
 ## Infra / tooling
 Docker + docker compose; TLS; GitHub Actions CI; Conventional Commits; Keep a Changelog; semantic versioning.
 
+Optional no-card cloud demo hosting: Render Free web services with Supabase Free PostgreSQL/PostGIS/pgvector and private S3-compatible storage, as documented for T-091. This is a synthetic-data demo configuration, not an approved production hosting tier; local Docker Compose remains the self-hosted development/demo stack.
+
 ## Constraints
 Base APK <30 MB; cold start <3 s; avoid continuous background GPS/mic; load ML/language packs on demand; zero licensing cost (open-source and free/research-tier endpoints).

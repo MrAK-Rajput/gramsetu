@@ -20,3 +20,7 @@ Maintain a device matrix in `TEST_PLAN.md` including at least one 2 GB RAM devic
 
 ## CI gates
 Lint + unit tests on every PR; integration tests on PRs touching backend/sync; AI golden-set run on PRs touching AI service (when corpus/eval exist).
+
+Backend integration fixtures apply Alembic migrations and truncate test tables. They accept only local database hosts; use `TEST_DATABASE_URL` for a disposable local Postgres test database. Never run the test suite against a hosted/demo/production database. Use HTTP smoke tests for deployed services.
+
+AI-service tests force local corpus/training paths, disable real Gemini credentials, and place generated FAISS files in a temporary directory so a developer's deployment `.env` cannot trigger external calls or write into its configured index.

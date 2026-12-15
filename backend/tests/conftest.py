@@ -3,6 +3,7 @@
 import os
 from collections.abc import AsyncIterator
 from pathlib import Path
+from urllib.parse import urlsplit
 from uuid import UUID
 
 import pytest
@@ -15,7 +16,6 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
 from app.core.db import DatabaseManager
-from app.main import create_app
 from app.models.core import GramPanchayat
 
 GP_ALPHA_ID = UUID("0193a8f0-0000-7000-8000-000000000001")
@@ -25,10 +25,31 @@ _BACKEND_DIR = Path(__file__).resolve().parent.parent
 
 
 def _resolve_database_url() -> str:
-    return os.getenv(
-        "DATABASE_URL",
-        "postgresql+asyncpg://gramsetu:change-me@localhost:5432/gramsetu",
-    )
+    database_url = os.getenv("TEST_DATABASE_URL")
+    if database_url is None:
+        database_url = os.getenv("DATABASE_URL")
+    if database_url is None:
+        database_url = "postgresql+asyncpg://gramsetu:change-me@localhost:5432/gramsetu"
+    hostname = urlsplit(database_url).hostname
+    if hostname is None or hostname not in {
+        "localhost",
+        "127.0.0.1",
+        "::1",
+        "postgres",
+        "host.docker.internal",
+    }:
+        raise RuntimeError(
+            "Backend tests refuse non-local databases because the suite truncates tables. "
+            "Use TEST_DATABASE_URL for a local disposable PostgreSQL test database."
+        )
+    return database_url
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    """Prevent module-level app imports from inheriting deployment settings."""
+    _ = config
+    os.environ["APP_ENV"] = "development"
+    os.environ["DATABASE_URL"] = _resolve_database_url()
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -36,7 +57,18 @@ def apply_migrations() -> None:
     """Ensure the test database has the latest Alembic schema applied."""
     alembic_cfg = Config(str(_BACKEND_DIR / "alembic.ini"))
     alembic_cfg.set_main_option("script_location", str(_BACKEND_DIR / "migrations"))
-    command.upgrade(alembic_cfg, "head")
+    test_database_url = _resolve_database_url()
+    previous_env = {key: os.environ.get(key) for key in ("APP_ENV", "DATABASE_URL")}
+    os.environ["APP_ENV"] = "development"
+    os.environ["DATABASE_URL"] = test_database_url
+    try:
+        command.upgrade(alembic_cfg, "head")
+    finally:
+        for key, value in previous_env.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
 
 
 @pytest.fixture
@@ -46,6 +78,9 @@ def test_settings() -> Settings:
         app_env="development",
         database_url=_resolve_database_url(),
         jwt_secret="test-only-32-byte-signing-key-for-ci!!",
+        ai_service_url="http://127.0.0.1:8001",
+        object_storage_endpoint="http://127.0.0.1:9000",
+        object_storage_public_url="http://127.0.0.1:9000",
         enable_background_workers=False,
         imd_weather_feed_url=None,
         imd_weather_api_key=None,
@@ -103,6 +138,8 @@ async def app(
     db_session_factory: async_sessionmaker[AsyncSession],
 ) -> AsyncIterator[FastAPI]:
     """Create a FastAPI instance backed by real PostgreSQL repositories."""
+    from app.main import create_app
+
     _ = db_session_factory
     application = create_app(test_settings)
     try:

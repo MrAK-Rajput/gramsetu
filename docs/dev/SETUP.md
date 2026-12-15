@@ -31,3 +31,7 @@ Git; Docker + Docker Compose; Python 3.12+ with `uv`; Node.js LTS + pnpm; JDK 17
 
 ## Verify
 Run each module's tests and lint (see `AGENTS.md` table).
+
+Backend integration tests use a real local PostgreSQL/PostGIS/pgvector database and truncate its tables. Keep `DATABASE_URL` pointed at the local Compose database; if you need to override it for tests, use a local `TEST_DATABASE_URL`. The test harness rejects non-local database hosts to protect hosted environments.
+
+For the complete free-cloud demo deployment, Supabase database/storage setup, Render service configuration, smoke tests, Android URL configuration, and free-tier limits, see [Deployment Guide](./DEPLOYMENT.md).
