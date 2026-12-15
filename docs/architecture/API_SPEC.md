@@ -4,19 +4,19 @@ Base path `/v1`. JSON over HTTPS. Auth: OAuth2/JWT bearer (including browse-only
 
 ## Conventions
 - `Idempotency-Key: <UUIDv7>` header required on all client create/retryable mutation operations (`POST /grievances`, `/inspections/reports`, `/grievances/{id}/reopen`, `/grievances/{id}/feedback`, `/sync/batch`); repeats return the original result (HTTP 200/201 with same body).
-- Pagination: cursor-based. Delta sync: `GET /v1/sync/changes?resource=...&cursor=...`. Resources: `notices`, `directory`, `works`, `schemes`, `feeds`, `grievances`, `inspection_tasks`.
-- Timestamps ISO-8601 UTC. IDs UUID (plus human-readable `tracking_id` on grievances).
+- Consistent RFC 9457 problem-detail errors include structured `error_code` tokens mapped client-side to localized EN/HI messages; timestamps are ISO-8601 UTC (`formatted cleanly for users in UI`), IDs UUID + human-readable `tracking_id`.
+- Pagination: list endpoints (`GET /v1/grievances`) support `limit` + `offset` returning `{ items, total, limit, offset, has_more, next_offset }` in addition to cursor-based delta sync (`GET /v1/sync/changes?resource=...&cursor=...`) for `notices`, `directory`, `works`, `schemes`, `feeds`, `grievances`, `inspection_tasks`.
 
 ## Endpoints
 | Area | Method + path | Roles | Notes |
 |---|---|---|---|
 | Auth | POST `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/guest` | public | `username + PIN` (phone optional, no Aadhaar/SMS OTP); `/auth/guest` issues read-only tenant-scoped token for selected GP |
 | Tenants | GET `/tenants` | public | Lists seeded/available Gram Panchayats for offline/first-run GP selection |
-| Profile | GET/PATCH/DELETE `/me` | resident+ | Exclude `guest`; `DELETE /me` anonymizes PII & revokes credentials (DPDP erasure) |
+| Profile | GET/PATCH/DELETE `/me` | resident+ | Exclude `guest`; `DELETE /me` anonymizes PII, revokes credentials, and purges unreferenced user `MediaAsset` DB rows & object-storage blobs (DPDP erasure) |
 | Consent | POST `/consent/{id}/withdraw` | owner, operator, admin | Audit-logged DPDP consent withdrawal |
-| Notices | GET `/notices`, GET `/notices/{id}` | any (incl. guest) | Excludes expired; supports delta; returns `audio_asset_id` & presigned `audio_url` if present |
+| Notices | GET `/notices`, GET `/notices/{id}` | any (incl. guest) | Excludes expired; accepts optional `?lang=hi|en` returning matching localized `title`/`body` plus `title_en`, `title_hi`, `body_en`, `body_hi`; returns `audio_asset_id` & presigned `audio_url` if present |
 | Notices (admin) | POST/PATCH/DELETE `/admin/notices`, POST `/admin/notices/expire-stale` | official, admin | Audit-logged; optional uploaded audio or non-blocking server TTS generation via AI adapter |
-| Directory & Feeds | GET `/directory`, `/works`, `/charter`, `/feeds/weather`, `/feeds/mandi`, `/feeds/portals`; POST `/admin/feeds/refresh` | any (incl. guest); refresh official+ | Cached public datasets (IMD, Agmarknet) + official read-only portal deep-links |
+| Directory & Feeds | GET `/directory`, `/works`, `/charter`, `/feeds/weather`, `/feeds/mandi`, `/feeds/portals`; POST `/admin/feeds/refresh` | any (incl. guest); refresh official+ | Cached public datasets (IMD, Agmarknet) + official read-only portal deep-links; unconfigured/failed weather & mandi adapters return honest `is_fallback: true` / `stale: true` with empty data (`temperature_c: null`, `commodities: []`) instead of fabricated numbers |
 | Schemes | GET `/schemes`, `/schemes/{id}` | any (incl. guest) | Verified metadata + document links |
 | Grievances | POST `/grievances` | resident, sahayak | Idempotent; returns UUID + human-readable `tracking_id`; accepts optional `operator_id`, `consent_log_id`, `audio_asset_id`, and `media_asset_ids` (up to 5 uploaded photos/files) |
 | | GET `/grievances`, `/grievances/{id}`, `/grievances/{id}/events` | owner, sahayak (own assisted), official, admin | Supports `sort=priority_sla|newest`; plus public `GET /grievances/track/{tracking_id}` returning status timeline without PII *(for assisted beneficiaries)* |

@@ -20,8 +20,8 @@ Phase 5 deterministic keyword/rule classification and PostGIS spatial checks rem
 3. Conditional free-tier `gemini-3.5-flash-lite` structured JSON triage (`TriageResult` via `google-genai`) when ML confidence `< 0.78` or multi-issue cues appear.
 Backend `routing_service.py` pairs triage output with `grievance_embedding` (`embedding_model`-matched `pgvector` cosine >= `0.86` + PostGIS 500m clustering), assigns `department_id`, least-loaded `FIELD_WORKER` `assignee_id`, `priority`, and `sla_due_at` when confidence `>= 0.80` (`SUBMITTED -> ASSIGNED`), creates urgent/clustered `InspectionTask`s, and captures official overrides in `ai_feedback_event`.
 
-## Hardware tiering
-See `OVERVIEW.md`. Voice input is push-to-talk with voice activity detection; critical inputs use constrained vocabularies; mandatory audio/text read-back before submission.
+## Hardware tiering & offline KB fallback
+See `OVERVIEW.md`. Voice input is push-to-talk with voice activity detection plus automatic release on silence, timeout, navigation, or backgrounding; critical inputs use constrained vocabularies; mandatory audio/text read-back before submission. When `/v1/assistant/query` cannot reach the AI service offline, Android `:core:ai` answers verified citizen FAQs directly from a versioned bundled snapshot (`offline_verified_kb.json`) built from `data/rag-corpus/water_sanitation_corpus.json`, displaying exact source title, `passage_ref`, and `verified_at` timestamp (refusing and escalating when no verified match exists).
 
 ## Evaluation
 Targets: ≥90% intent/category accuracy on complaint test set; ≥95% factual faithfulness (zero unsupported claims) on golden Q&A. Methods and results in `docs/testing/AI_EVALUATION.md`.

@@ -6,8 +6,8 @@ Goal: zero data loss and zero duplicates (>99.5% eventual reconciliation accurac
 1. User saves a grievance/inspection. In **one Room transaction**: insert domain row with `client_uuid` (UUIDv7) and `sync_status = SAVED_ON_DEVICE`; insert an outbox row (append-only).
 2. UI shows "Saved on Device (Waiting to Sync)".
 3. WorkManager runs when constraints allow (network available), processing outbox in order.
-4. Request carries `Idempotency-Key = client_uuid`. Media is compressed, uploaded via presigned URL, and its `media_asset_id` is persisted in the local Room row before creating the entity so retries do not re-upload already-stored media (unreferenced uploads are swept by a server TTL job).
-5. On success: store `server_tracking_id`, set `SERVER_ACKNOWLEDGED`, mark outbox row done.
+4. Request carries `Idempotency-Key = client_uuid`. Photos are downsampled (`<= 1280 px`), EXIF-stripped, and compressed (`<= 512 KB` target JPEG / `<= 5 MB` audio), uploaded via presigned URL, and their `media_asset_id`s are persisted in the local Room row before creating the entity so retries do not re-upload already-stored media (unreferenced uploads are swept by a server TTL job).
+5. On success: store `server_tracking_id`, set `SERVER_ACKNOWLEDGED`, mark outbox row done. Offline tracking lookups fall back to cached local draft timeline with explicit `"Saved status on phone (as of ...)"` freshness.
 6. On 2 GB offline voice fallback: if a grievance is submitted with an audio asset and no local transcript, the server acknowledges the ticket immediately (`transcript_status = PENDING`) and triggers asynchronous transcription + categorisation without blocking ticket creation.
 7. On failure: increment attempts, set `FAILED_RETRY`, schedule exponential backoff with jitter; surface persistent failures to the user.
 
