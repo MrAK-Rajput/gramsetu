@@ -1,0 +1,22 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Warm sun accent behind village bridge -->
+    <path
+        android:fillColor="#FFE0B8"
+        android:pathData="M54,28a10,10 0,1 1,0 20a10,10 0,1 1,0 -20z" />
+    <!-- Village roof / Panchayat arch -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M30,52 L54,34 L78,52 L73,56 L54,42 L35,56 Z" />
+    <!-- Bridge deck (Setu) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M24,62 H84 V68 H24 Z" />
+    <!-- Bridge arches -->
+    <path
+        android:fillColor="#D2F2E2"
+        android:pathData="M28,68 H36 V78 H28 Z M50,68 H58 V78 H50 Z M72,68 H80 V78 H72 Z" />
+</vector>

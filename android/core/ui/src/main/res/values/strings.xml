@@ -53,4 +53,10 @@
     <string name="voice_clip_label">Voice recording</string>
     <string name="photo_attachment_desc">Attached photo</string>
     <string name="error_outbox_auth_required">Sign in with your PIN to upload saved complaints.</string>
+    <string name="action_loading">Loading…</string>
+    <string name="voice_tap_to_speak">Tap to speak</string>
+    <string name="voice_listening_now">Listening… tap to stop</string>
+    <string name="voice_processing_now">Understanding voice…</string>
+    <string name="step_progress_a11y">Step %1$d of %2$d: %3$s</string>
+    <string name="navigate_back_desc">Back</string>
 </resources>

@@ -27,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -45,10 +46,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -58,6 +61,11 @@ import com.gramsetu.core.domain.model.LanguageCode
 import com.gramsetu.core.domain.model.SessionMode
 import com.gramsetu.core.domain.model.UserRole
 import com.gramsetu.core.ui.theme.GramSetuTheme
+import com.gramsetu.core.ui.theme.GramSetuTransitions
+import com.gramsetu.core.ui.theme.GramSetuTransitions.popEnter
+import com.gramsetu.core.ui.theme.GramSetuTransitions.popExit
+import com.gramsetu.core.ui.theme.GramSetuTransitions.pushEnter
+import com.gramsetu.core.ui.theme.GramSetuTransitions.pushExit
 import com.gramsetu.feature.assistant.AssistantRoute
 import com.gramsetu.feature.field.FieldRoute
 import com.gramsetu.feature.grievance.GrievanceRoute
@@ -196,12 +204,25 @@ class MainActivity : AppCompatActivity() {
                     add(BottomTabSpec("field", OnboardingR.string.nav_field, vectorIcon = Icons.Filled.Build))
                 }
             }
-        NavigationBar {
+        val scheme = MaterialTheme.colorScheme
+        NavigationBar(
+            containerColor = scheme.surfaceContainerLow,
+            tonalElevation = GramSetuTheme.elevation.stickyBar,
+        ) {
             tabs.forEach { tab ->
                 val label = stringResource(id = tab.labelRes)
                 NavigationBarItem(
                     selected = currentRoute == tab.route,
                     onClick = { onSelectRoute(tab.route) },
+                    alwaysShowLabel = true,
+                    colors =
+                        NavigationBarItemDefaults.colors(
+                            selectedIconColor = scheme.onPrimaryContainer,
+                            selectedTextColor = scheme.primary,
+                            indicatorColor = scheme.primaryContainer,
+                            unselectedIconColor = scheme.onSurfaceVariant,
+                            unselectedTextColor = scheme.onSurfaceVariant,
+                        ),
                     icon = {
                         when {
                             tab.vectorIcon != null -> Icon(imageVector = tab.vectorIcon, contentDescription = label)
@@ -209,7 +230,14 @@ class MainActivity : AppCompatActivity() {
                                 Icon(painter = painterResource(id = tab.drawableIconRes), contentDescription = label)
                         }
                     },
-                    label = { Text(text = label) },
+                    label = {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
                 )
             }
         }
@@ -233,70 +261,115 @@ class MainActivity : AppCompatActivity() {
         }
 
         var openTrackTabNonce by remember { mutableIntStateOf(0) }
+        val reduceMotion = GramSetuTheme.motion.reduceMotion
         NavHost(
             navController = navController,
             startDestination = startDestination,
+            enterTransition = {
+                if (isShellTabTransition(initialState.destination.route, targetState.destination.route)) {
+                    GramSetuTransitions.tabEnter(reduceMotion)
+                } else {
+                    pushEnter(reduceMotion)
+                }
+            },
+            exitTransition = {
+                if (isShellTabTransition(initialState.destination.route, targetState.destination.route)) {
+                    GramSetuTransitions.tabExit(reduceMotion)
+                } else {
+                    pushExit(reduceMotion)
+                }
+            },
+            popEnterTransition = { popEnter(reduceMotion) },
+            popExitTransition = { popExit(reduceMotion) },
         ) {
-            composable("language_onboarding") {
-                LanguageOnboardingRoute(
-                    onLanguageConfirmed = { lang ->
-                        val target = if (ready.sessionMode == null) "profile_switcher" else "welcome"
-                        applyAppLocale(lang)
-                        navController.navigate(target) {
-                            popUpTo("language_onboarding") { inclusive = true }
-                            launchSingleTop = true
-                        }
-                    },
-                )
-            }
-            composable("profile_switcher") {
-                ProfileSwitcherRoute(
-                    onSessionReady = {
-                        navController.navigate("welcome") {
-                            popUpTo(0) { inclusive = true }
-                            launchSingleTop = true
-                        }
-                    },
-                )
-            }
-            composable("welcome") {
-                WelcomeDestination(
-                    ready = ready,
-                    navController = navController,
-                    onNavigateToProfileSwitcher = navigateToProfileSwitcher,
-                    onOpenMyComplaints = {
-                        openTrackTabNonce += 1
-                        navigateTopLevelTab(navController, "grievance")
-                    },
-                )
-            }
-            composable("hub") {
-                PanchayatHubRoute(
-                    onBack = { navController.popBackStack() },
-                    onSessionEnded = navigateToProfileSwitcher,
-                    onOpenPortalUrl = { url -> openExternalPortal(url) },
-                    showBackButton = false,
-                )
-            }
-            composable("grievance") {
-                GrievanceRoute(
-                    onBack = { navController.popBackStack() },
-                    onSwitchProfile = navigateToProfileSwitcher,
-                    onSessionEnded = navigateToProfileSwitcher,
-                    openTrackTabNonce = openTrackTabNonce,
-                )
-            }
-            composable("assistant") {
-                AssistantRoute(
-                    onBack = { navController.popBackStack() },
-                    onSessionEnded = navigateToProfileSwitcher,
-                    onOpenGrievance = { navigateTopLevelTab(navController, "grievance") },
-                    showBackButton = false,
-                )
-            }
-            composable("field") {
-                FieldRoute(onBack = { navController.popBackStack() }, showBackButton = false)
-            }
+            addOnboardingDestinations(navController = navController, ready = ready)
+            addMainTabDestinations(
+                navController = navController,
+                ready = ready,
+                openTrackTabNonce = openTrackTabNonce,
+                onOpenMyComplaints = {
+                    openTrackTabNonce += 1
+                    navigateTopLevelTab(navController, "grievance")
+                },
+                onNavigateToProfileSwitcher = navigateToProfileSwitcher,
+            )
+        }
+    }
+
+    private fun isShellTabTransition(
+        fromRoute: String?,
+        toRoute: String?,
+    ): Boolean = fromRoute in MAIN_SHELL_ROUTES && toRoute in MAIN_SHELL_ROUTES
+
+    private fun NavGraphBuilder.addOnboardingDestinations(
+        navController: NavHostController,
+        ready: AppAuthSessionState.Ready,
+    ) {
+        composable("language_onboarding") {
+            LanguageOnboardingRoute(
+                onLanguageConfirmed = { lang ->
+                    val target = if (ready.sessionMode == null) "profile_switcher" else "welcome"
+                    applyAppLocale(lang)
+                    navController.navigate(target) {
+                        popUpTo("language_onboarding") { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+            )
+        }
+        composable("profile_switcher") {
+            ProfileSwitcherRoute(
+                onSessionReady = {
+                    navController.navigate("welcome") {
+                        popUpTo(0) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+            )
+        }
+    }
+
+    private fun NavGraphBuilder.addMainTabDestinations(
+        navController: NavHostController,
+        ready: AppAuthSessionState.Ready,
+        openTrackTabNonce: Int,
+        onOpenMyComplaints: () -> Unit,
+        onNavigateToProfileSwitcher: () -> Unit,
+    ) {
+        composable("welcome") {
+            WelcomeDestination(
+                ready = ready,
+                navController = navController,
+                onNavigateToProfileSwitcher = onNavigateToProfileSwitcher,
+                onOpenMyComplaints = onOpenMyComplaints,
+            )
+        }
+        composable("hub") {
+            PanchayatHubRoute(
+                onBack = { navController.popBackStack() },
+                onSessionEnded = onNavigateToProfileSwitcher,
+                onOpenPortalUrl = { url -> openExternalPortal(url) },
+                showBackButton = false,
+            )
+        }
+        composable("grievance") {
+            GrievanceRoute(
+                onBack = { navController.popBackStack() },
+                onSwitchProfile = onNavigateToProfileSwitcher,
+                onSessionEnded = onNavigateToProfileSwitcher,
+                openTrackTabNonce = openTrackTabNonce,
+            )
+        }
+        composable("assistant") {
+            AssistantRoute(
+                onBack = { navController.popBackStack() },
+                onSessionEnded = onNavigateToProfileSwitcher,
+                onOpenGrievance = { navigateTopLevelTab(navController, "grievance") },
+                showBackButton = false,
+            )
+        }
+        composable("field") {
+            FieldRoute(onBack = { navController.popBackStack() }, showBackButton = false)
         }
     }
 
@@ -343,7 +416,7 @@ class MainActivity : AppCompatActivity() {
                     onOpenGrievance = { navigateTopLevelTab(navController, "grievance") },
                     onOpenMyComplaints = onOpenMyComplaints,
                     onOpenAssistant = { navigateTopLevelTab(navController, "assistant") },
-                    onOpenFieldMode = { navController.navigate("field") { launchSingleTop = true } },
+                    onOpenFieldMode = { navigateTopLevelTab(navController, "field") },
                     onRefreshSync = { mainViewModel.refreshSync() },
                     onRequestServerSignIn = {
                         mainViewModel.clearServerLinkMessage()
