@@ -21,3 +21,27 @@ subprojects {
         allRules = false
     }
 }
+
+import org.gradle.api.tasks.testing.Test
+
+subprojects {
+    tasks.withType<Test>().configureEach {
+
+        // Use Maven Central's alternate endpoint for Robolectric.
+        systemProperty(
+            "robolectric.dependency.repo.url",
+            "https://repo.maven.apache.org/maven2"
+        )
+
+        systemProperty(
+            "robolectric.dependency.repo.id",
+            "central"
+        )
+
+        // Temporary diagnostic logging
+        systemProperty(
+            "robolectric.logging.enabled",
+            "true"
+        )
+    }
+}
