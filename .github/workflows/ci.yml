@@ -27,8 +27,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Start Postgres (PostGIS + pgvector) service
-        run: docker compose --env-file .env.example -f infra/docker-compose.yml up -d --wait postgres
+      - name: Start Postgres (PostGIS + pgvector) and MinIO services
+        run: |
+          docker compose --env-file .env.example -f infra/docker-compose.yml up -d --wait postgres
+          docker compose --env-file .env.example -f infra/docker-compose.yml up -d minio minio-init
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:9000/minio/health/live >/dev/null; then
+              break
+            fi
+            sleep 2
+          done
+          curl -fsS http://localhost:9000/minio/health/live
+          for i in $(seq 1 15); do
+            if [ "$(docker inspect -f '{{.State.ExitCode}}' gramsetu-minio-init 2>/dev/null || echo 1)" = "0" ] && \
+               [ "$(docker inspect -f '{{.State.Running}}' gramsetu-minio-init 2>/dev/null || echo true)" = "false" ]; then
+              break
+            fi
+            sleep 2
+          done
       - uses: astral-sh/setup-uv@v5
       - name: Install backend dependencies
         working-directory: backend
@@ -42,6 +58,11 @@ jobs:
         working-directory: backend
         env:
           DATABASE_URL: postgresql+asyncpg://gramsetu:change-me@localhost:5432/gramsetu
+          OBJECT_STORAGE_ENDPOINT: http://localhost:9000
+          OBJECT_STORAGE_PUBLIC_URL: http://localhost:9000
+          OBJECT_STORAGE_BUCKET: gramsetu-media
+          OBJECT_STORAGE_ACCESS_KEY: change-me
+          OBJECT_STORAGE_SECRET_KEY: change-me
         run: |
           uv run alembic upgrade head
           uv run pytest -v
@@ -56,12 +77,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Lint, test, and verify APK size budget (< 30 MB)
         working-directory: android
-        run: ./gradlew ktlintCheck detekt testDebugUnitTest checkDebugApkSize --no-daemon
+        run: |
+          chmod +x ./gradlew
+          ./gradlew ktlintCheck detekt testDebugUnitTest checkDebugApkSize --no-daemon
   web-admin:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
+        with:
+          version: "9.15.4"
       - uses: actions/setup-node@v4
         with:
           node-version: "22"

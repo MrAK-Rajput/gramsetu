@@ -8,7 +8,7 @@ COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 
 COPY backend/alembic.ini ./
-COPY backend/alembic ./alembic
+COPY backend/migrations ./migrations
 COPY backend/app ./app
 COPY backend/scripts ./scripts
 COPY data /data
