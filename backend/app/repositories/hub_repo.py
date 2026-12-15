@@ -48,6 +48,26 @@ class SqlAlchemyHubRepository:
             stmt = select(GramPanchayat).where(GramPanchayat.id == tenant_id)
             return (await session.execute(stmt)).scalar_one_or_none()
 
+    async def list_active_tenant_ids(self) -> list[UUID]:
+        """List active GramPanchayat IDs for background maintenance sweeps."""
+        async with self._session_factory() as session:
+            stmt = select(GramPanchayat.id).where(GramPanchayat.is_active.is_(True))
+            return list((await session.scalars(stmt)).all())
+
+    async def get_tenant_centroid(self, tenant_id: UUID) -> tuple[float, float] | None:
+        """Return `(latitude, longitude)` centroid from PostGIS `geo_boundary` if present."""
+        async with self._session_factory() as session:
+            geom = cast(GramPanchayat.geo_boundary, Geometry)
+            centroid = func.ST_Centroid(geom)
+            stmt = select(func.ST_Y(centroid), func.ST_X(centroid)).where(
+                GramPanchayat.id == tenant_id,
+                GramPanchayat.geo_boundary.is_not(None),
+            )
+            row = (await session.execute(stmt)).first()
+            if row is None or row[0] is None or row[1] is None:
+                return None
+            return float(row[0]), float(row[1])
+
     async def list_active_notices(
         self,
         *,
@@ -283,7 +303,7 @@ class SqlAlchemyHubRepository:
         self,
         *,
         tenant_id: UUID,
-        actor_id: UUID,
+        actor_id: UUID | None,
         now: datetime,
     ) -> list[UUID]:
         """Transition expired published notices to status='expired' and audit-log each sweep."""

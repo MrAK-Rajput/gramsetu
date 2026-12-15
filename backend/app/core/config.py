@@ -48,8 +48,12 @@ class Settings(BaseSettings):
     ai_service_api_key: str = "change-me"
     enable_background_workers: bool = False
     background_worker_interval_seconds: int = 30
+    feed_refresh_interval_seconds: int = 3600
+    media_orphan_max_age_hours: int = 24
     imd_weather_feed_url: str | None = None
+    imd_weather_api_key: str | None = None
     agmarknet_mandi_feed_url: str | None = None
+    agmarknet_api_key: str | None = None
     public_feed_ttl_seconds: int = 3600
 
     @model_validator(mode="after")

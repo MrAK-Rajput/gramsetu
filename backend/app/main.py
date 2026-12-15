@@ -30,6 +30,7 @@ from app.repositories.sql_auth_repo import (
 from app.repositories.sync_repo import SqlAlchemySyncRepository
 from app.services.ai_client import AiServiceClient
 from app.services.hub_adapters import NoticeTtsSynthesizer, PublicFeedAdapter
+from app.services.maintenance_worker import run_periodic_maintenance
 from app.services.storage_service import ObjectStorageService
 from app.services.voice_worker import process_pending_voice_grievances
 
@@ -103,6 +104,9 @@ def create_app(
 
             async def _worker_loop() -> None:
                 interval = max(5, resolved_settings.background_worker_interval_seconds)
+                maint_interval = max(60, resolved_settings.feed_refresh_interval_seconds)
+                last_maint_run = 0.0
+                loop = asyncio.get_running_loop()
                 while True:
                     try:
                         await process_pending_voice_grievances(
@@ -112,6 +116,19 @@ def create_app(
                         )
                     except Exception as exc:  # noqa: BLE001
                         logger.warning("Background voice worker iteration failed: %s", exc)
+                    now_mono = loop.time()
+                    if last_maint_run == 0.0 or (now_mono - last_maint_run) >= maint_interval:
+                        last_maint_run = now_mono
+                        try:
+                            await run_periodic_maintenance(
+                                settings=resolved_settings,
+                                hub_repo=resolved_hub_repo,
+                                media_repo=resolved_media_repo,
+                                storage_service=resolved_storage,
+                                feed_adapter=resolved_feed_adapter,
+                            )
+                        except Exception as exc:  # noqa: BLE001
+                            logger.warning("Periodic maintenance sweep failed: %s", exc)
                     await asyncio.sleep(interval)
 
             bg_task = asyncio.create_task(_worker_loop())

@@ -269,6 +269,7 @@ class HubService:
                 )
 
         tenant = await self._repo.get_tenant_summary(auth.tenant_id)
+        coords = await self._repo.get_tenant_centroid(auth.tenant_id)
         gp_name = tenant.name if tenant else "Gram Panchayat"
         district = tenant.district if tenant else "District"
         state = tenant.state if tenant else "State"
@@ -278,6 +279,8 @@ class HubService:
             gp_name=gp_name,
             district=district,
             state=state,
+            latitude=coords[0] if coords else None,
+            longitude=coords[1] if coords else None,
         )
         is_fallback = bool(payload.get("is_fallback"))
         saved = await self._repo.save_feed_cache(
@@ -306,6 +309,7 @@ class HubService:
         """Refresh selected public feeds as an official/admin with audit logging."""
         actor_id = self._require_official_actor(auth)
         tenant = await self._repo.get_tenant_summary(auth.tenant_id)
+        coords = await self._repo.get_tenant_centroid(auth.tenant_id)
         gp_name = tenant.name if tenant else "Gram Panchayat"
         district = tenant.district if tenant else "District"
         state = tenant.state if tenant else "State"
@@ -317,6 +321,8 @@ class HubService:
                 gp_name=gp_name,
                 district=district,
                 state=state,
+                latitude=coords[0] if coords else None,
+                longitude=coords[1] if coords else None,
             )
             is_fallback = bool(payload.get("is_fallback"))
             saved = await self._repo.save_feed_cache(

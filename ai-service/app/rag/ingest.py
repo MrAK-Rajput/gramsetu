@@ -1,5 +1,6 @@
 """Verified-only FAISS + BM25 RAG corpus ingestion from Postgres payloads or local JSON files."""
 
+import asyncio
 import json
 import re
 import unicodedata
@@ -189,3 +190,26 @@ async def build_and_persist_faiss_index(
         embedding_model=embedding_model,
         index_path=str(faiss_file),
     )
+
+
+async def _cli_main() -> None:
+    from app.core.config import get_ai_settings
+
+    settings = get_ai_settings()
+    provider = EmbeddingProvider(settings)
+    store = await build_and_persist_faiss_index(settings=settings, embedding_provider=provider)
+    print(
+        json.dumps(
+            {
+                "indexed_documents": store.indexed_documents,
+                "indexed_chunks": len(store.chunks),
+                "skipped_unverified_documents": store.skipped_unverified_documents,
+                "embedding_model": store.embedding_model,
+                "index_path": store.index_path,
+            }
+        )
+    )
+
+
+if __name__ == "__main__":
+    asyncio.run(_cli_main())
