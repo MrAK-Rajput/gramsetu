@@ -1,6 +1,12 @@
-# web-admin
-Panchayat admin console: grievances, assignment, notices, corpus verification, analytics.
+# Web Admin
+Next.js/TypeScript Panchayat console for grievances, assignments, notices, verified corpus moderation, and analytics.
 
-**Status:** not scaffolded yet (see `docs/agent/TASKS.md`, T-070).
-**Rules:** follow `AGENTS.md` and `.agents/rules/`. Do not create code here before the scaffolding task is started. When scaffolded, update `AGENTS.md` commands, `docs/dev/SETUP.md`, `docs/architecture/FOLDER_STRUCTURE.md` and CI.
-**Planned stack:** React / Next.js (TypeScript strict).
+## Local commands
+```bash
+cd web-admin
+pnpm install --frozen-lockfile
+pnpm dev
+pnpm lint && pnpm test && pnpm build
+```
+
+The browser API origin is compiled into the app using `NEXT_PUBLIC_API_BASE_URL`. Set it before building and allow the deployed web-admin origin in backend `CORS_ORIGINS`. Never put backend/database/storage/AI secrets in `NEXT_PUBLIC_*` variables. For Render deployment and production build checks, see [Deployment Guide](../docs/dev/DEPLOYMENT.md).

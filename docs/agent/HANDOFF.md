@@ -1,21 +1,24 @@
-# Handoff (overwrite at the end of every session)
+# Handoff
 - **Date:** 2026-12-15
-- **Agent/tool:** Antigravity
-- **Task:** Full-stack deployment readiness, live external Weather/Mandi adapters, containerization & TLS proxy (`feature/full-stack-stabilisation`)
+- **Agent/tool:** Copilot SDK
+- **Task:** T-091 - free-cloud deployment readiness
 - **Branch:** `feature/full-stack-stabilisation`
 - **Done:**
-  - Committed `fastapi[standard]` dependency & `uv.lock` updates for `backend` and `ai-service`.
-  - Added container builds (`backend/Dockerfile`, `ai-service/Dockerfile`, `web-admin/Dockerfile`, `.dockerignore`), `NEXT_OUTPUT_STANDALONE=1` support in `web-admin/next.config.ts`, `infra/Caddyfile` single-origin reverse proxy (backend `/v1/*`, SigV4 MinIO `/<bucket>/*`, Next.js `/*`), and `infra/docker-compose.prod.yml` (incl. dedicated `backend-worker`).
-  - Wired Open-Meteo weather (with PostGIS centroid / district fallback) and `data.gov.in` Agmarknet mandi JSON normalization in `backend/app/services/hub_adapters.py` (`PublicFeedAdapter`), added periodic notice-expiry / feed-refresh / media-TTL maintenance in `backend/app/services/maintenance_worker.py`, added `ai-service` CLI ingest (`python -m app.rag.ingest`) and `backend/scripts/bootstrap_prod.py`, and documented deployment in `docs/dev/DEPLOYMENT.md`.
-  - Populated remaining `.env` placeholders (`JWT_SECRET`, `DATABASE_URL`, `AGMARKNET_API_KEY`, `IMD_WEATHER_FEED_URL`) and added `web-admin/.env.local` (both gitignored).
-- **Files changed:** `.dockerignore`, `.env.example`, `ai-service/{Dockerfile,pyproject.toml,uv.lock,app/rag/ingest.py}`, `backend/{Dockerfile,pyproject.toml,uv.lock,app/core/config.py,app/main.py,app/repositories/hub_repo.py,app/services/{hub_adapters,hub_service,maintenance_worker}.py,scripts/bootstrap_prod.py,tests/test_hub_feed_adapters.py}`, `web-admin/{Dockerfile,next.config.ts}`, `infra/{Caddyfile,docker-compose.prod.yml}`, `docs/{dev/{DEPLOYMENT,ENV_VARS},testing/TEST_PLAN,agent/HANDOFF,audit/AGENT_ACTIVITY_LOG}.md`, `CHANGELOG.md`.
+  - Prepared a synthetic-data demo deployment path using Render Free for the backend, AI service, and web-admin, with Supabase Free for Postgres/PostGIS/pgvector and private S3-compatible media storage.
+  - Updated the SigV4 signer to include endpoint path prefixes, with a regression test for Supabase's `/storage/v1/s3` endpoint.
+  - Hardened backend test setup to refuse non-local databases before app startup; pinned test storage/AI endpoints to localhost.
+  - Isolated AI tests from deployment `.env` values, disabled live Gemini credentials in tests, and moved generated FAISS indexes into a temporary directory.
+  - Wrote the detailed setup, free-tier constraints, environment configuration, bootstrap, smoke-test, Android URL, and rollback instructions; updated related setup/operations docs and service READMEs.
+  - Preserved synthetic-only and no-card guardrails. No schema, auth/RBAC, sync protocol, CI, or dependency changes were made.
+  - Updated task/state/activity/known-issue documentation. T-091 remains in progress pending hosted provider smoke validation.
+- **Files changed:** `.env.example`; `backend/app/core/config.py`; `backend/app/services/storage_service.py`; backend test fixtures and tests; `ai-service/tests/conftest.py`; service READMEs; `docs/dev/*`; `docs/ops/*`; `docs/architecture/OVERVIEW.md`; `docs/architecture/TECH_STACK.md`; `docs/architecture/decisions/ADR-0007-mvp-scope-pilot-languages-hosting.md`; `docs/testing/TEST_STRATEGY.md`; `docs/testing/KNOWN_ISSUES.md`; `docs/agent/*`; `docs/audit/AGENT_ACTIVITY_LOG.md`; `CHANGELOG.md`; root and infra READMEs.
 - **Tests run:**
-  - `infra`: `docker compose --env-file .env -f infra/docker-compose.prod.yml config --quiet` (exit 0).
-  - `backend`: `uv lock --check` (85 packages), `uv run ruff check .` (passed), `uv run mypy .` (98 files, 0 issues), `uv run pytest --noconftest tests/test_dpdp_unit_contracts.py tests/test_hub_feed_adapters.py -v` (**6 passed**), `Settings(app_env='production')` validated cleanly against `.env`.
-  - `ai-service`: `uv lock --check` (92 packages), `uv run ruff check .` (passed), `uv run mypy .` (42 files, 0 issues), `uv run pytest -v` (**12 passed**), `uv run python -m app.eval.run_eval` (`1.0` across all gates).
-  - `web-admin`: `pnpm audit` (0 vulnerabilities), `pnpm lint` (passed), `pnpm test` (3 files, **5 passed**), `pnpm build` (passed).
-- **Next:** Launch Docker Desktop, run `docker compose --env-file .env -f infra/docker-compose.prod.yml up -d --build`, start `cloudflared tunnel --url http://localhost:80` (for college live demo HTTPS) or set `CADDY_SITE_ADDRESS`, run `bootstrap_prod` + `python -m app.rag.ingest` with your `LLM_API_KEY`, build the Android release APK with `-PGRAMSETU_API_BASE_URL=https://<host>/`, and close `T-090`/`T-091`.
-- **Open questions:** Confirm HTTPS tunnel/domain hostname and PR merge into `main`.
-- **Known issues:** Docker Desktop daemon is stopped in this session (`//./pipe/dockerDesktopLinuxEngine` unavailable), so full container build, Alembic live DB migration, and Postgres integration `pytest` run once Docker Desktop is started.
-## Template for next handoff
-Date · Agent · Task ID · Branch/PR · Done · Files · Tests + results · Next · Open questions · Known issues
+  - Backend `uv run pytest -v`: **67 passed** against disposable local Postgres/PostGIS/pgvector and MinIO containers; both test containers were stopped and removed.
+  - Backend `uv run ruff check .` and `uv run mypy .`: passed.
+  - AI service `uv run pytest -v`: **12 passed**; `uv run ruff check .` and `uv run mypy .`: passed.
+  - AI `uv run python -m app.eval.run_eval`: passed; intent `36/36`, priority `12/12`, citations/faithfulness/refusals `28/28`.
+  - Web-admin `pnpm lint`, `pnpm test` (**5 passed**), and `pnpm build`: passed.
+  - `docker compose --env-file .env.example -f infra/docker-compose.prod.yml config --quiet`: passed.
+- **Next:** With a human-owned provider project, confirm Free signup does not request payment details, deploy synthetic data by following `docs/dev/DEPLOYMENT.md`, and complete the hosted health, auth, upload, and offline-sync smoke tests.
+- **Open questions:** None for implementation. Live provider validation requires human-managed Render/Supabase accounts; if either provider requires a payment method, stop and use the local Docker/tunnel demo.
+- **Known issues:** The cloud path has not been deployed or live-validated; provider extension/search-path configuration and S3 signing against Supabase remain unverified. Render Free sleeps and has ephemeral storage; this is not suitable for real civic personal data or production. Separate local report files are excluded from this push pending privacy review.
