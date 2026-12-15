@@ -1,7 +1,7 @@
 # Project State
 _Last updated: 2026-12-16 by GitHub Copilot (`T-092` shared Android UI foundation)_
 
-**Phase:** Audit follow-ups `T-083`–`T-088` complete; `T-092` shared Android UI foundation committed locally with remote push and SDK validation pending; next Phase 9 (`T-090`)
+**Phase:** Audit follow-ups `T-083`–`T-088` complete; `T-092` shared Android UI foundation committed and pushed, with SDK validation pending; next Phase 9 (`T-090`)
 **Code status:** `infra/` (Docker Postgres+PostGIS+pgvector & MinIO verified), `backend/` (`0004`+`0005` Alembic migrations, P0 ownership/rate-limit/bbox/bilingual/DPDP media purge/pagination; `62 passed`), `ai-service/` (`12 passed`, `1.0` across all offline golden evals), `android/` (Room v11 `MIGRATION_10_11`, Material 3 4-tile Home & 4-step Grievance stepper, EXIF-stripped thumbnails, offline verified KB, 200% font-scale tests; `7.84 MB` `arm64-v8a` release APK), and `web-admin/` (`5 passed`).
 **Docs status:** v0.2 reconciled (`T-001`), `D-001`…`D-013` & `ADR-0007`…`ADR-0010` (`T-002`), and Phases 1–7 documented.
 
@@ -49,7 +49,7 @@ _Last updated: 2026-12-16 by GitHub Copilot (`T-092` shared Android UI foundatio
 - T-088 Full-stack stabilisation (`feature/full-stack-stabilisation` Phases 1–5, `AUDIT.md`): Room v8→v11 (`owner_profile_id` isolation, `location_label`, bilingual `cached_notice`), Alembic `0004`+`0005`, Guest/Resident token isolation, active GPS + Ward/Landmark fallback, `offline_verified_kb.json` AI KB, lifecycle mic release, app-wide EN/HI locale switching, PIN-gated DPDP confirmations, Material 3 4-tile Home & 4-step Grievance UI/UX overhaul (`7.84 MB` arm64 release APK), 200% font-scale Robolectric tests, `MANUAL_TEST_CHECKLIST.md`, and `BACKLOG.md` (`62 passed` backend, `12 passed` AI, `5 passed` web-admin, `BUILD SUCCESSFUL` Android)
 
 ## In progress
-- `T-092`: Shared Android Material 3 theme and reusable UI components; formatting/static checks passed; Android compile/tests and remote push remain blocked by missing SDK and unavailable terminal output.
+- `T-092`: Shared Android Material 3 theme and reusable UI components; formatting/static checks passed and branch push verified; Android compile/tests remain blocked by missing SDK.
 
 ## Next up
 - `T-090`: Demo script, project report assets (Phase 9)
