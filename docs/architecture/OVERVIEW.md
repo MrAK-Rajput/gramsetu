@@ -37,7 +37,7 @@ Style: **modular monolith backend** (core transactional APIs) plus a **separatel
 | High | > 4 GB (4–6 GB RAM) | Same as mid with additional cached packs; still no continuous background inference |
 
 ## Deployment
-Docker containers (backend, ai-service, web-admin, Postgres/PostGIS, MinIO) behind TLS; see `docs/ops/DEPLOYMENT.md`.
+The self-hosted deployment is Docker Compose (backend, ai-service, web-admin, PostgreSQL/PostGIS, MinIO) behind TLS. An optional Render Free + Supabase Free deployment is documented for synthetic-data demos only; it has cold starts, ephemeral service filesystems, quotas, and no production SLA. See `docs/dev/DEPLOYMENT.md` and `docs/ops/DEPLOYMENT.md`.
 
 ## Related
 `TECH_STACK.md`, `DATA_MODEL.md`, `API_SPEC.md`, `SYNC_PROTOCOL.md`, `AI_DESIGN.md`, `FOLDER_STRUCTURE.md`, `decisions/`.

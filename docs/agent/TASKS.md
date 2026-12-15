@@ -64,8 +64,11 @@ Statuses: TODO · IN PROGRESS · BLOCKED · REVIEW · DONE. Take the top unblock
 - [x] T-088 Full-stack stabilisation, P0/P1/P2 logic & Material 3 UI/UX overhaul across Phases 1–5 (`AUDIT.md`) — DONE
 
 ## Phase 9 — Demo and release
-- [ ] T-090 Demo script, project report assets — TODO
-- [ ] T-091 Release candidate v0.x — TODO
+- [x] T-090 Demo script, project report assets — DONE (2026-12-15: report draft and 42-page PDF prepared locally; remote publication is deferred pending privacy review)
+- [ ] T-091 Release candidate v0.x — IN PROGRESS
+  - Plan: support Supabase Storage's S3 endpoint prefix in the existing SigV4 signer; isolate destructive backend tests and AI tests from deployment environment settings; document a no-card Render + Supabase synthetic-data deployment and step-by-step validation; run backend, AI, web-admin, and Compose checks.
+  - Planned files: `.env.example`; backend settings, storage signer, and tests; AI test environment; deployment/setup/environment/operations/testing docs and service READMEs; architecture ADR/state, activity log, handoff, and changelog.
+  - Guardrails: no schema/migration, auth/RBAC, sync, CI, or dependency changes; hosted provider configuration and live S3 smoke tests remain unverified until a human-owned demo project is available.
 
 ## Ideas / Parking lot
 (Agents: add out-of-scope ideas here; do not implement.)

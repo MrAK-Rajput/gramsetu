@@ -1,6 +1,13 @@
-# ai-service
-Isolated inference service: Google Gemini speech/ASR/TTS/translation, vector RAG with citations, grievance classifier, PII scrubbing.
+# AI Service
+Isolated FastAPI inference service for Gemini speech/ASR/TTS/translation, verified-document RAG, grievance classification, embeddings, and PII scrubbing.
 
-**Status:** not scaffolded yet (see `docs/agent/TASKS.md`, T-060).
-**Rules:** follow `AGENTS.md` and `.agents/rules/`. Do not create code here before the scaffolding task is started. When scaffolded, update `AGENTS.md` commands, `docs/dev/SETUP.md`, `docs/architecture/FOLDER_STRUCTURE.md` and CI.
-**Stack:** Python, FastAPI, Google Gemini API (`google-genai` free tier for LLM, TTS, ASR, embeddings), pgvector/FAISS + BM25 RAG, classifier (see `AI_DESIGN.md`).
+## Local commands
+```bash
+cd ai-service
+uv sync --locked
+uv run fastapi dev --port 8001
+uv run ruff check . && uv run mypy . && uv run pytest -v
+uv run python -m app.eval.run_eval
+```
+
+The service falls back to local classification, embeddings, speech, and extractive answers when external providers are unavailable; AI remains optional to core civic workflows. For Render Free deployment, runtime variables, cold-start behavior, and health checks, see [Deployment Guide](../docs/dev/DEPLOYMENT.md).

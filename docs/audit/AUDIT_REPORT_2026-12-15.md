@@ -21,3 +21,25 @@
 
 ## 4. AI Golden-Set Re-Evaluation (`docs/testing/AI_EVALUATION.md`)
 - `uv run python -m app.eval.run_eval` (`offline_deterministic`): `36/36` complaint intent (`1.0`), `12/12` priority (`1.0`), `12/12` positive citation presence (`1.0`), `1.0` faithfulness, `16/16` negative refusal correctness (`1.0`), `failures: []`.
+
+## 5. T-091 Free-Cloud Deployment Change Review
+
+**Reviewer:** Copilot SDK · **Change scope:** Supabase S3 endpoint-prefix signing, backend/AI test isolation, and the synthetic-only Render + Supabase guide.
+
+- **Dependencies:** No manifests or lockfiles changed for T-091.
+- **Database safety:** Backend pytest rejects non-local database hosts before application import and prefers `TEST_DATABASE_URL`; full backend tests passed against disposable local Postgres/PostGIS/pgvector and MinIO services.
+- **Storage signing:** A focused SigV4 test recomputes and verifies the canonical request signature with the Supabase `/storage/v1/s3` endpoint prefix. Live provider signing remains unverified.
+- **AI test isolation:** AI tests replace host credentials and index/corpus paths; no external model key is needed for the offline test/evaluation run.
+- **API/schema/sync:** No API, schema, auth/RBAC, or sync contract changes were made. No contract-documentation drift was introduced.
+- **Privacy and publishing:** The deployment guide restricts hosted demo use to synthetic records. Separate untracked report artifacts containing personal identifiers and generated build output were excluded from this push; sanitize and review before publishing.
+- **Secret scan:** No common credential formats were found in added tracked lines. This pattern scan is not a substitute for provider-side secret scanning.
+- **Open deployment risk:** Render/Supabase provisioning, PostGIS/vector search-path behavior, database connectivity, and live S3 upload/read/delete are not provider-validated. R12 remains open; hosted smoke tests are a release gate.
+
+### T-091 validation
+
+- Backend: `uv run pytest -v` — **67 passed**; `uv run ruff check .` and `uv run mypy .` — **passed**.
+- AI service: `uv run pytest -v` — **12 passed**; `uv run ruff check .` and `uv run mypy .` — **passed**.
+- AI evaluation: `uv run python -m app.eval.run_eval` — **passed** (intent `36/36`, priority `12/12`, QA gates `28/28`).
+- Web-admin: `pnpm lint`, `pnpm test` (**5 passed**), and `pnpm build` — **passed**.
+- Production Compose: `docker compose --env-file .env.example -f infra/docker-compose.prod.yml config --quiet` — **passed**.
+- `git diff --check` — **passed**.

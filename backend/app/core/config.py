@@ -58,7 +58,7 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_non_dev_secret(self) -> "Settings":
-        """Reject placeholder or short JWT, AI service, and MinIO secrets outside development."""
+        """Reject placeholder or short JWT, AI service, and storage secrets outside development."""
         if self.app_env != "development":
             if (
                 self.jwt_secret == "change-me"

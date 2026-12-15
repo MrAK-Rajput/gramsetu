@@ -164,7 +164,10 @@ class ObjectStorageService:
         target_base = (base_url or self._public_base).rstrip("/")
         parsed = urlsplit(target_base)
         host_header = parsed.netloc
-        canonical_uri = f"/{self._bucket}/{quote(object_key.lstrip('/'), safe='/')}"
+        endpoint_path = parsed.path.rstrip("/")
+        canonical_uri = (
+            f"{endpoint_path}/{self._bucket}/{quote(object_key.lstrip('/'), safe='/')}"
+        )
 
         if content_type is not None:
             signed_headers = "content-type;host"
@@ -199,4 +202,5 @@ class ObjectStorageService:
         signature = hmac.new(
             signing_key, string_to_sign.encode("utf-8"), hashlib.sha256
         ).hexdigest()
-        return f"{target_base}{canonical_uri}?{canonical_query}&X-Amz-Signature={signature}"
+        target_origin = f"{parsed.scheme}://{parsed.netloc}"
+        return f"{target_origin}{canonical_uri}?{canonical_query}&X-Amz-Signature={signature}"

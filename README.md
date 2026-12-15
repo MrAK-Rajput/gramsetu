@@ -2,7 +2,7 @@
 
 > *Gram* (village) + *Setu* (bridge). An offline-first, multilingual, voice-assisted mobile and web system for rural service discovery, grievance redressal and grounded advisory, anchored at the Gram Panchayat level.
 
-**Status:** Planning complete, implementation not started (see `docs/agent/PROJECT_STATE.md`)
+**Status:** MVP implementation and local Docker stack complete; the free-cloud synthetic demo deployment path is documented, with hosted-provider verification pending (see `docs/agent/PROJECT_STATE.md`).
 **Context:** B.Tech (AI & Data Science) Semester V Minor Project — MVP scope. Post-MVP phases continue as a larger project (see `docs/product/ROADMAP.md`).
 **Source of truth for scope:** `docs/product/source/Smart_Village_Minor_Project_Synopsis.pdf`, distilled into `docs/product/`.
 
@@ -23,6 +23,7 @@ A unified front door and workflow-coordination layer. It does **not** replace go
 ## Start here
 - Humans: `docs/product/PRD.md` → `docs/architecture/OVERVIEW.md` → `docs/dev/SETUP.md`
 - AI agents: `AGENTS.md` first, then `docs/agent/PROJECT_STATE.md` and `docs/agent/TASKS.md`
+- Demo deployment: [Render Free + Supabase Free guide](docs/dev/DEPLOYMENT.md) (synthetic data only; not production hosting)
 
 ## Core principles (non-negotiable)
 1. Offline-first: local Room DB is the single source of truth on device.
