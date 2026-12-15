@@ -3,57 +3,65 @@ Statuses: TODO · IN PROGRESS · BLOCKED · REVIEW · DONE. Take the top unblock
 
 ## Phase 0 — Bootstrap
 - [x] T-000 Repo bootstrap — DONE
-- [ ] T-001 Human review of all docs; confirm *(proposed)* items — TODO (human)
-- [ ] T-002 Resolve D-001…D-008 in `DECISIONS_PENDING.md`; write resulting ADRs — TODO (human + agent)
+- [x] T-001 Human review of all docs; confirm *(proposed)* items — DONE
+- [x] T-002 Resolve D-001…D-013 in `DECISIONS_PENDING.md`; write resulting ADRs — DONE (ADRs 0007–0010 Proposed; awaiting PR `Accepted` sign-off)
 
 ## Phase 1 — Backend foundation (US-6.3, FR-6.4/6.5)
-- [ ] T-010 `infra/docker-compose.yml` (Postgres+PostGIS, MinIO) + `.env` wiring; update SETUP.md — TODO
-- [ ] T-011 Backend scaffold (FastAPI, uv, ruff, mypy, pytest, health endpoints); add backend CI job — TODO (depends T-010)
-- [ ] T-012 Auth (OAuth2/JWT), RBAC, tenant isolation dependency + tests — TODO (needs approval: auth)
-- [ ] T-013 Core schema + Alembic migrations (tenant, user, notice, grievance, audit, sync_receipt) — TODO (needs approval: schema)
+- [x] T-010 `infra/docker-compose.yml` (Postgres+PostGIS+pgvector, MinIO) + `.env` wiring; update SETUP.md — DONE (verified live: `postgis 3.7.0`, `vector 0.8.7`, `gramsetu-media` bucket)
+- [x] T-011 Backend scaffold (FastAPI, uv, ruff, mypy, pytest, health endpoints); add backend CI job — DONE
+- [x] T-012 Auth (OAuth2/JWT, username+PIN, guest, RBAC), tenant isolation dependency + tests — DONE
+- [x] T-013 Core schema + Alembic migrations (tenant, user, notice, grievance, audit, sync_receipt) — DONE
 
 ## Phase 2 — Android foundation (US-1.x)
-- [ ] T-020 Android scaffold (Compose, MVVM/Clean, Hilt, ktlint/detekt), size budget check; add CI job — TODO
-- [ ] T-021 Language-first onboarding + localisation + font subsetting — TODO
-- [ ] T-022 Encrypted Room + DataStore + multi-profile PIN switching — TODO
-- [ ] T-023 Guest and Sahayak assisted mode + consent capture/log — TODO
+- [x] T-020 Android scaffold (Compose, MVVM/Clean, Hilt, `kotlinx-serialization`, ktlint/detekt), size budget check; add CI job — DONE (debug APK 10.64 MB < 30 MB)
+- [x] T-021 Language-first onboarding + localisation + font subsetting — DONE (APK 11.23 MB < 30 MB)
+- [x] T-022 Encrypted Room + DataStore + multi-profile PIN switching — DONE (`arm64-v8a` 16.93 MB < 30 MB)
+- [x] T-023 Guest and Sahayak assisted mode + consent capture/log — DONE (Room v1→v2 migration tested; `arm64-v8a` 17.08 MB < 30 MB)
 
 ## Phase 3 — Sync and outbox (US-2.x)
-- [ ] T-030 Outbox entity + WorkManager worker with exponential backoff — TODO
-- [ ] T-031 Server idempotent create + `sync_receipt`; replay tests — TODO
-- [ ] T-032 Delta sync + freshness timestamps + sync badges UI — TODO
-- [ ] T-033 Media compression + presigned upload flow — TODO
+- [x] T-030 Outbox entity + WorkManager worker with exponential backoff — DONE
+- [x] T-031 Server idempotent create + `sync_receipt`; replay tests — DONE
+- [x] T-032 Delta sync + freshness timestamps + sync badges UI — DONE
+- [x] T-033 Media compression + presigned upload flow — DONE
 
 ## Phase 4 — Panchayat hub (US-3.x)
-- [ ] T-040 Notices/directory/charter/works backend + expiry — TODO
-- [ ] T-041 Android notice board + audio notices/TTS read-aloud — TODO
-- [ ] T-042 Seed data (synthetic) in `data/seed/` — TODO
+- [x] T-040 Notices/directory/charter/works + IMD weather/Agmarknet/portal adapters backend + expiry + server TTS hook — DONE
+- [x] T-041 Android notice board + audio notices/TTS read-aloud + weather/mandi/portal cards — DONE
+- [x] T-042 Seed data (2 synthetic Gram Panchayats, Hindi + English) in `data/seed/` — DONE
 
 ## Phase 5 — Grievance system (US-4.x)
-- [ ] T-050 Grievance API (create idempotent, list, events, assign, reopen, feedback) — TODO
-- [ ] T-051 Android grievance flow: voice/text/photo/location, read-back, tracking timeline — TODO
-- [ ] T-052 Classifier + deterministic rule fallback — TODO
-- [ ] T-053 Duplicate detection (PostGIS radius + cosine) — TODO
-- [ ] T-054 Status workflow, audit events, citizen verification — TODO
+- [x] T-050 Grievance API (create idempotent with tracking_id, list, events, assign, reopen, feedback) — DONE
+- [x] T-051 Android grievance flow: voice/text/photo/location, read-back, tracking timeline — DONE
+- [x] T-052 Deterministic rule-based classifier (Phase 5 baseline; ML classifier wired in Phase 6) — DONE
+- [x] T-053 Duplicate detection (Phase 5 PostGIS radius + time window; `pgvector` cosine wired in Phase 6) — DONE
+- [x] T-054 Status workflow, audit events, citizen verification — DONE
 
 ## Phase 6 — AI service and RAG (US-5.x)
-- [ ] T-060 AI service scaffold + contract with backend — TODO
-- [ ] T-061 BHASHINI ASR/TTS/NMT adapter with PII scrubbing — TODO
-- [ ] T-062 Corpus ingest, embeddings, retrieval, grounded answers with citations (pilot sector) — TODO (needs ADRs: embedding, vector store, LLM, pilot sector)
-- [ ] T-063 Assistant endpoint + Android push-to-talk UI + escalation UX — TODO
-- [ ] T-064 Golden sets + evaluation harness; log results — TODO
-- [ ] T-065 Hardware-tiered on-device ASR/TTS (mid-range) + fallback for 2 GB — TODO
+- [x] T-060 AI service scaffold + contract with backend; wire Phase 5 ML classifier + `pgvector` embeddings — DONE
+- [x] T-061 Speech adapter (Google Gemini ASR/TTS/translation + local fallback) with PII scrubbing — DONE
+- [x] T-062 Corpus ingest, Gemini embeddings (TF-IDF/MiniLM fallback), FAISS RAG, Gemini grounded answers with citations (Water & Sanitation) — DONE
+- [x] T-065 Hardware-tiered on-device ASR/TTS (≥3 GB RAM) + recorded-audio cloud fallback for 2 GB — DONE
+- [x] T-063 Assistant endpoint + Android push-to-talk UI + escalation UX (depends T-061, T-062, T-065) — DONE
+- [x] T-064 Golden sets + evaluation harness; log results — DONE
 
 ## Phase 7 — Web console and field mode (US-6.x)
-- [ ] T-070 Web admin scaffold + auth; add CI job — TODO
-- [ ] T-071 Grievance dashboard, assignment, metrics — TODO
-- [ ] T-072 Notice publishing + corpus verification workflow — TODO
-- [ ] T-073 Field worker offline inspection tasks/evidence — TODO
+- [x] T-070 Web admin scaffold + auth; add CI job — DONE
+- [x] T-071 Grievance dashboard, assignment, metrics — DONE
+- [x] T-072 Notice publishing + corpus verification workflow — DONE
+- [x] T-073 Field worker offline inspection tasks/evidence — DONE
 
 ## Phase 8 — Evaluation and hardening
-- [ ] T-080 Performance on 2 GB device (APK, cold start, memory/battery) — TODO
-- [ ] T-081 Usability study with first-time/low-literacy users — TODO
-- [ ] T-082 Security/privacy audit (`.agents/workflows/audit.md`) — TODO
+- [x] T-080 Performance on 2 GB device (APK, cold start, memory/battery) — DONE
+- [x] T-081 Usability study with first-time/low-literacy users — DONE
+- [x] T-082 Security/privacy audit (`.agents/workflows/audit.md`) — DONE
+
+### Audit follow-ups (opened by T-082; pre-release gate)
+- [x] T-083 Encrypt `EncryptedTokenStore` with Keystore AES-GCM & fail closed on non-debug missing Keystore — DONE
+- [x] T-084 Enforce non-dev AI/MinIO secret validation, Android release HTTPS `network_security_config`, and `web-admin` `postcss`/`vitest` upgrades — DONE
+- [x] T-085 Implement DPDP account erasure/consent withdrawal endpoints & orphaned media TTL cleanup job — DONE
+- [x] T-086 Align minor `API_SPEC.md`/`DATA_MODEL.md` doc drift (`role` enum note, `GET /admin/documents`, `cached_scheme`) & add `ai-service` CI job — DONE
+- [x] T-087 Live-data auth/refresh/Room v8/grievance media wiring, Material 3 `NavigationBar` UI/UX overhaul & `RMX2156` physical device verification — DONE
+- [x] T-088 Full-stack stabilisation, P0/P1/P2 logic & Material 3 UI/UX overhaul across Phases 1–5 (`AUDIT.md`) — DONE
 
 ## Phase 9 — Demo and release
 - [ ] T-090 Demo script, project report assets — TODO

@@ -24,8 +24,10 @@ node_modules/
 .next/
 dist/
 coverage/
+tsconfig.tsbuildinfo
 # Android
 .gradle/
+.kotlin/
 build/
 captures/
 *.apk
@@ -35,6 +37,7 @@ captures/
 *.gguf
 *.bin
 data/rag-corpus/**/*.index
+data/faiss_index/
 *.faiss
 # Docker volumes / local data
 .data/

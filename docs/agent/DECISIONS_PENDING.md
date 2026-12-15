@@ -3,12 +3,16 @@ Agents: add questions here and stop work on dependent tasks. Humans: answer inli
 
 | ID | Question | Why it matters | Needed by | Answer |
 |---|---|---|---|---|
-| D-001 | Which pilot RAG sector: agriculture (weather/crop FAQ) or water/sanitation? | Defines corpus and golden sets | T-062 | |
-| D-002 | MVP languages (e.g., Hindi + English + which regional language)? | Voice packs, fonts, golden sets | T-021 | |
-| D-003 | Target village/Gram Panchayat for the pilot and demo data? | Seed data, directory, departments | T-042 | |
-| D-004 | Hosting for backend/AI service (local, college server, free cloud tier)? | Deployment, TLS, cost | T-010 | |
-| D-005 | BHASHINI access status and credentials process? | ASR/TTS/NMT availability | T-061 | |
-| D-006 | LLM provider for grounded summarisation, or extractive-only for MVP? | Cost, privacy, quality | T-062 | |
-| D-007 | Vector store: pgvector vs FAISS? Embedding model? | Architecture, RAM, ops | T-062 | |
-| D-008 | Reference test devices (a 2 GB and a 4 GB phone) available? | Performance validation | T-080 | |
-| D-009 | Team roles/ownership and reviewers (for CODEOWNERS, PR review)? | Governance | T-001 | |
+| D-001 | Which pilot RAG sector: agriculture (weather/crop FAQ) or water/sanitation? | Defines corpus and golden sets | T-062 | **Option A:** Water & Sanitation (JJM, SBM-G, handpump/water-quality advisories). (`ADR-0007`) |
+| D-002 | MVP languages (e.g., Hindi + English + which regional language)? | Voice packs, fonts, golden sets | T-021 | **Option A:** Hindi + English only for MVP; additional Indic languages via config. (`ADR-0007`) |
+| D-003 | Target village/Gram Panchayat for the pilot and demo data? | Seed data, directory, departments | T-042 | **Option A:** Synthetic Gram Panchayat (plus 2nd synthetic GP in `data/seed/` for cross-tenant tests). (`ADR-0007`) |
+| D-004 | Hosting for backend/AI service (local, college server, free cloud tier)? | Deployment, TLS, cost | T-010 | **Option A:** Local Docker Compose + LAN / Cloudflare Tunnel (or ngrok) for demos. (`ADR-0007`) |
+| D-005 | Speech/ASR/TTS/translation provider strategy? | ASR/TTS/NMT availability | T-061 | **Google Gemini Free Tier:** Google Gemini Speech/Audio/Translation (`gemini-3.8-flash-lite-tts`, `gemini-3.5-flash-lite`) behind `SpeechProvider` with local WAV/transcript fallback (`ADR-0010`, `ADR-0012`). |
+| D-006 | LLM provider for grounded summarisation, or extractive-only for MVP? | Cost, privacy, quality | T-062 | **Option B:** Gemini API (free tier) behind an LLM provider adapter, strictly grounded to retrieved chunks + PII scrubber. (`ADR-0010`) |
+| D-007 | Vector store: pgvector vs FAISS? Embedding model? | Architecture, RAM, ops | T-062 | **`pgvector` (grievances) + `FAISS` (RAG)** with **cloud API embeddings (Gemini embeddings)** and local TF-IDF/`MiniLM` fallback. (`ADR-0010`) |
+| D-008 | Reference test devices (a 2 GB and a 4 GB phone) available? | Performance validation | T-080 | One physical **4 GB RAM Android phone** + **Android Emulators** (including 2 GB AVD `hw.ramSize=2048` and 4–6 GB AVD). (`ADR-0007`) |
+| D-009 | Team roles/ownership and reviewers (for CODEOWNERS, PR review)? | Governance | T-001 | **Option A:** Solo / primary reviewer `@anujp125` across all paths in `.github/CODEOWNERS`. (`ADR-0007`) |
+| D-010 | Confirm `*(proposed)*` tech stack & architecture defaults (`TECH_STACK.md`, `FOLDER_STRUCTURE.md`, `USER_STORIES.md`)? | Dependency/module alignment | T-010 | **Approved:** `SQLCipher`, `Hilt`, `kotlinx-serialization`, `MapLibre` (online OSM tiles + local cache), `Alembic`, `uv`, `pnpm`, Gradle modules (`app/`, `core/`, `feature-*`), `Content verifier`, `VERIFIED_CLOSED`. (`ADR-0009`, `ADR-0007`) |
+| D-011 | Resident phone-optional auth, shared-device JWTs, and Guest access? | Auth/RBAC and security | T-012 | **Approved:** `username + PIN` (phone optional, no SMS OTP in MVP), per-profile encrypted refresh tokens, browse-only tenant-scoped Guest mode (notices/schemes/directory/charter/works; no grievances/media upload). (`ADR-0008`) |
+| D-012 | Phase 5/6 AI ordering (`T-052`/`T-053` vs `T-060`, `T-065` vs `T-063`) and CI approvals? | Task gating and CI | T-011 | **Separate CI gate required** for `T-011`/`T-020`/`T-070`; Phase 5 uses deterministic rules + PostGIS radius first, Phase 6 wires ML/`pgvector` and builds `T-065` before/with `T-063`. (`ADR-0007`, `ADR-0010`) |
+| D-013 | Include IMD weather/Agmarknet adapters (`ADR-0006`) and notice audio TTS strategy? | Hub features & sync | T-040 | **Yes:** IMD weather, Agmarknet mandi, and portal deep-links in MVP; notices support optional official audio upload + server TTS synthesis via AI adapter + client TTS fallback. (`ADR-0007`, `ADR-0010`) |

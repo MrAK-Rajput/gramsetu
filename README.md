@@ -14,7 +14,7 @@ A unified front door and workflow-coordination layer. It does **not** replace go
 |---|---|---|
 | `android/` | Native citizen + field-worker app | Kotlin, Jetpack Compose, MVVM + Clean Arch, encrypted Room, WorkManager |
 | `backend/` | Transactional API (modular monolith) | FastAPI, async SQLAlchemy, Pydantic, PostgreSQL + PostGIS |
-| `ai-service/` | Isolated inference service | Python, BHASHINI APIs, pgvector/FAISS RAG, classifier |
+| `ai-service/` | Isolated inference service | Python, Google Gemini APIs (LLM, TTS, ASR, embeddings), pgvector/FAISS RAG, classifier |
 | `web-admin/` | Panchayat admin console | React / Next.js |
 | `infra/` | Docker, compose, CI helpers | Docker, S3-compatible storage (MinIO in dev) |
 | `data/` | RAG corpus, golden eval sets, seed data | PDFs, JSONL |

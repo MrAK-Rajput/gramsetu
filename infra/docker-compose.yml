@@ -1,0 +1,51 @@
+services:
+  postgres:
+    build:
+      context: ./postgres
+      dockerfile: Dockerfile
+    container_name: gramsetu-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-gramsetu}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+      POSTGRES_DB: ${POSTGRES_DB:-gramsetu}
+    ports:
+      - "5432:5432"
+    volumes:
+      - gramsetu_pgdata:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/01-init-extensions.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-gramsetu} -d $${POSTGRES_DB:-gramsetu}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    container_name: gramsetu-minio
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${OBJECT_STORAGE_ACCESS_KEY:-change-me}
+      MINIO_ROOT_PASSWORD: ${OBJECT_STORAGE_SECRET_KEY:-change-me}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - gramsetu_miniodata:/data
+
+  minio-init:
+    image: cgr.dev/chainguard/minio-client:latest
+    container_name: gramsetu-minio-init
+    depends_on:
+      minio:
+        condition: service_started
+    environment:
+      MC_HOST_local: http://${OBJECT_STORAGE_ACCESS_KEY:-change-me}:${OBJECT_STORAGE_SECRET_KEY:-change-me}@minio:9000
+      OBJECT_STORAGE_BUCKET: ${OBJECT_STORAGE_BUCKET:-gramsetu-media}
+    command: ["mb", "--ignore-existing", "local/${OBJECT_STORAGE_BUCKET:-gramsetu-media}"]
+    restart: on-failure
+
+volumes:
+  gramsetu_pgdata:
+  gramsetu_miniodata:

@@ -1,0 +1,24 @@
+{$CADDY_SITE_ADDRESS::80} {
+	# S3/MinIO presigned media requests keep public Host header for AWS SigV4 verification.
+	handle /{$OBJECT_STORAGE_BUCKET:gramsetu-media}/* {
+		reverse_proxy minio:9000
+	}
+
+	# FastAPI v1 REST API
+	handle /v1/* {
+		reverse_proxy backend:8000
+	}
+
+	# OpenAPI / Swagger convenience in non-production
+	handle /docs* {
+		reverse_proxy backend:8000
+	}
+	handle /openapi.json {
+		reverse_proxy backend:8000
+	}
+
+	# Next.js web-admin console
+	handle {
+		reverse_proxy web-admin:3000
+	}
+}

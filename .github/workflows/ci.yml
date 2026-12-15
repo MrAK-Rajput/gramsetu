@@ -23,5 +23,97 @@ jobs:
       - name: Block committed env files
         run: |
           if git ls-files | grep -E '(^|/)\.env($|\.)' | grep -v '\.env\.example'; then echo "env file committed"; exit 1; fi
-  # TODO(T-011, T-020, T-060, T-070): add per-module jobs (backend, ai-service, android, web-admin)
-  # as each module is scaffolded. Do not add jobs for modules that do not exist yet.
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start Postgres (PostGIS + pgvector) and MinIO services
+        run: |
+          docker compose --env-file .env.example -f infra/docker-compose.yml up -d --wait postgres
+          docker compose --env-file .env.example -f infra/docker-compose.yml up -d minio minio-init
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:9000/minio/health/live >/dev/null; then
+              break
+            fi
+            sleep 2
+          done
+          curl -fsS http://localhost:9000/minio/health/live
+          for i in $(seq 1 15); do
+            if [ "$(docker inspect -f '{{.State.ExitCode}}' gramsetu-minio-init 2>/dev/null || echo 1)" = "0" ] && \
+               [ "$(docker inspect -f '{{.State.Running}}' gramsetu-minio-init 2>/dev/null || echo true)" = "false" ]; then
+              break
+            fi
+            sleep 2
+          done
+      - uses: astral-sh/setup-uv@v5
+      - name: Install backend dependencies
+        working-directory: backend
+        run: uv sync --locked
+      - name: Lint and type-check backend
+        working-directory: backend
+        run: |
+          uv run ruff check .
+          uv run mypy .
+      - name: Run migrations and backend tests
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql+asyncpg://gramsetu:change-me@localhost:5432/gramsetu
+          OBJECT_STORAGE_ENDPOINT: http://localhost:9000
+          OBJECT_STORAGE_PUBLIC_URL: http://localhost:9000
+          OBJECT_STORAGE_BUCKET: gramsetu-media
+          OBJECT_STORAGE_ACCESS_KEY: change-me
+          OBJECT_STORAGE_SECRET_KEY: change-me
+        run: |
+          uv run alembic upgrade head
+          uv run pytest -v
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Lint, test, and verify APK size budget (< 30 MB)
+        working-directory: android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew ktlintCheck detekt testDebugUnitTest checkDebugApkSize --no-daemon
+  web-admin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: "9.15.4"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+          cache-dependency-path: web-admin/pnpm-lock.yaml
+      - name: Install, lint, test, and build web-admin
+        working-directory: web-admin
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm lint
+          pnpm test
+          pnpm build
+  ai-service:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Install ai-service dependencies
+        working-directory: ai-service
+        run: uv sync --locked
+      - name: Lint and type-check ai-service
+        working-directory: ai-service
+        run: |
+          uv run ruff check .
+          uv run mypy .
+      - name: Run ai-service tests and golden evaluation harness
+        working-directory: ai-service
+        run: |
+          uv run pytest -v
+          uv run python -m app.eval.run_eval

@@ -1,0 +1,94 @@
+[
+  {
+    "doc_id": "0193a8f5-0000-7000-8000-000000000001",
+    "title": "Jal Jeevan Mission (JJM) Village Action Plan & Water Quality SOP",
+    "url": "https://jaljeevanmission.gov.in/",
+    "publisher": "Department of Drinking Water & Sanitation (Ministry of Jal Shakti)",
+    "published_at": "2024-06-15T00:00:00Z",
+    "verified_at": "2026-12-01T10:00:00Z",
+    "verified_by": "content_verifier_demo",
+    "language": "en",
+    "sector": "Water & Sanitation",
+    "status": "verified",
+    "passages": [
+      {
+        "passage_ref": "JJM-SOP Sec 2.1",
+        "text": "Under Jal Jeevan Mission (JJM), every rural household is entitled to a Functional Household Tap Connection (FHTC) supplying at least 55 litres per capita per day (lpcd) of potable drinking water at BIS IS:10500 quality standards."
+      },
+      {
+        "passage_ref": "JJM-WQ Sec 4.3",
+        "text": "Village Water and Sanitation Committee (VWSC / Pani Samiti) trained women volunteers test community water sources and household taps using Field Testing Kits (FTKs) for bacterial contamination, turbidity, and free residual chlorine of at least 0.2 mg/L."
+      },
+      {
+        "passage_ref": "GP-CitizenCharter Sec 3.2",
+        "text": "Minor India Mark-II handpump repairs and pipeline joint leaks reported to the Gram Panchayat Jal Desk have a target service turnaround time of 72 hours. Citizens can track repair tickets using their GramSetu tracking ID."
+      }
+    ]
+  },
+  {
+    "doc_id": "0193a8f5-0000-7000-8000-000000000002",
+    "title": "Swachh Bharat Mission (Grameen) Phase II — ODF Plus Greywater & Solid Waste Guidelines",
+    "url": "https://swachhbharatmission.ddws.gov.in/",
+    "publisher": "Department of Drinking Water & Sanitation (SBM-G)",
+    "published_at": "2024-08-20T00:00:00Z",
+    "verified_at": "2026-12-01T10:15:00Z",
+    "verified_by": "content_verifier_demo",
+    "language": "en",
+    "sector": "Water & Sanitation",
+    "status": "verified",
+    "passages": [
+      {
+        "passage_ref": "SBMG-II Sec 3.1",
+        "text": "ODF Plus villages maintain Open Defecation Free status alongside solid and liquid waste management. Household wet biodegradable waste goes into compost pits while dry plastic waste goes to the Gram Panchayat segregation shed."
+      },
+      {
+        "passage_ref": "SBMG-II Sec 5.4",
+        "text": "Greywater from household bathrooms and standposts is treated via individual soak pits, magic pits, or covered village drains with silt chambers so stagnant dirty water does not accumulate on village roads."
+      }
+    ]
+  },
+  {
+    "doc_id": "0193a8f5-0000-7000-8000-000000000003",
+    "title": "जल जीवन मिशन एवं स्वच्छ भारत मिशन (ग्रामीण) — ग्राम पंचायत पेयजल और स्वच्छता मार्गदर्शिका",
+    "url": "https://jaljeevanmission.gov.in/",
+    "publisher": "पेयजल एवं स्वच्छता विभाग (जल शक्ति मंत्रालय)",
+    "published_at": "2024-09-10T00:00:00Z",
+    "verified_at": "2026-12-01T10:30:00Z",
+    "verified_by": "content_verifier_demo",
+    "language": "hi",
+    "sector": "Water & Sanitation",
+    "status": "verified",
+    "passages": [
+      {
+        "passage_ref": "JJM-HI भाग 1.2",
+        "text": "जल जीवन मिशन के तहत प्रत्येक ग्रामीण घर को नल द्वारा कम से कम 55 लीटर प्रति व्यक्ति प्रति दिन स्वच्छ पेयजल उपलब्ध कराना लक्ष्य है। पानी समिति (VWSC) नियमित रूप से नल और हैंडपंप जल गुणवत्ता जांच करती है।"
+      },
+      {
+        "passage_ref": "JJM-HI भाग 2.4",
+        "text": "खराब हैंडपंप की मरम्मत और पेयजल पाइपलाइन रिसाव की शिकायत दर्ज होने के 72 घंटे के भीतर ग्राम पंचायत जल डेस्क द्वारा सुधार किया जाता है। जल टंकी में क्लोरीन स्तर कम से कम 0.2 mg/L रखा जाता है।"
+      },
+      {
+        "passage_ref": "SBMG-HI भाग 3.1",
+        "text": "स्वच्छ भारत मिशन (ग्रामीण) चरण-2 के अंतर्गत घर के गंदे पानी (ग्रे-वाटर) के लिए सोख्ता गड्ढा और ढकी हुई नाली बनाना अनिवार्य है। गीला कचरा खाद गड्ढे में और सूखा कचरा अलग संग्रहण केंद्र में दिया जाता है।"
+      }
+    ]
+  },
+  {
+    "doc_id": "0193a8f5-0000-7000-8000-000000000004",
+    "title": "Unverified Draft Circular — Groundwater Subsidy Test (Pending Approval)",
+    "url": "https://example.local/unverified-draft",
+    "publisher": "Draft Internal Note",
+    "published_at": "2026-12-05T00:00:00Z",
+    "verified_at": null,
+    "verified_by": null,
+    "language": "en",
+    "sector": "Water & Sanitation",
+    "status": "pending",
+    "passages": [
+      {
+        "passage_ref": "DRAFT-UNVERIFIED-1",
+        "text": "Unverified test circular promising private borewell cash rebate of 99999 rupees."
+      }
+    ]
+  }
+]

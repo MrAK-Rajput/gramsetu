@@ -1,0 +1,160 @@
+services:
+  postgres:
+    build:
+      context: ./postgres
+      dockerfile: Dockerfile
+    container_name: gramsetu-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-gramsetu}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+      POSTGRES_DB: ${POSTGRES_DB:-gramsetu}
+    volumes:
+      - gramsetu_pgdata:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/01-init-extensions.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-gramsetu} -d $${POSTGRES_DB:-gramsetu}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    container_name: gramsetu-minio
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${OBJECT_STORAGE_ACCESS_KEY:-change-me}
+      MINIO_ROOT_PASSWORD: ${OBJECT_STORAGE_SECRET_KEY:-change-me}
+    volumes:
+      - gramsetu_miniodata:/data
+
+  minio-init:
+    image: cgr.dev/chainguard/minio-client:latest
+    container_name: gramsetu-minio-init
+    depends_on:
+      minio:
+        condition: service_started
+    environment:
+      MC_HOST_local: http://${OBJECT_STORAGE_ACCESS_KEY:-change-me}:${OBJECT_STORAGE_SECRET_KEY:-change-me}@minio:9000
+      OBJECT_STORAGE_BUCKET: ${OBJECT_STORAGE_BUCKET:-gramsetu-media}
+    command: ["mb", "--ignore-existing", "local/${OBJECT_STORAGE_BUCKET:-gramsetu-media}"]
+    restart: on-failure
+
+  ai-service:
+    build:
+      context: ..
+      dockerfile: ai-service/Dockerfile
+    container_name: gramsetu-ai-service
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      FAISS_INDEX_PATH: /data/faiss_index
+      RAG_CORPUS_PATH: /data/rag-corpus
+      CLASSIFIER_TRAIN_PATH: /data/classifier/complaints_train.jsonl
+    volumes:
+      - gramsetu_faiss:/data/faiss_index
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/v1/healthz', timeout=3)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  backend:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    container_name: gramsetu-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_started
+      ai-service:
+        condition: service_healthy
+    env_file:
+      - ../.env
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-gramsetu}:${POSTGRES_PASSWORD:-change-me}@postgres:5432/${POSTGRES_DB:-gramsetu}
+      OBJECT_STORAGE_ENDPOINT: http://minio:9000
+      AI_SERVICE_URL: http://ai-service:8001
+      ENABLE_BACKGROUND_WORKERS: "false"
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/v1/healthz', timeout=3)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  backend-worker:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    container_name: gramsetu-backend-worker
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_started
+      ai-service:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    env_file:
+      - ../.env
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-gramsetu}:${POSTGRES_PASSWORD:-change-me}@postgres:5432/${POSTGRES_DB:-gramsetu}
+      OBJECT_STORAGE_ENDPOINT: http://minio:9000
+      AI_SERVICE_URL: http://ai-service:8001
+      ENABLE_BACKGROUND_WORKERS: "true"
+    command: ["uv", "run", "--no-sync", "python", "-m", "app.services.maintenance_worker"]
+
+  web-admin:
+    build:
+      context: ..
+      dockerfile: web-admin/Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-/}
+    container_name: gramsetu-web-admin
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: gramsetu-caddy
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+      web-admin:
+        condition: service_started
+      minio:
+        condition: service_started
+    environment:
+      CADDY_SITE_ADDRESS: ${CADDY_SITE_ADDRESS:-:80}
+      OBJECT_STORAGE_BUCKET: ${OBJECT_STORAGE_BUCKET:-gramsetu-media}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - gramsetu_caddy_data:/data
+      - gramsetu_caddy_config:/config
+
+volumes:
+  gramsetu_pgdata:
+  gramsetu_miniodata:
+  gramsetu_faiss:
+  gramsetu_caddy_data:
+  gramsetu_caddy_config:

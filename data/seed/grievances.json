@@ -1,0 +1,46 @@
+{
+  "grievances": [
+    {
+      "id": "0193a8f7-0000-7000-8000-000000000001",
+      "tracking_id": "GS-2026-RAMP0001",
+      "client_uuid": "0193a8f8-0000-7000-8000-000000000001",
+      "tenant_id": "0193a8f0-0000-7000-8000-000000000001",
+      "reporter_id": "0193a8f2-0000-7000-8000-000000000001",
+      "department_id": "0193a8f1-0000-7000-8000-000000000001",
+      "channel": "app",
+      "category": "water",
+      "description": "वार्ड 2 स्कूल के पास इंडिया मार्का हैंडपंप से गंदा पानी आ रहा है। Handpump near Ward 2 school gives muddy water.",
+      "latitude": 27.5701,
+      "longitude": 80.6802,
+      "status": "IN_PROGRESS",
+      "priority": "high"
+    },
+    {
+      "id": "0193a8f7-0000-7000-8000-000000000002",
+      "tracking_id": "GS-2026-KISH0001",
+      "client_uuid": "0193a8f8-0000-7000-8000-000000000002",
+      "tenant_id": "0193a8f0-0000-7000-8000-000000000002",
+      "reporter_id": "0193a8f2-0000-7000-8000-000000000011",
+      "department_id": "0193a8f1-0000-7000-8000-000000000012",
+      "channel": "app",
+      "category": "sanitation",
+      "description": "उत्तर मोहल्ला की मुख्य नाली जाम है। Main drain in North Mohalla is blocked.",
+      "latitude": 27.6204,
+      "longitude": 80.7302,
+      "status": "SUBMITTED",
+      "priority": "normal"
+    }
+  ],
+  "inspection_tasks": [
+    {
+      "id": "0193a8f9-0000-7000-8000-000000000001",
+      "tenant_id": "0193a8f0-0000-7000-8000-000000000001",
+      "assignee_id": "0193a8f2-0000-7000-8000-000000000003",
+      "title": "वार्ड 2 हैंडपंप जल क्लोरीन जांच / Ward 2 Handpump Chlorine Check",
+      "latitude": 27.5701,
+      "longitude": 80.6802,
+      "checklist_json": {"items": ["photo", "chlorine_ppm", "flow_check"]},
+      "status": "assigned"
+    }
+  ]
+}

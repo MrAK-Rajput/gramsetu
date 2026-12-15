@@ -8,7 +8,7 @@
 | 3 | Sync & outbox | Outbox + WorkManager + idempotent API; airplane-mode tests pass |
 | 4 | Panchayat hub | Notices, directory, charter, works status; TTS; web publishing |
 | 5 | Grievance system | Submit/track/assign/reopen; classifier + duplicate check with rule fallback |
-| 6 | AI service & RAG | BHASHINI integration, vector RAG with citations, pilot sector corpus, golden sets |
+| 6 | AI service & RAG | Google Gemini speech/LLM integration, vector RAG with citations, pilot sector corpus, golden sets |
 | 7 | Web console & field mode | Admin dashboard, inspection tasks offline |
 | 8 | Evaluation & hardening | All four benchmarks measured; security/privacy audit; performance on 2 GB device |
 | 9 | Demo & documentation | Demo script, report, final audit report, release candidate |

@@ -1,0 +1,26 @@
+<resources>
+    <string name="field_title">फील्ड निरीक्षण</string>
+    <string name="field_sync_refresh">कार्य सिंक करें</string>
+    <string name="field_restricted_notice">फील्ड मोड के लिए सक्रिय फील्ड वर्कर या अधिकारी खाता आवश्यक है।</string>
+    <string name="field_no_tasks">अभी आपको कोई निरीक्षण कार्य नहीं सौंपा गया है। इंटरनेट मिलने पर कार्य सिंक करें।</string>
+    <string name="field_back">वापस</string>
+    <string name="field_select_task">कार्य चुनें</string>
+    <string name="field_selected_task">चयनित</string>
+    <string name="field_task_summary">%1$s · %2$d जांच बिंदु</string>
+    <string name="field_checklist_title">जांच सूची</string>
+    <string name="field_notes_label">निरीक्षण टिप्पणी</string>
+    <string name="field_attach_photo">फोटो साक्ष्य जोड़ें</string>
+    <string name="field_attached_count">संलग्न फोटो: %1$d</string>
+    <string name="field_include_gps">फील्ड GPS स्थान जोड़ें</string>
+    <string name="field_lat_label">अक्षांश</string>
+    <string name="field_lon_label">देशांतर</string>
+    <string name="field_mark_completed">कार्य पूर्ण चिह्नित करें</string>
+    <string name="field_submit_offline">ऑफलाइन निरीक्षण सहेजें</string>
+    <string name="field_recent_reports">स्थानीय निरीक्षण रिपोर्ट (%1$d)</string>
+    <string name="field_pick_gallery">गैलरी से चुनें</string>
+    <string name="field_use_gps_btn">वर्तमान GPS लें</string>
+    <string name="field_retry_btn">पुनः सिंक करें</string>
+    <string name="field_remove_photo">हटाएँ</string>
+    <string name="field_permission_camera_denied">फोटो साक्ष्य लेने के लिए कैमरा अनुमति आवश्यक है।</string>
+    <string name="field_permission_gps_denied">लोकेशन अनुमति अस्वीकृत या GPS उपलब्ध नहीं है।</string>
+</resources>
