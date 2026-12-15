@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,6 +52,7 @@ import com.gramsetu.core.domain.sync.CachedNotice
 import com.gramsetu.core.ui.components.FreshnessTimestampLabel
 import com.gramsetu.core.ui.components.ProblemErrorBanner
 import com.gramsetu.core.ui.components.SahayakSessionBanner
+import com.gramsetu.core.ui.format.UiFormatters
 
 @Composable
 fun PanchayatHubRoute(
@@ -256,6 +258,7 @@ private fun NoticesTabContent(
         state.notices.forEach { notice ->
             NoticeCard(
                 notice = notice,
+                language = state.language,
                 isPlaying = state.playingNoticeId == notice.id,
                 onToggleListen = { actions.onToggleListenNotice(notice) },
             )
@@ -267,16 +270,21 @@ private fun NoticesTabContent(
 @Composable
 private fun NoticeCard(
     notice: CachedNotice,
+    language: LanguageCode,
     isPlaying: Boolean,
     onToggleListen: () -> Unit,
 ) {
+    val context = LocalContext.current
     Card(modifier = Modifier.fillMaxWidth().testTag("notice_card_${notice.id}")) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-            Text(text = notice.category.uppercase(), style = MaterialTheme.typography.labelLarge)
+            Text(
+                text = UiFormatters.localizedCategory(context, notice.category),
+                style = MaterialTheme.typography.labelLarge,
+            )
             Spacer(modifier = Modifier.height(4.dp))
-            Text(text = notice.title, style = MaterialTheme.typography.titleLarge)
+            Text(text = notice.localizedTitle(language), style = MaterialTheme.typography.titleLarge)
             Spacer(modifier = Modifier.height(4.dp))
-            Text(text = notice.body, style = MaterialTheme.typography.bodyLarge)
+            Text(text = notice.localizedBody(language), style = MaterialTheme.typography.bodyLarge)
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text =
@@ -291,8 +299,9 @@ private fun NoticeCard(
                 style = MaterialTheme.typography.bodyMedium,
             )
             notice.expiresAtIso?.let { exp ->
+                val formattedExp = UiFormatters.formatFriendlyDateTime(exp, language)
                 Text(
-                    text = stringResource(id = R.string.hub_expires_on, exp),
+                    text = stringResource(id = R.string.hub_expires_on, formattedExp),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -330,7 +339,7 @@ private fun WeatherMandiTabContent(
                     text = stringResource(id = R.string.hub_weather_title),
                     style = MaterialTheme.typography.titleLarge,
                 )
-                FeedFreshnessMeta(stale = w.stale, fetchedAtIso = w.fetchedAtIso)
+                FeedFreshnessMeta(stale = w.stale, fetchedAtIso = w.fetchedAtIso, lang = lang)
                 Text(text = w.station, style = MaterialTheme.typography.bodyLarge)
                 w.temperatureC?.let {
                     Text(
@@ -368,7 +377,7 @@ private fun WeatherMandiTabContent(
                     text = stringResource(id = R.string.hub_mandi_title, m.market),
                     style = MaterialTheme.typography.titleLarge,
                 )
-                FeedFreshnessMeta(stale = m.stale, fetchedAtIso = m.fetchedAtIso)
+                FeedFreshnessMeta(stale = m.stale, fetchedAtIso = m.fetchedAtIso, lang = lang)
                 Spacer(modifier = Modifier.height(6.dp))
                 m.commodities.forEach { row ->
                     val label =
@@ -392,10 +401,12 @@ private fun WeatherMandiTabContent(
 private fun FeedFreshnessMeta(
     stale: Boolean,
     fetchedAtIso: String,
+    lang: LanguageCode,
 ) {
     if (fetchedAtIso.isNotBlank()) {
+        val formatted = UiFormatters.formatFriendlyDateTime(fetchedAtIso, lang)
         Text(
-            text = stringResource(id = R.string.hub_feed_updated, fetchedAtIso),
+            text = stringResource(id = R.string.hub_feed_updated, formatted),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -404,7 +415,7 @@ private fun FeedFreshnessMeta(
         Text(
             text = stringResource(id = R.string.hub_feed_stale),
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.secondary,
+            color = MaterialTheme.colorScheme.error,
         )
     }
 }
@@ -414,16 +425,18 @@ private fun DirectoryWorksTabContent(
     directory: List<DirectoryItem>,
     works: List<PublicWorkItem>,
 ) {
+    val context = LocalContext.current
     Text(text = stringResource(id = R.string.hub_directory_title), style = MaterialTheme.typography.titleLarge)
     Spacer(modifier = Modifier.height(6.dp))
     if (directory.isEmpty()) {
         Text(text = stringResource(id = R.string.hub_empty_directory), style = MaterialTheme.typography.bodyLarge)
     } else {
         directory.forEach { entry ->
+            val roleLabel = UiFormatters.localizedRole(context, entry.roleType)
             Card(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag("directory_card_${entry.id}")) {
                 Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
                     Text(text = entry.name, style = MaterialTheme.typography.titleLarge)
-                    Text(text = "${entry.roleType} · ${entry.contact}", style = MaterialTheme.typography.bodyLarge)
+                    Text(text = "$roleLabel · ${entry.contact}", style = MaterialTheme.typography.bodyLarge)
                 }
             }
         }
@@ -435,11 +448,12 @@ private fun DirectoryWorksTabContent(
         Text(text = stringResource(id = R.string.hub_empty_works), style = MaterialTheme.typography.bodyLarge)
     } else {
         works.forEach { work ->
+            val statusLabel = UiFormatters.localizedStatus(context, work.status)
             Card(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag("work_card_${work.id}")) {
                 Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
                     Text(text = work.title, style = MaterialTheme.typography.titleLarge)
                     Text(
-                        text = stringResource(id = R.string.hub_work_budget, work.budgetText, work.status),
+                        text = stringResource(id = R.string.hub_work_budget, work.budgetText, statusLabel),
                         style = MaterialTheme.typography.bodyLarge,
                     )
                 }

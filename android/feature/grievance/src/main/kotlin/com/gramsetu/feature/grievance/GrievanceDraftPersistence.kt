@@ -2,12 +2,15 @@ package com.gramsetu.feature.grievance
 
 import androidx.lifecycle.SavedStateHandle
 import com.gramsetu.core.domain.grievance.DuplicateCandidate
+import com.gramsetu.core.domain.grievance.GrievanceTimelineEvent
 import com.gramsetu.core.domain.grievance.TrackedGrievanceResult
 import com.gramsetu.core.domain.model.LanguageCode
 import com.gramsetu.core.domain.model.SessionMode
 import com.gramsetu.core.domain.model.TenantBoundingBox
+import com.gramsetu.core.domain.repository.CreateGrievanceOfflineInput
 import com.gramsetu.core.domain.sync.GrievanceDraft
 import java.io.File
+import java.time.Instant
 
 internal data class GrievanceDraftForm(
     val selectedTab: GrievanceTab = GrievanceTab.FILE_COMPLAINT,
@@ -31,6 +34,7 @@ internal data class GrievanceDraftForm(
     val feedbackCommentInput: String = "",
     val statusFeedbackBanner: String? = null,
     val duplicateWarnings: List<DuplicateCandidate> = emptyList(),
+    val duplicateCheckState: DuplicateCheckUiState = DuplicateCheckUiState.Idle,
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
     val errorMessage: String? = null,
@@ -225,4 +229,117 @@ internal object GrievanceDraftHelper {
                 )
             is SessionMode.Guest, null -> null
         }
+
+    fun buildOfflineInputFromState(
+        actors: GrievanceActorTriple,
+        current: GrievanceUiState,
+        coords: Pair<Double?, Double?>,
+    ): CreateGrievanceOfflineInput =
+        CreateGrievanceOfflineInput(
+            tenantId = actors.tenantId,
+            reporterId = actors.reporterId,
+            operatorId = actors.operatorId,
+            consentLogId = actors.consentLogId,
+            channel = current.channel,
+            category = current.category,
+            description = current.description.trim(),
+            localMediaPaths = current.attachedMediaPaths,
+            latitude = coords.first,
+            longitude = coords.second,
+            locationLabel =
+                current.locationLabel.trim()
+                    .takeIf { current.includeLocation && it.isNotEmpty() },
+        )
+
+    fun buildOfflineInputFromForm(
+        actors: GrievanceActorTriple,
+        next: GrievanceDraftForm,
+    ): CreateGrievanceOfflineInput {
+        val coords = resolveCoordinates(next.latitudeInput, next.longitudeInput)
+        return CreateGrievanceOfflineInput(
+            tenantId = actors.tenantId,
+            reporterId = actors.reporterId,
+            operatorId = actors.operatorId,
+            consentLogId = actors.consentLogId,
+            channel = next.channel,
+            category = next.category,
+            description = next.description,
+            localMediaPaths = next.attachedMediaPaths,
+            latitude = if (next.includeLocation) coords?.first else null,
+            longitude = if (next.includeLocation) coords?.second else null,
+            locationLabel =
+                next.locationLabel.trim()
+                    .takeIf { next.includeLocation && it.isNotEmpty() },
+        )
+    }
+
+    fun resetAfterSubmit(
+        current: GrievanceDraftForm,
+        saved: GrievanceDraft,
+    ): GrievanceDraftForm =
+        current.copy(
+            category = "water",
+            channel = "app",
+            description = "",
+            attachedMediaPaths = emptyList(),
+            includeLocation = false,
+            latitudeInput = "",
+            longitudeInput = "",
+            gpsAccuracyMeters = null,
+            gpsErrorMessage = null,
+            gpsPermanentlyDenied = false,
+            locationLabel = "",
+            showReadBackConfirm = false,
+            lastSavedDraft = saved,
+            selectedTab = GrievanceTab.TRACK_COMPLAINTS,
+            duplicateWarnings = emptyList(),
+            duplicateCheckState = DuplicateCheckUiState.Idle,
+            isSaving = false,
+        )
+
+    fun buildReadBackSummary(
+        category: String,
+        description: String,
+        mediaCount: Int,
+        language: LanguageCode,
+    ): String {
+        val localizedCategory = localizedCategory(category, language)
+        return if (language == LanguageCode.HINDI) {
+            "श्रेणी: $localizedCategory। विवरण: ${description.trim()}। संलग्न फ़ाइलें: $mediaCount।"
+        } else {
+            "Category: $localizedCategory. Complaint: ${description.trim()}. Attachments: $mediaCount."
+        }
+    }
+
+    fun resolveOfflineTrackedFallback(
+        drafts: List<GrievanceDraft>,
+        cleanedQuery: String,
+    ): TrackedGrievanceResult? {
+        val draft =
+            drafts.firstOrNull {
+                it.serverTrackingId.equals(cleanedQuery, ignoreCase = true) ||
+                    it.clientUuid.equals(cleanedQuery, ignoreCase = true)
+            } ?: return null
+        val asOfIso = Instant.ofEpochMilli(draft.updatedAtEpochMs).toString()
+        return TrackedGrievanceResult(
+            id = null,
+            trackingId = draft.serverTrackingId ?: cleanedQuery.uppercase(),
+            tenantId = draft.tenantId,
+            category = draft.category,
+            status = draft.syncStatus.name,
+            priority = "normal",
+            createdAtIso = Instant.ofEpochMilli(draft.createdAtEpochMs).toString(),
+            updatedAtIso = asOfIso,
+            events =
+                listOf(
+                    GrievanceTimelineEvent(
+                        fromStatus = null,
+                        toStatus = draft.syncStatus.name,
+                        note = draft.lastError,
+                        createdAtIso = asOfIso,
+                    ),
+                ),
+            isCachedFallback = true,
+        )
+    }
 }

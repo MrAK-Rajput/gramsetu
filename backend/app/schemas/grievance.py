@@ -49,9 +49,14 @@ class GrievanceSummaryResponse(BaseModel):
 
 
 class GrievanceListResponse(BaseModel):
-    """List of grievances visible to caller inside their tenant."""
+    """Paginated list of grievances visible to caller inside their tenant."""
 
     items: list[GrievanceSummaryResponse]
+    total: int = 0
+    limit: int = 50
+    offset: int = 0
+    has_more: bool = False
+    next_offset: int | None = None
     server_time: datetime
 
 

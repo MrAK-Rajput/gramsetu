@@ -32,6 +32,7 @@ def get_auth_service(request: Request) -> AuthService:
         tenant_repo=request.app.state.tenant_repo,
         user_repo=request.app.state.user_repo,
         settings=request.app.state.settings,
+        storage_service=getattr(request.app.state, "storage_service", None),
     )
 
 

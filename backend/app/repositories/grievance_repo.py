@@ -409,25 +409,36 @@ class SqlAlchemyGrievanceRepository:
         status_filter: str | None = None,
         category: str | None = None,
         sort: str = "priority_sla",
-    ) -> list[GrievanceSummaryResponse]:
+        limit: int = 50,
+        offset: int = 0,
+    ) -> tuple[list[GrievanceSummaryResponse], int]:
         """List grievances scoped strictly to tenant and caller RBAC visibility."""
         async with self._session_factory() as session:
             geom = cast(Grievance.location, Geometry)
             stmt = select(Grievance, func.ST_Y(geom), func.ST_X(geom)).where(
                 Grievance.tenant_id == tenant_id
             )
+            count_stmt = select(func.count(Grievance.id)).where(Grievance.tenant_id == tenant_id)
             if role == Role.SAHAYAK:
-                stmt = stmt.where(
-                    or_(Grievance.reporter_id == user_id, Grievance.operator_id == user_id)
+                access_clause = or_(
+                    Grievance.reporter_id == user_id, Grievance.operator_id == user_id
                 )
+                stmt = stmt.where(access_clause)
+                count_stmt = count_stmt.where(access_clause)
             elif role not in OFFICIAL_ROLES:
                 stmt = stmt.where(Grievance.reporter_id == user_id)
+                count_stmt = count_stmt.where(Grievance.reporter_id == user_id)
 
             if status_filter is not None:
-                stmt = stmt.where(Grievance.status == status_filter.strip().upper())
+                normalized_status = status_filter.strip().upper()
+                stmt = stmt.where(Grievance.status == normalized_status)
+                count_stmt = count_stmt.where(Grievance.status == normalized_status)
             if category is not None:
-                stmt = stmt.where(Grievance.category == category.strip().lower())
+                normalized_cat = category.strip().lower()
+                stmt = stmt.where(Grievance.category == normalized_cat)
+                count_stmt = count_stmt.where(Grievance.category == normalized_cat)
 
+            total = int((await session.execute(count_stmt)).scalar_one() or 0)
             if sort == "priority_sla":
                 priority_rank = case(
                     (Grievance.priority == "urgent", 4),
@@ -443,8 +454,9 @@ class SqlAlchemyGrievanceRepository:
                 )
             else:
                 stmt = stmt.order_by(Grievance.created_at.desc())
+            stmt = stmt.limit(limit).offset(offset)
             rows = (await session.execute(stmt)).all()
-            return [
+            items = [
                 _to_summary(
                     row[0],
                     float(row[1]) if row[1] is not None else None,
@@ -452,6 +464,7 @@ class SqlAlchemyGrievanceRepository:
                 )
                 for row in rows
             ]
+            return items, total
 
     async def get_grievance(
         self,

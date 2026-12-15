@@ -137,6 +137,12 @@ class RoomGrievanceTrackingRepositoryTest {
                 .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
                 .build()
                 .create(GrievanceTrackingApi::class.java)
-        return RoomGrievanceTrackingRepository(api, database.profileDao(), tokenStore)
+        return RoomGrievanceTrackingRepository(
+            trackingApi = api,
+            profileDao = database.profileDao(),
+            tokenStore = tokenStore,
+            json = Json { ignoreUnknownKeys = true },
+            guestModeStateStore = GuestModeStateStore(ApplicationProvider.getApplicationContext()),
+        )
     }
 }

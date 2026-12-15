@@ -2,7 +2,7 @@
     <string name="field_title">फील्ड निरीक्षण</string>
     <string name="field_sync_refresh">कार्य सिंक करें</string>
     <string name="field_restricted_notice">फील्ड मोड के लिए सक्रिय फील्ड वर्कर या अधिकारी खाता आवश्यक है।</string>
-    <string name="field_no_tasks">इस डिवाइस पर कोई निरीक्षण कार्य सहेजा नहीं गया है। कनेक्ट होने पर कार्य सिंक करें।</string>
+    <string name="field_no_tasks">अभी आपको कोई निरीक्षण कार्य नहीं सौंपा गया है। इंटरनेट मिलने पर कार्य सिंक करें।</string>
     <string name="field_back">वापस</string>
     <string name="field_select_task">कार्य चुनें</string>
     <string name="field_selected_task">चयनित</string>

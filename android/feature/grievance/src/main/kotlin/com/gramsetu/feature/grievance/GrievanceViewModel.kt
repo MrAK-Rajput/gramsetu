@@ -7,7 +7,6 @@ import com.gramsetu.core.domain.audio.AudioPromptPlayer
 import com.gramsetu.core.domain.grievance.DuplicateCheckInput
 import com.gramsetu.core.domain.model.LanguageCode
 import com.gramsetu.core.domain.model.SessionMode
-import com.gramsetu.core.domain.repository.CreateGrievanceOfflineInput
 import com.gramsetu.core.domain.repository.GrievanceTrackingRepository
 import com.gramsetu.core.domain.repository.OnboardingRepository
 import com.gramsetu.core.domain.repository.OutboxRepository
@@ -174,6 +173,7 @@ class GrievanceViewModel
                     feedbackCommentInput = f.feedbackCommentInput,
                     statusFeedbackBanner = f.statusFeedbackBanner,
                     duplicateWarnings = f.duplicateWarnings,
+                    duplicateCheckState = f.duplicateCheckState,
                     isLoading = f.isLoading,
                     isSaving = f.isSaving,
                     errorMessage = f.errorMessage,
@@ -191,11 +191,13 @@ class GrievanceViewModel
 
         fun dismissSavedBanner() = updateFormAndSaveState { it.copy(lastSavedDraft = null) }
 
-        fun selectCategory(category: String) = updateFormAndPersistDraft { it.copy(category = category) }
+        fun selectCategory(category: String) =
+            updateFormAndPersistDraft { it.copy(category = category, duplicateCheckState = DuplicateCheckUiState.Idle) }
 
         fun selectChannel(channel: String) = updateFormAndPersistDraft { it.copy(channel = channel) }
 
-        fun updateDescription(text: String) = updateFormAndPersistDraft { it.copy(description = text) }
+        fun updateDescription(text: String) =
+            updateFormAndPersistDraft { it.copy(description = text, duplicateCheckState = DuplicateCheckUiState.Idle) }
 
         fun prepareCameraCapture(path: String) = GrievanceDraftHelper.setPendingCapturePath(savedStateHandle, path)
 
@@ -354,7 +356,13 @@ class GrievanceViewModel
                 GrievanceDraftHelper.resolveCoordinates(current.latitudeInput, current.longitudeInput)
                     ?: (null to null)
             viewModelScope.launch {
-                updateFormAndSaveState { it.copy(isLoading = true, errorMessage = null) }
+                updateFormAndSaveState {
+                    it.copy(
+                        isLoading = true,
+                        duplicateCheckState = DuplicateCheckUiState.Checking,
+                        errorMessage = null,
+                    )
+                }
                 val matches =
                     trackingRepository.checkDuplicates(
                         DuplicateCheckInput(
@@ -364,11 +372,18 @@ class GrievanceViewModel
                             longitude = coords.second,
                         ),
                     )
+                val err = trackingRepository.lastErrorMessage()
+                val nextCheckState =
+                    when {
+                        matches.isNotEmpty() -> DuplicateCheckUiState.Found(matches.size)
+                        err != null -> DuplicateCheckUiState.OfflineOrSkipped(err)
+                        else -> DuplicateCheckUiState.NoMatch
+                    }
                 updateFormAndSaveState {
                     it.copy(
                         isLoading = false,
                         duplicateWarnings = matches,
-                        errorMessage = trackingRepository.lastErrorMessage(),
+                        duplicateCheckState = nextCheckState,
                     )
                 }
             }
@@ -398,14 +413,13 @@ class GrievanceViewModel
 
         fun speakReadBack() {
             val snapshot = uiState.value
-            val localizedCategory = GrievanceDraftHelper.localizedCategory(snapshot.category, snapshot.language)
-            val mediaCount = snapshot.attachedMediaPaths.size
             val summary =
-                if (snapshot.language == LanguageCode.HINDI) {
-                    "श्रेणी: $localizedCategory। विवरण: ${snapshot.description.trim()}। संलग्न फ़ाइलें: $mediaCount।"
-                } else {
-                    "Category: $localizedCategory. Complaint: ${snapshot.description.trim()}. Attachments: $mediaCount."
-                }
+                GrievanceDraftHelper.buildReadBackSummary(
+                    category = snapshot.category,
+                    description = snapshot.description,
+                    mediaCount = snapshot.attachedMediaPaths.size,
+                    language = snapshot.language,
+                )
             audioPromptPlayer.speak(summary, snapshot.language)
         }
 
@@ -445,46 +459,11 @@ class GrievanceViewModel
         ) {
             viewModelScope.launch {
                 updateFormAndSaveState { it.copy(isSaving = true, errorMessage = null) }
-                val saved =
-                    outboxRepository.saveGrievanceOffline(
-                        CreateGrievanceOfflineInput(
-                            tenantId = actors.tenantId,
-                            reporterId = actors.reporterId,
-                            operatorId = actors.operatorId,
-                            consentLogId = actors.consentLogId,
-                            channel = current.channel,
-                            category = current.category,
-                            description = current.description.trim(),
-                            localMediaPaths = current.attachedMediaPaths,
-                            latitude = coords.first,
-                            longitude = coords.second,
-                            locationLabel =
-                                current.locationLabel.trim()
-                                    .takeIf { current.includeLocation && it.isNotEmpty() },
-                        ),
-                    )
+                val input = GrievanceDraftHelper.buildOfflineInputFromState(actors, current, coords)
+                val saved = outboxRepository.saveGrievanceOffline(input)
                 outboxScheduler.scheduleImmediateOrWhenOnline()
                 audioPromptPlayer.stop()
-                updateFormAndSaveState {
-                    it.copy(
-                        category = "water",
-                        channel = "app",
-                        description = "",
-                        attachedMediaPaths = emptyList(),
-                        includeLocation = false,
-                        latitudeInput = "",
-                        longitudeInput = "",
-                        gpsAccuracyMeters = null,
-                        gpsErrorMessage = null,
-                        gpsPermanentlyDenied = false,
-                        locationLabel = "",
-                        showReadBackConfirm = false,
-                        lastSavedDraft = saved,
-                        selectedTab = GrievanceTab.TRACK_COMPLAINTS,
-                        duplicateWarnings = emptyList(),
-                        isSaving = false,
-                    )
-                }
+                updateFormAndSaveState { GrievanceDraftHelper.resetAfterSubmit(it, saved) }
             }
         }
 
@@ -504,18 +483,28 @@ class GrievanceViewModel
                 updateFormAndSaveState {
                     it.copy(isLoading = true, statusFeedbackBanner = null, errorMessage = null)
                 }
-                val result = trackingRepository.trackByTrackingId(cleaned)
+                val remoteResult = trackingRepository.trackByTrackingId(cleaned)
+                val localFallback =
+                    if (remoteResult == null) {
+                        GrievanceDraftHelper.resolveOfflineTrackedFallback(
+                            uiState.value.localGrievances,
+                            cleaned,
+                        )
+                    } else {
+                        null
+                    }
+                val result = remoteResult ?: localFallback
                 val err =
-                    trackingRepository.lastErrorMessage()
-                        ?: if (result == null) {
-                            if (uiState.value.language == LanguageCode.HINDI) {
+                    if (result != null) {
+                        null
+                    } else {
+                        trackingRepository.lastErrorMessage()
+                            ?: if (uiState.value.language == LanguageCode.HINDI) {
                                 "ट्रैकिंग आईडी नहीं मिली।"
                             } else {
                                 "Tracking ID not found."
                             }
-                        } else {
-                            null
-                        }
+                    }
                 updateFormAndSaveState {
                     it.copy(
                         isLoading = false,
@@ -639,23 +628,8 @@ class GrievanceViewModel
                 if (next.description.isBlank() && next.attachedMediaPaths.isEmpty() && !next.includeLocation) {
                     outboxRepository.clearActiveDraft(actors.tenantId, actors.reporterId)
                 } else {
-                    val coords = GrievanceDraftHelper.resolveCoordinates(next.latitudeInput, next.longitudeInput)
                     outboxRepository.saveDraft(
-                        CreateGrievanceOfflineInput(
-                            tenantId = actors.tenantId,
-                            reporterId = actors.reporterId,
-                            operatorId = actors.operatorId,
-                            consentLogId = actors.consentLogId,
-                            channel = next.channel,
-                            category = next.category,
-                            description = next.description,
-                            localMediaPaths = next.attachedMediaPaths,
-                            latitude = if (next.includeLocation) coords?.first else null,
-                            longitude = if (next.includeLocation) coords?.second else null,
-                            locationLabel =
-                                next.locationLabel.trim()
-                                    .takeIf { next.includeLocation && it.isNotEmpty() },
-                        ),
+                        GrievanceDraftHelper.buildOfflineInputFromForm(actors, next),
                     )
                 }
             }

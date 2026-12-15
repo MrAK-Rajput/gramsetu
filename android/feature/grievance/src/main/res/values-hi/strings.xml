@@ -28,7 +28,11 @@
     <string name="grievance_replay_readback_btn">फिर से सुनें</string>
     <string name="grievance_confirm_save_btn">पुष्टि करें और ऑफ़लाइन सहेजें</string>
     <string name="grievance_edit_back_btn">बदलाव करें</string>
-    <string name="grievance_saved_banner">शिकायत फ़ोन में सुरक्षित सहेजी गई। नेटवर्क आने पर सिंक होगी।</string>
+    <string name="grievance_saved_banner">शिकायत फ़ोन में सुरक्षित सहेजी गई। नेटवर्क आने पर अपने आप भेज दी जाएगी।</string>
+    <string name="grievance_checking_duplicates">आस-पास की मिलती-जुलती शिकायतें जाँची जा रही हैं…</string>
+    <string name="grievance_duplicate_none">आस-पास कोई समान शिकायत नहीं मिली — आप शिकायत दर्ज कर सकते हैं।</string>
+    <string name="grievance_duplicate_offline">नेटवर्क नहीं है — समान शिकायत जाँच छोड़ी गई, आप अभी भी दर्ज कर सकते हैं।</string>
+    <string name="grievance_track_offline_as_of">फ़ोन में सहेजी स्थिति (%1$s तक)</string>
     <string name="grievance_track_id_hint">ट्रैकिंग आईडी दर्ज करें (जैसे GS-2026-...)</string>
     <string name="grievance_track_lookup_btn">स्थिति देखें</string>
     <string name="grievance_my_complaints_title">इस फ़ोन में दर्ज शिकायतें</string>

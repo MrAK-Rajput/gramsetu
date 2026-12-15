@@ -179,12 +179,13 @@ class GrievanceViewModelTest {
         audio: RecordingAudioPromptPlayer = RecordingAudioPromptPlayer(),
         savedStateHandle: SavedStateHandle = SavedStateHandle(),
         bbox: TenantBoundingBox? = null,
+        tracking: GrievanceTrackingRepository = FakeTrackingRepository(),
     ): GrievanceViewModel {
         return GrievanceViewModel(
             savedStateHandle = savedStateHandle,
             outboxRepository = outbox,
             outboxScheduler = scheduler,
-            trackingRepository = FakeTrackingRepository(),
+            trackingRepository = tracking,
             onboardingRepository = FakeOnboardingRepository(LanguageCode.ENGLISH, bbox),
             sessionRepository = FakeSessionRepository(session),
             audioPromptPlayer = audio,
@@ -333,6 +334,76 @@ class GrievanceViewModelTest {
             job.cancel()
         }
 
+    @Test
+    fun `checkSimilarGrievances exposes NoMatch and OfflineOrSkipped states clearly`() =
+        runTest {
+            val tracking = FakeTrackingRepository()
+            val vm =
+                createViewModel(
+                    session = SessionMode.Resident(sampleProfile("res-1", UserRole.RESIDENT)),
+                    outbox = FakeOutboxRepository(),
+                    scheduler = CountingScheduler(),
+                    tracking = tracking,
+                )
+            val job = backgroundScope.launch { vm.uiState.collect() }
+            advanceUntilIdle()
+
+            vm.updateDescription("Pump repair needed")
+            advanceUntilIdle()
+            tracking.overrideDuplicates = emptyList()
+            tracking.overrideLastError = null
+            vm.checkSimilarGrievances()
+            advanceUntilIdle()
+            assertEquals(DuplicateCheckUiState.NoMatch, vm.uiState.value.duplicateCheckState)
+
+            tracking.overrideLastError = "Server unreachable"
+            vm.checkSimilarGrievances()
+            advanceUntilIdle()
+            assertTrue(vm.uiState.value.duplicateCheckState is DuplicateCheckUiState.OfflineOrSkipped)
+            assertEquals(null, vm.uiState.value.errorMessage)
+            job.cancel()
+        }
+
+    @Test
+    fun `lookupTrackingId falls back to local draft with as-of status when server unreachable`() =
+        runTest {
+            val outbox = FakeOutboxRepository()
+            val tracking =
+                FakeTrackingRepository().apply {
+                    overrideTrackNull = true
+                    overrideLastError = "Server unreachable — showing saved information."
+                }
+            val vm =
+                createViewModel(
+                    session = SessionMode.Resident(sampleProfile("res-1", UserRole.RESIDENT)),
+                    outbox = outbox,
+                    scheduler = CountingScheduler(),
+                    tracking = tracking,
+                )
+            val job = backgroundScope.launch { vm.uiState.collect() }
+            advanceUntilIdle()
+
+            vm.updateDescription("Local pump fault")
+            advanceUntilIdle()
+            vm.requestReadBack()
+            advanceUntilIdle()
+            vm.confirmAndSaveOffline()
+            advanceUntilIdle()
+            assertNotNull(vm.uiState.value.lastSavedDraft)
+            vm.dismissSavedBanner()
+            advanceUntilIdle()
+            assertEquals(null, vm.uiState.value.lastSavedDraft)
+
+            val savedUuid = outbox.savedInputs.indices.first().let { "uuid-1" }
+            vm.lookupTrackingId(savedUuid)
+            advanceUntilIdle()
+            val tracked = vm.uiState.value.trackedResult
+            assertNotNull(tracked)
+            assertTrue(tracked!!.isCachedFallback)
+            assertEquals(null, vm.uiState.value.errorMessage)
+            job.cancel()
+        }
+
     private fun sampleProfile(
         id: String,
         role: UserRole,
@@ -428,7 +499,14 @@ private class FakeOutboxRepository : OutboxRepository {
 }
 
 private class FakeTrackingRepository : GrievanceTrackingRepository {
-    override suspend fun trackByTrackingId(trackingId: String): TrackedGrievanceResult {
+    var overrideTrackNull: Boolean = false
+    var overrideDuplicates: List<DuplicateCandidate>? = null
+    var overrideLastError: String? = null
+
+    override fun lastErrorMessage(): String? = overrideLastError
+
+    override suspend fun trackByTrackingId(trackingId: String): TrackedGrievanceResult? {
+        if (overrideTrackNull) return null
         return TrackedGrievanceResult(
             id = "g-99",
             trackingId = trackingId,
@@ -468,6 +546,7 @@ private class FakeTrackingRepository : GrievanceTrackingRepository {
     ): Boolean = true
 
     override suspend fun checkDuplicates(input: DuplicateCheckInput): List<DuplicateCandidate> {
+        overrideDuplicates?.let { return it }
         return listOf(
             DuplicateCandidate(
                 id = "dup-1",

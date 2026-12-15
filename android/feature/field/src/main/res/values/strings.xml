@@ -2,7 +2,7 @@
     <string name="field_title">Field Inspections</string>
     <string name="field_sync_refresh">Sync Tasks</string>
     <string name="field_restricted_notice">Field mode requires an active Field Worker or Official account.</string>
-    <string name="field_no_tasks">No inspection tasks cached on this device. Tap Sync Tasks when connected.</string>
+    <string name="field_no_tasks">No inspection tasks assigned yet. Tap Sync Tasks when connected.</string>
     <string name="field_back">Back</string>
     <string name="field_select_task">Select Task</string>
     <string name="field_selected_task">Selected</string>

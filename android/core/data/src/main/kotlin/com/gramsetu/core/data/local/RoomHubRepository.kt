@@ -59,6 +59,7 @@ class RoomHubRepository
     ) : HubRepository {
         private val hubDao get() = database.hubDao()
         private val deltaDao get() = database.deltaSyncDao()
+        private val guestModeStateStore = GuestModeStateStore(context)
 
         override fun observeActiveNotices(
             tenantId: String,
@@ -119,7 +120,7 @@ class RoomHubRepository
                 try {
                     val bearer = resolveBearerToken(tenantId)
                     if (bearer == null) {
-                        recordOfflineError(tenantId, existingCursor, "No sync token; showing device cache")
+                        recordOfflineError(tenantId, existingCursor, "Not signed in — showing saved info.")
                     } else {
                         syncAllHubResources(tenantId, bearer, forceRefresh)
                     }
@@ -132,7 +133,7 @@ class RoomHubRepository
         }
 
         private suspend fun resolveBearerToken(tenantId: String): String? {
-            val active = database.profileDao().getActive()
+            val active = if (guestModeStateStore.isGuestActive()) null else database.profileDao().getActive()
             val stored = active?.let { tokenStore.getTokens(it.id) }
             val result: String? =
                 if (stored != null) {
@@ -335,12 +336,20 @@ class RoomHubRepository
             val existing = hubDao.getNoticeById(dto.id)
             val cachedAudioPath = resolveOrDownloadAudio(dto.audioAssetId, dto.audioUrl, existing?.localAudioPath)
             val expiresAtEpochMs = dto.expiresAt?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
+            val resolvedTitleEn =
+                dto.titleEn?.takeIf { it.isNotBlank() }
+                    ?: dto.title.substringAfter(" / ", dto.title).trim()
+            val resolvedTitleHi =
+                dto.titleHi?.takeIf { it.isNotBlank() }
+                    ?: if (" / " in dto.title) dto.title.substringBefore(" / ").trim() else ""
+            val resolvedBodyEn = dto.bodyEn?.takeIf { it.isNotBlank() } ?: dto.body
+            val resolvedBodyHi = dto.bodyHi?.takeIf { it.isNotBlank() }.orEmpty()
             return CachedNoticeEntity(
                 id = dto.id,
                 tenantId = tenantId,
                 category = dto.category,
-                title = dto.title,
-                body = dto.body,
+                title = resolvedTitleEn,
+                body = resolvedBodyEn,
                 audioAssetId = dto.audioAssetId,
                 publishAtIso = dto.publishAt,
                 expiresAtIso = dto.expiresAt,
@@ -349,6 +358,8 @@ class RoomHubRepository
                 fetchedAtEpochMs = fetchedAt,
                 expiresAtEpochMs = expiresAtEpochMs,
                 localAudioPath = cachedAudioPath,
+                titleHi = resolvedTitleHi,
+                bodyHi = resolvedBodyHi,
             )
         }
 

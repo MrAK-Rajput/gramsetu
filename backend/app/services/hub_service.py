@@ -50,6 +50,7 @@ class HubService:
         *,
         auth: AuthContext,
         category: str | None = None,
+        lang: str | None = None,
     ) -> NoticeListResponse:
         """List active, non-expired notices for caller's tenant."""
         now = datetime.now(UTC)
@@ -59,11 +60,17 @@ class HubService:
             category=category,
         )
         return NoticeListResponse(
-            items=[self._to_notice_response(n, obj_key) for n, obj_key in rows],
+            items=[self._to_notice_response(n, obj_key, lang=lang) for n, obj_key in rows],
             server_time=now,
         )
 
-    async def get_notice(self, *, auth: AuthContext, notice_id: UUID) -> NoticeResponse:
+    async def get_notice(
+        self,
+        *,
+        auth: AuthContext,
+        notice_id: UUID,
+        lang: str | None = None,
+    ) -> NoticeResponse:
         """Fetch one active, non-expired notice or raise 404."""
         now = datetime.now(UTC)
         row = await self._repo.get_active_notice(
@@ -79,7 +86,7 @@ class HubService:
                 error_type="https://gramsetu.local/problems/notice-not-found",
             )
         notice, object_key = row
-        return self._to_notice_response(notice, object_key)
+        return self._to_notice_response(notice, object_key, lang=lang)
 
     async def publish_notice(
         self,
@@ -248,7 +255,8 @@ class HubService:
             tenant_id=auth.tenant_id, source_type=source_type
         )
         if cached is not None and not force_refresh:
-            is_stale = cached.expires_at is not None and cached.expires_at <= now
+            is_fallback = bool(cached.payload_json.get("is_fallback"))
+            is_stale = is_fallback or (cached.expires_at is not None and cached.expires_at <= now)
             if not is_stale:
                 return FeedCacheResponse(
                     tenant_id=auth.tenant_id,
@@ -271,12 +279,13 @@ class HubService:
             district=district,
             state=state,
         )
+        is_fallback = bool(payload.get("is_fallback"))
         saved = await self._repo.save_feed_cache(
             tenant_id=auth.tenant_id,
             source_type=source_type,
             payload_json=payload,
             fetched_at=fetched_at,
-            expires_at=expires_at,
+            expires_at=fetched_at if is_fallback else expires_at,
         )
         return FeedCacheResponse(
             tenant_id=auth.tenant_id,
@@ -284,7 +293,7 @@ class HubService:
             payload=saved.payload_json,
             fetched_at=saved.fetched_at,
             expires_at=saved.expires_at,
-            stale=False,
+            stale=is_fallback,
             from_cache=False,
         )
 
@@ -309,12 +318,13 @@ class HubService:
                 district=district,
                 state=state,
             )
+            is_fallback = bool(payload.get("is_fallback"))
             saved = await self._repo.save_feed_cache(
                 tenant_id=auth.tenant_id,
                 source_type=source_type,
                 payload_json=payload,
                 fetched_at=fetched_at,
-                expires_at=expires_at,
+                expires_at=fetched_at if is_fallback else expires_at,
                 actor_id=actor_id,
             )
             results.append(
@@ -324,7 +334,7 @@ class HubService:
                     payload=saved.payload_json,
                     fetched_at=saved.fetched_at,
                     expires_at=saved.expires_at,
-                    stale=False,
+                    stale=is_fallback,
                     from_cache=False,
                 )
             )
@@ -336,6 +346,7 @@ class HubService:
         object_key: str | None,
         *,
         tts_status: str = "not_requested",
+        lang: str | None = None,
     ) -> NoticeResponse:
         audio_url = (
             self._storage.presign_get(object_key=object_key)
@@ -347,12 +358,21 @@ class HubService:
             if tts_status == "not_requested" and notice.audio_asset_id is not None
             else tts_status
         )
+        preferred = (lang or "").strip().lower()
+        title_en = notice.title_en or notice.title
+        body_en = notice.body_en or notice.body
+        resolved_title = (notice.title_hi or title_en) if preferred == "hi" else title_en
+        resolved_body = (notice.body_hi or body_en) if preferred == "hi" else body_en
         return NoticeResponse(
             id=notice.id,
             tenant_id=notice.tenant_id,
             category=notice.category,
-            title=notice.title,
-            body=notice.body,
+            title=resolved_title,
+            body=resolved_body,
+            title_en=title_en,
+            title_hi=notice.title_hi,
+            body_en=body_en,
+            body_hi=notice.body_hi,
             audio_asset_id=notice.audio_asset_id,
             audio_url=audio_url,
             publish_at=notice.publish_at,

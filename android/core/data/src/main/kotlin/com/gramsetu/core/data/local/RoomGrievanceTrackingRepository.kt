@@ -27,14 +27,9 @@ class RoomGrievanceTrackingRepository
         private val trackingApi: GrievanceTrackingApi,
         private val profileDao: ProfileDao,
         private val tokenStore: EncryptedTokenStore,
-        private val json: Json = Json { ignoreUnknownKeys = true },
+        private val json: Json,
+        private val guestModeStateStore: GuestModeStateStore,
     ) : GrievanceTrackingRepository {
-        constructor(
-            trackingApi: GrievanceTrackingApi,
-            profileDao: ProfileDao,
-            tokenStore: EncryptedTokenStore,
-        ) : this(trackingApi, profileDao, tokenStore, Json { ignoreUnknownKeys = true })
-
         @Volatile
         private var lastError: String? = null
 
@@ -202,7 +197,7 @@ class RoomGrievanceTrackingRepository
         }
 
         private suspend fun resolveActiveBearer(): String? {
-            val profile = profileDao.getActive() ?: return null
-            return tokenStore.getTokens(profile.id)?.accessToken?.let { "Bearer $it" }
+            val profile = if (guestModeStateStore.isGuestActive()) null else profileDao.getActive()
+            return profile?.let { tokenStore.getTokens(it.id)?.accessToken }?.let { "Bearer $it" }
         }
     }

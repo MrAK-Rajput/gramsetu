@@ -56,6 +56,9 @@ data class ProfileSwitcherActions(
     val onContinueActiveProfile: () -> Unit = {},
     val onEraseAccount: () -> Unit = {},
     val onWithdrawLatestConsent: () -> Unit = {},
+    val onLogoutWithPin: (String) -> Unit = { onLogout() },
+    val onEraseAccountWithPin: (String) -> Unit = { onEraseAccount() },
+    val onWithdrawConsentWithPin: (String) -> Unit = { onWithdrawLatestConsent() },
 )
 
 @Immutable
@@ -299,8 +302,12 @@ class ProfileSwitcherViewModel
             }
         }
 
-        fun withdrawLatestConsent(successNote: String) {
+        fun withdrawLatestConsent(
+            pin: String,
+            successNote: String,
+        ) {
             viewModelScope.launch {
+                if (!verifyActiveProfilePin(pin)) return@launch
                 val tenantId = uiState.value.selectedTenantId
                 val latest =
                     consentRepository.observeConsentsForTenant(tenantId).first()
@@ -313,8 +320,9 @@ class ProfileSwitcherViewModel
             }
         }
 
-        fun eraseActiveAccount() {
+        fun eraseActiveAccount(pin: String) {
             viewModelScope.launch {
+                if (!verifyActiveProfilePin(pin)) return@launch
                 val outcome = profileRepository.eraseMyAccount()
                 if (outcome.isSuccess) {
                     sessionRepository.endAssistedOrGuestSession()
@@ -330,11 +338,36 @@ class ProfileSwitcherViewModel
             audioPromptPlayer.speak(prompt, uiState.value.selectedLanguage)
         }
 
-        fun logout() {
+        fun logout(pin: String) {
             viewModelScope.launch {
+                if (!verifyActiveProfilePin(pin)) return@launch
                 errorState.value = null
                 sessionRepository.endAssistedOrGuestSession()
                 profileRepository.logout()
+            }
+        }
+
+        private suspend fun verifyActiveProfilePin(pin: String): Boolean {
+            val active = uiState.value.activeProfile
+            return if (active == null) {
+                errorState.value = ProfileError.InvalidInput
+                false
+            } else {
+                when (val result = profileRepository.switchProfile(active.id, pin)) {
+                    is ProfileSwitchResult.Success -> true
+                    is ProfileSwitchResult.InvalidPin -> {
+                        errorState.value = ProfileError.WrongPin(result.attemptsRemaining)
+                        false
+                    }
+                    is ProfileSwitchResult.LockedOut -> {
+                        errorState.value = ProfileError.LockedOut
+                        false
+                    }
+                    ProfileSwitchResult.NotFound -> {
+                        errorState.value = ProfileError.InvalidInput
+                        false
+                    }
+                }
             }
         }
 

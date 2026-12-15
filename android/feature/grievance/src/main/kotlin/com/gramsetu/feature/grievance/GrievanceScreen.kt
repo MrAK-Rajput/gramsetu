@@ -38,6 +38,7 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,6 +68,7 @@ import com.gramsetu.core.ui.components.LargeActionButton
 import com.gramsetu.core.ui.components.ProblemErrorBanner
 import com.gramsetu.core.ui.components.SahayakSessionBanner
 import com.gramsetu.core.ui.components.SyncStatusBadge
+import com.gramsetu.core.ui.format.UiFormatters
 import kotlinx.coroutines.launch
 import java.io.File
 import kotlin.math.roundToInt
@@ -79,6 +81,11 @@ fun GrievanceRoute(
     viewModel: GrievanceViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    DisposableEffect(Unit) {
+        onDispose {
+            viewModel.dismissSavedBanner()
+        }
+    }
     GrievanceScreen(
         state = state,
         actions =
@@ -315,12 +322,48 @@ private fun DuplicateWarningSection(
     state: GrievanceUiState,
     actions: GrievanceActions,
 ) {
+    val context = LocalContext.current
     OutlinedButton(
         onClick = actions.onCheckDuplicates,
-        enabled = state.description.trim().length >= 3 && !state.isLoading,
+        enabled = state.description.trim().length >= 3 && state.duplicateCheckState !is DuplicateCheckUiState.Checking,
         modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("check_duplicates_btn"),
     ) {
-        Text(text = stringResource(id = R.string.grievance_check_duplicates_btn))
+        Text(
+            text =
+                stringResource(
+                    id =
+                        if (state.duplicateCheckState is DuplicateCheckUiState.Checking) {
+                            R.string.grievance_checking_duplicates
+                        } else {
+                            R.string.grievance_check_duplicates_btn
+                        },
+                ),
+        )
+    }
+    when (state.duplicateCheckState) {
+        DuplicateCheckUiState.Checking -> {
+            Spacer(modifier = Modifier.height(6.dp))
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth().testTag("duplicate_check_loading"))
+        }
+        DuplicateCheckUiState.NoMatch -> {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = stringResource(id = R.string.grievance_duplicate_none),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.testTag("duplicate_check_no_match"),
+            )
+        }
+        is DuplicateCheckUiState.OfflineOrSkipped -> {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = stringResource(id = R.string.grievance_duplicate_offline),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("duplicate_check_offline"),
+            )
+        }
+        is DuplicateCheckUiState.Found, DuplicateCheckUiState.Idle -> Unit
     }
     if (state.duplicateWarnings.isNotEmpty()) {
         Spacer(modifier = Modifier.height(8.dp))
@@ -335,8 +378,9 @@ private fun DuplicateWarningSection(
                     style = MaterialTheme.typography.titleLarge,
                 )
                 state.duplicateWarnings.take(3).forEach { cand ->
+                    val statusLabel = UiFormatters.localizedStatus(context, cand.status)
                     Text(
-                        text = "• ${cand.trackingId} (${cand.status}): ${cand.description}",
+                        text = "• ${cand.trackingId} ($statusLabel): ${cand.description}",
                         style = MaterialTheme.typography.bodyLarge,
                     )
                 }
@@ -938,7 +982,7 @@ private fun SyncSignInPromptAndDialog(onLinkWithPin: (String) -> Unit) {
             },
             dismissButton = {
                 androidx.compose.material3.TextButton(onClick = { showSyncPinDialog = false }) {
-                    Text(text = stringResource(id = R.string.grievance_remove_media))
+                    Text(text = stringResource(id = R.string.grievance_dismiss_banner))
                 }
             },
         )
@@ -950,6 +994,7 @@ private fun LocalGrievanceDraftCard(
     draft: com.gramsetu.core.domain.sync.GrievanceDraft,
     actions: GrievanceActions,
 ) {
+    val context = LocalContext.current
     Card(
         modifier =
             Modifier
@@ -962,7 +1007,7 @@ private fun LocalGrievanceDraftCard(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
-                text = draft.serverTrackingId ?: draft.category.uppercase(),
+                text = draft.serverTrackingId ?: UiFormatters.localizedCategory(context, draft.category),
                 style = MaterialTheme.typography.titleLarge,
             )
             Text(text = draft.description, style = MaterialTheme.typography.bodyLarge)
@@ -1005,17 +1050,34 @@ private fun TrackedTimelineCard(
     state: GrievanceUiState,
     actions: GrievanceActions,
 ) {
+    val context = LocalContext.current
     val isAuthenticated = state.sessionMode is SessionMode.Resident || state.sessionMode is SessionMode.SahayakAssisted
     val canVerifyOrReopen = tracked.status == "RESOLVED" && tracked.id != null && isAuthenticated
+    val localizedStatus = UiFormatters.localizedStatus(context, tracked.status)
     Card(modifier = Modifier.fillMaxWidth().testTag("tracked_timeline_card")) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             Text(
-                text = stringResource(id = R.string.grievance_timeline_title, tracked.trackingId, tracked.status),
+                text = stringResource(id = R.string.grievance_timeline_title, tracked.trackingId, localizedStatus),
                 style = MaterialTheme.typography.titleLarge,
             )
+            if (tracked.isCachedFallback) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text =
+                        stringResource(
+                            id = R.string.grievance_track_offline_as_of,
+                            UiFormatters.formatFriendlyDateTime(tracked.updatedAtIso, state.language),
+                        ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.testTag("track_offline_as_of"),
+                )
+            }
             Spacer(modifier = Modifier.height(8.dp))
             tracked.events.forEach { evt ->
-                Text(text = "• ${evt.toStatus} (${evt.createdAtIso})", style = MaterialTheme.typography.bodyLarge)
+                val stepStatus = UiFormatters.localizedStatus(context, evt.toStatus)
+                val stepDate = UiFormatters.formatFriendlyDateTime(evt.createdAtIso, state.language)
+                Text(text = "• $stepStatus ($stepDate)", style = MaterialTheme.typography.bodyLarge)
             }
             if (state.statusFeedbackBanner != null) {
                 Spacer(modifier = Modifier.height(8.dp))

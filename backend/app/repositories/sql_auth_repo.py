@@ -1,6 +1,7 @@
 """Async SQLAlchemy repository implementations backed by PostgreSQL."""
 
 from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID
 
 from fastapi import status
@@ -10,7 +11,17 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.auth.roles import Role
 from app.core.errors import ProblemDetailError
-from app.models.core import AuditLog, ConsentLog, GramPanchayat, ResidentProfile, User
+from app.models.core import (
+    AuditLog,
+    ConsentLog,
+    GramPanchayat,
+    Grievance,
+    InspectionReport,
+    MediaAsset,
+    Notice,
+    ResidentProfile,
+    User,
+)
 from app.repositories.auth_repo import TenantBbox, TenantRecord, UserRecord
 
 
@@ -245,8 +256,9 @@ class SqlAlchemyAuthUserRepository:
         *,
         tenant_id: UUID,
         user_id: UUID,
+        storage_service: Any = None,
     ) -> datetime | None:
-        """Anonymize user PII and revoke credentials while preserving relational integrity."""
+        """Anonymize user PII, purge unreferenced media, and revoke credentials cleanly."""
         now = datetime.now(UTC)
         async with self._session_factory() as session:
             stmt = (
@@ -268,6 +280,13 @@ class SqlAlchemyAuthUserRepository:
             if profile is not None:
                 profile.display_name = "Deleted User"
                 profile.ward = None
+
+            erased_media_count = await self._purge_unreferenced_user_media(
+                session,
+                tenant_id=tenant_id,
+                user_id=user.id,
+                storage_service=storage_service,
+            )
             session.add(
                 AuditLog(
                     tenant_id=tenant_id,
@@ -276,11 +295,75 @@ class SqlAlchemyAuthUserRepository:
                     entity_type="user",
                     entity_id=user.id,
                     before_json={"username": old_username, "status": "active"},
-                    after_json={"username": user.username, "status": "deleted"},
+                    after_json={
+                        "username": user.username,
+                        "status": "deleted",
+                        "erased_media_count": erased_media_count,
+                    },
                 )
             )
             await session.commit()
             return now
+
+    @staticmethod
+    async def _purge_unreferenced_user_media(
+        session: AsyncSession,
+        *,
+        tenant_id: UUID,
+        user_id: UUID,
+        storage_service: Any,
+    ) -> int:
+        owned_assets = (
+            await session.scalars(
+                select(MediaAsset).where(
+                    MediaAsset.tenant_id == tenant_id,
+                    MediaAsset.owner_id == user_id,
+                )
+            )
+        ).all()
+        if not owned_assets:
+            return 0
+        referenced_ids: set[str] = set()
+        grievance_refs = (
+            await session.execute(
+                select(Grievance.audio_asset_id, Grievance.media_asset_ids).where(
+                    Grievance.tenant_id == tenant_id
+                )
+            )
+        ).all()
+        for audio_uid, media_list in grievance_refs:
+            if audio_uid is not None:
+                referenced_ids.add(str(audio_uid))
+            for raw_id in media_list or ():
+                referenced_ids.add(str(raw_id))
+        notice_refs = (
+            await session.scalars(
+                select(Notice.audio_asset_id).where(
+                    Notice.tenant_id == tenant_id, Notice.audio_asset_id.is_not(None)
+                )
+            )
+        ).all()
+        referenced_ids.update(str(uid) for uid in notice_refs if uid is not None)
+        report_assets = (
+            await session.scalars(
+                select(InspectionReport.evidence_asset_ids).where(
+                    InspectionReport.tenant_id == tenant_id
+                )
+            )
+        ).all()
+        for asset_list in report_assets:
+            for raw_id in asset_list:
+                referenced_ids.add(str(raw_id))
+
+        erased = 0
+        for asset in owned_assets:
+            if str(asset.id) in referenced_ids:
+                continue
+            if storage_service is not None:
+                await storage_service.delete_object(object_key=asset.object_key)
+            await session.delete(asset)
+            erased += 1
+        return erased
 
     async def withdraw_consent(
         self,

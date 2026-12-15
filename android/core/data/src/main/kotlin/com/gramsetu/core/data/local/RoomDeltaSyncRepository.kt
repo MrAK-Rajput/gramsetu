@@ -36,6 +36,7 @@ class RoomDeltaSyncRepository
         private val profileDao: ProfileDao,
         private val tokenStore: EncryptedTokenStore,
         private val json: Json,
+        private val guestModeStateStore: GuestModeStateStore,
     ) : DeltaSyncRepository {
         override fun observeNotices(tenantId: String): Flow<List<CachedNotice>> {
             return deltaSyncDao.observeActiveNotices(tenantId).map { rows -> rows.map { it.toDomain() } }
@@ -107,7 +108,7 @@ class RoomDeltaSyncRepository
             if (!explicitBearer.isNullOrBlank()) {
                 return if (explicitBearer.startsWith("Bearer ")) explicitBearer else "Bearer $explicitBearer"
             }
-            val active = profileDao.getActive()
+            val active = if (guestModeStateStore.isGuestActive()) null else profileDao.getActive()
             val stored = active?.let { tokenStore.getTokens(it.id) }
             val result: String? =
                 if (stored != null) {
@@ -188,13 +189,21 @@ class RoomDeltaSyncRepository
                     tombstones.add(item.id)
                 } else {
                     val payload = json.decodeFromJsonElement<NoticeDeltaPayloadDto>(item.payload)
+                    val titleEn =
+                        payload.titleEn?.takeIf { it.isNotBlank() }
+                            ?: payload.title.substringAfter(" / ", payload.title).trim()
+                    val titleHi =
+                        payload.titleHi?.takeIf { it.isNotBlank() }
+                            ?: if (" / " in payload.title) payload.title.substringBefore(" / ").trim() else ""
+                    val bodyEn = payload.bodyEn?.takeIf { it.isNotBlank() } ?: payload.body
+                    val bodyHi = payload.bodyHi?.takeIf { it.isNotBlank() }.orEmpty()
                     upserts.add(
                         CachedNoticeEntity(
                             id = item.id,
                             tenantId = tenantId,
                             category = payload.category,
-                            title = payload.title,
-                            body = payload.body,
+                            title = titleEn,
+                            body = bodyEn,
                             audioAssetId = payload.audioAssetId,
                             publishAtIso = payload.publishAt,
                             expiresAtIso = payload.expiresAt,
@@ -205,6 +214,8 @@ class RoomDeltaSyncRepository
                                 payload.expiresAt?.let {
                                     runCatching { Instant.parse(it).toEpochMilli() }.getOrNull()
                                 },
+                            titleHi = titleHi,
+                            bodyHi = bodyHi,
                         ),
                     )
                 }

@@ -37,6 +37,7 @@ captures/
 *.gguf
 *.bin
 data/rag-corpus/**/*.index
+data/faiss_index/
 *.faiss
 # Docker volumes / local data
 .data/

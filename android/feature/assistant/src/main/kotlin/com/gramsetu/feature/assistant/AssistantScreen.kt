@@ -57,6 +57,7 @@ import com.gramsetu.core.ui.capture.rememberLifecycleVoiceRecorderController
 import com.gramsetu.core.ui.components.LargeActionButton
 import com.gramsetu.core.ui.components.ProblemErrorBanner
 import com.gramsetu.core.ui.components.SahayakSessionBanner
+import com.gramsetu.core.ui.format.UiFormatters
 
 @Composable
 fun AssistantRoute(
@@ -454,9 +455,10 @@ private fun AssistantAnswerCard(
                     style = MaterialTheme.typography.titleLarge,
                 )
                 result.citations.forEach { cite ->
+                    val friendlyDate = UiFormatters.formatFriendlyDateTime(cite.verifiedAt, state.language)
                     Text(text = "• ${cite.title} (${cite.passageRef})", style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        text = stringResource(id = R.string.assistant_citation_verified, cite.verifiedAt, cite.url),
+                        text = stringResource(id = R.string.assistant_citation_verified, friendlyDate, cite.url),
                         color = MaterialTheme.colorScheme.primary,
                         textDecoration = TextDecoration.Underline,
                         style = MaterialTheme.typography.labelLarge,

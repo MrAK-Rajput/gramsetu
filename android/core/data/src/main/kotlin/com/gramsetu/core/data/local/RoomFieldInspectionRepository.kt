@@ -86,7 +86,7 @@ class RoomFieldInspectionRepository
             val activeProfile = database.profileDao().getActive()
             val tokens = activeProfile?.let { tokenStore.getTokens(it.id) }
             return if (activeProfile == null || tokens == null) {
-                FieldTaskSyncOutcome.OfflineFallback("Sign in required to refresh tasks; using offline cache.")
+                FieldTaskSyncOutcome.OfflineFallback("Sign in required to refresh tasks; showing saved tasks.")
             } else {
                 fetchAndCacheTasks("Bearer ${tokens.accessToken}", tenantId, assigneeId)
             }

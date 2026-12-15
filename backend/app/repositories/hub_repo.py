@@ -121,7 +121,11 @@ class SqlAlchemyHubRepository:
                 tenant_id=tenant_id,
                 category=payload.category.strip().lower(),
                 title=payload.title.strip(),
+                title_en=(payload.title_en.strip() if payload.title_en else payload.title.strip()),
+                title_hi=payload.title_hi.strip() if payload.title_hi else None,
                 body=payload.body.strip(),
+                body_en=(payload.body_en.strip() if payload.body_en else payload.body.strip()),
+                body_hi=payload.body_hi.strip() if payload.body_hi else None,
                 audio_asset_id=resolved_audio_asset_id,
                 publish_at=publish_at,
                 expires_at=payload.expires_at,
@@ -175,8 +179,20 @@ class SqlAlchemyHubRepository:
                 notice.category = payload.category.strip().lower()
             if payload.title is not None:
                 notice.title = payload.title.strip()
+                if payload.title_en is None:
+                    notice.title_en = payload.title.strip()
+            if payload.title_en is not None:
+                notice.title_en = payload.title_en.strip()
+            if payload.title_hi is not None:
+                notice.title_hi = payload.title_hi.strip()
             if payload.body is not None:
                 notice.body = payload.body.strip()
+                if payload.body_en is None:
+                    notice.body_en = payload.body.strip()
+            if payload.body_en is not None:
+                notice.body_en = payload.body_en.strip()
+            if payload.body_hi is not None:
+                notice.body_hi = payload.body_hi.strip()
             if payload.publish_at is not None:
                 notice.publish_at = payload.publish_at
             if payload.expires_at is not None:

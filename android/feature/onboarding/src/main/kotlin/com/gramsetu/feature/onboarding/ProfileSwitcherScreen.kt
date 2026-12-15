@@ -40,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -54,6 +55,7 @@ import com.gramsetu.core.domain.model.GramPanchayat
 import com.gramsetu.core.domain.model.UserProfile
 import com.gramsetu.core.ui.components.LargeActionButton
 import com.gramsetu.core.ui.components.ProblemErrorBanner
+import com.gramsetu.core.ui.format.UiFormatters
 
 @Composable
 fun ProfileSwitcherRoute(
@@ -78,15 +80,18 @@ fun ProfileSwitcherRoute(
                     viewModel.startSahayakSession(beneficiary, mode, purpose, onSessionReady)
                 },
                 onSpeakConsentPrompt = viewModel::speakConsentPrompt,
-                onLogout = viewModel::logout,
+                onLogout = {},
                 onDismissError = viewModel::clearError,
                 onLoginWithPin = { username, pin ->
                     viewModel.loginWithPin(username, pin, onSessionReady)
                 },
                 onSelectTenant = viewModel::selectTenant,
                 onContinueActiveProfile = onSessionReady,
-                onEraseAccount = viewModel::eraseActiveAccount,
-                onWithdrawLatestConsent = { viewModel.withdrawLatestConsent(withdrawnMsg) },
+                onEraseAccount = {},
+                onWithdrawLatestConsent = {},
+                onLogoutWithPin = viewModel::logout,
+                onEraseAccountWithPin = viewModel::eraseActiveAccount,
+                onWithdrawConsentWithPin = { pin -> viewModel.withdrawLatestConsent(pin, withdrawnMsg) },
             ),
     )
 }
@@ -102,6 +107,8 @@ fun ProfileSwitcherScreen(
     var showSahayakDialog by remember { mutableStateOf(false) }
     var showTenantDialog by remember { mutableStateOf(false) }
     var showEraseDialog by remember { mutableStateOf(false) }
+    var showWithdrawDialog by remember { mutableStateOf(false) }
+    var showLogoutDialog by remember { mutableStateOf(false) }
     var pendingPinProfile by remember { mutableStateOf<UserProfile?>(null) }
 
     val dialogOpeners =
@@ -117,6 +124,8 @@ fun ProfileSwitcherScreen(
             onOpenSahayak = { showSahayakDialog = true },
             onOpenTenant = { showTenantDialog = true },
             onOpenErase = { showEraseDialog = true },
+            onOpenWithdraw = { showWithdrawDialog = true },
+            onOpenLogout = { showLogoutDialog = true },
             onOpenPinPrompt = { profile ->
                 actions.onDismissError()
                 pendingPinProfile = profile
@@ -138,7 +147,10 @@ fun ProfileSwitcherScreen(
                 showSahayakDialog = showSahayakDialog,
                 showTenantDialog = showTenantDialog,
                 showEraseDialog = showEraseDialog,
+                showWithdrawDialog = showWithdrawDialog,
+                showLogoutDialog = showLogoutDialog,
                 pendingPinProfile = pendingPinProfile,
+                activeProfileName = state.activeProfile?.displayName.orEmpty(),
                 availableTenants = state.availableTenants,
                 selectedTenantId = state.selectedTenantId,
             ),
@@ -150,6 +162,8 @@ fun ProfileSwitcherScreen(
                 onDismissSahayak = { showSahayakDialog = false },
                 onDismissTenant = { showTenantDialog = false },
                 onDismissErase = { showEraseDialog = false },
+                onDismissWithdraw = { showWithdrawDialog = false },
+                onDismissLogout = { showLogoutDialog = false },
                 onDismissPin = { pendingPinProfile = null },
             ),
     )
@@ -161,6 +175,8 @@ private data class ProfileSwitcherDialogOpeners(
     val onOpenSahayak: () -> Unit,
     val onOpenTenant: () -> Unit,
     val onOpenErase: () -> Unit,
+    val onOpenWithdraw: () -> Unit,
+    val onOpenLogout: () -> Unit,
     val onOpenPinPrompt: (UserProfile) -> Unit,
 )
 
@@ -295,8 +311,8 @@ private fun ProfileSwitcherActionButtons(
             }
         }
         OutlinedButton(
-            onClick = actions.onWithdrawLatestConsent,
-            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
+            onClick = dialogOpeners.onOpenWithdraw,
+            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("withdraw_consent_btn"),
         ) {
             Text(text = stringResource(id = R.string.profile_withdraw_consent_button))
         }
@@ -310,7 +326,7 @@ private fun ProfileSwitcherActionButtons(
             )
         }
         OutlinedButton(
-            onClick = actions.onLogout,
+            onClick = dialogOpeners.onOpenLogout,
             modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).testTag("logout_btn"),
         ) {
             Text(text = stringResource(id = R.string.profile_logout))
@@ -324,7 +340,10 @@ private data class DialogVisibilityState(
     val showSahayakDialog: Boolean,
     val showTenantDialog: Boolean,
     val showEraseDialog: Boolean,
+    val showWithdrawDialog: Boolean,
+    val showLogoutDialog: Boolean,
     val pendingPinProfile: UserProfile?,
+    val activeProfileName: String,
     val availableTenants: List<GramPanchayat>,
     val selectedTenantId: String,
 )
@@ -335,6 +354,8 @@ private data class DialogVisibilityHandlers(
     val onDismissSahayak: () -> Unit,
     val onDismissTenant: () -> Unit,
     val onDismissErase: () -> Unit,
+    val onDismissWithdraw: () -> Unit,
+    val onDismissLogout: () -> Unit,
     val onDismissPin: () -> Unit,
 )
 
@@ -383,15 +404,11 @@ private fun ProfileSwitcherDialogs(
             onDismiss = handlers.onDismissTenant,
         )
     }
-    if (dialogState.showEraseDialog) {
-        EraseAccountConfirmDialog(
-            onConfirm = {
-                handlers.onDismissErase()
-                actions.onEraseAccount()
-            },
-            onDismiss = handlers.onDismissErase,
-        )
-    }
+    SensitiveProfileDialogs(
+        dialogState = dialogState,
+        actions = actions,
+        handlers = handlers,
+    )
     val pinProfile = dialogState.pendingPinProfile
     if (pinProfile != null) {
         PinPromptDialog(
@@ -401,6 +418,94 @@ private fun ProfileSwitcherDialogs(
                 handlers.onDismissPin()
                 actions.onUnlockProfile(pinProfile.id, pin)
             },
+        )
+    }
+}
+
+private data class SensitiveActionSpec(
+    val title: String,
+    val body: String,
+    val confirmLabel: String,
+    val isDestructive: Boolean,
+    val confirmTag: String,
+    val onConfirm: (String) -> Unit,
+)
+
+@Composable
+private fun SensitiveProfileDialogs(
+    dialogState: DialogVisibilityState,
+    actions: ProfileSwitcherActions,
+    handlers: DialogVisibilityHandlers,
+) {
+    if (dialogState.showEraseDialog) {
+        SensitiveActionPinDialog(
+            spec =
+                SensitiveActionSpec(
+                    title = stringResource(id = R.string.profile_erase_confirm_title),
+                    body =
+                        stringResource(
+                            id = R.string.profile_erase_confirm_body_scoped,
+                            dialogState.activeProfileName,
+                        ),
+                    confirmLabel = stringResource(id = R.string.profile_erase_confirm_cta),
+                    isDestructive = true,
+                    confirmTag = "confirm_erase_btn",
+                    onConfirm = { pin ->
+                        handlers.onDismissErase()
+                        actions.onEraseAccountWithPin(pin)
+                    },
+                ),
+            onDismiss = handlers.onDismissErase,
+        )
+    }
+    if (dialogState.showWithdrawDialog) {
+        SensitiveActionPinDialog(
+            spec =
+                SensitiveActionSpec(
+                    title =
+                        stringResource(
+                            id = R.string.profile_withdraw_confirm_title,
+                            dialogState.activeProfileName,
+                        ),
+                    body =
+                        stringResource(
+                            id = R.string.profile_withdraw_confirm_body,
+                            dialogState.activeProfileName,
+                        ),
+                    confirmLabel = stringResource(id = R.string.profile_withdraw_confirm_cta),
+                    isDestructive = true,
+                    confirmTag = "confirm_withdraw_btn",
+                    onConfirm = { pin ->
+                        handlers.onDismissWithdraw()
+                        actions.onWithdrawConsentWithPin(pin)
+                    },
+                ),
+            onDismiss = handlers.onDismissWithdraw,
+        )
+    }
+    if (dialogState.showLogoutDialog) {
+        SensitiveActionPinDialog(
+            spec =
+                SensitiveActionSpec(
+                    title =
+                        stringResource(
+                            id = R.string.profile_logout_confirm_title,
+                            dialogState.activeProfileName,
+                        ),
+                    body =
+                        stringResource(
+                            id = R.string.profile_logout_confirm_body,
+                            dialogState.activeProfileName,
+                        ),
+                    confirmLabel = stringResource(id = R.string.profile_logout),
+                    isDestructive = false,
+                    confirmTag = "confirm_logout_btn",
+                    onConfirm = { pin ->
+                        handlers.onDismissLogout()
+                        actions.onLogoutWithPin(pin)
+                    },
+                ),
+            onDismiss = handlers.onDismissLogout,
         )
     }
 }
@@ -459,10 +564,11 @@ private fun ProfileRowCard(
                 modifier = Modifier.size(32.dp),
             )
             Spacer(modifier = Modifier.width(12.dp))
+            val context = LocalContext.current
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = profile.displayName, style = MaterialTheme.typography.titleLarge)
                 Text(
-                    text = "@${profile.username} · ${profile.role.wireValue}",
+                    text = "@${profile.username} · ${UiFormatters.localizedRole(context, profile.role.wireValue)}",
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -541,19 +647,41 @@ private fun TenantPickerDialog(
 }
 
 @Composable
-private fun EraseAccountConfirmDialog(
-    onConfirm: () -> Unit,
+private fun SensitiveActionPinDialog(
+    spec: SensitiveActionSpec,
     onDismiss: () -> Unit,
 ) {
+    var pin by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(text = stringResource(id = R.string.profile_erase_confirm_title)) },
-        text = { Text(text = stringResource(id = R.string.profile_erase_confirm_body)) },
+        title = { Text(text = spec.title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(text = spec.body, style = MaterialTheme.typography.bodyMedium)
+                OutlinedTextField(
+                    value = pin,
+                    onValueChange = { pin = it.filter(Char::isDigit).take(6) },
+                    label = { Text(stringResource(id = R.string.profile_pin_label)) },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    modifier = Modifier.fillMaxWidth().testTag("sensitive_action_pin_input"),
+                )
+            }
+        },
         confirmButton = {
-            TextButton(onClick = onConfirm, modifier = Modifier.testTag("confirm_erase_btn")) {
+            TextButton(
+                enabled = pin.length in 4..6,
+                onClick = { spec.onConfirm(pin) },
+                modifier = Modifier.testTag(spec.confirmTag),
+            ) {
                 Text(
-                    text = stringResource(id = R.string.profile_erase_confirm_cta),
-                    color = MaterialTheme.colorScheme.error,
+                    text = spec.confirmLabel,
+                    color =
+                        if (spec.isDestructive) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        },
                 )
             }
         },

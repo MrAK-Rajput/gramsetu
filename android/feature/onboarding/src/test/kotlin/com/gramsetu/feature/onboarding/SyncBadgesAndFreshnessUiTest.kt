@@ -68,11 +68,11 @@ class SyncBadgesAndFreshnessUiTest {
 
         composeRule.onNodeWithTag("sync_overview_card").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("freshness_label").assertIsDisplayed()
-        composeRule.onNodeWithText("Last synced: 3 min ago").assertIsDisplayed()
-        composeRule.onNodeWithText("Cached notices: 1").assertIsDisplayed()
-        composeRule.onNodeWithText("Pending outbox items: 1").assertIsDisplayed()
-        composeRule.onNodeWithText("Saved on Device (Waiting to Sync)").assertIsDisplayed()
-        composeRule.onNodeWithText("Server Acknowledged").assertIsDisplayed()
+        composeRule.onNodeWithText("Updated: 3 min ago").assertIsDisplayed()
+        composeRule.onNodeWithText("Saved notices: 1").assertIsDisplayed()
+        composeRule.onNodeWithText("Waiting to send: 1").assertIsDisplayed()
+        composeRule.onNodeWithText("Waiting for network").assertIsDisplayed()
+        composeRule.onNodeWithText("Received by Panchayat").assertIsDisplayed()
         composeRule.onNodeWithTag("refresh_sync_btn").performClick()
         assertTrue(refreshTapped)
     }
@@ -101,7 +101,7 @@ class SyncBadgesAndFreshnessUiTest {
         }
 
         composeRule.onNodeWithTag("sync_overview_card").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Cached notices: 1").assertIsDisplayed()
+        composeRule.onNodeWithText("Saved notices: 1").assertIsDisplayed()
         composeRule.onNodeWithTag("pending_outbox_label").assertDoesNotExist()
         composeRule.onNodeWithTag("sync_signin_btn").assertDoesNotExist()
     }
@@ -132,7 +132,7 @@ class SyncBadgesAndFreshnessUiTest {
         }
 
         composeRule.onNodeWithTag("freshness_label").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Last synced: 2 hr ago (Offline cache)").assertIsDisplayed()
+        composeRule.onNodeWithText("Updated: 2 hr ago (Saved on phone)").assertIsDisplayed()
     }
 
     private fun sampleSyncOverview(now: Long): OnboardingSyncOverview {

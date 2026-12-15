@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -43,6 +44,7 @@ import com.gramsetu.core.ui.components.LargeActionButton
 import com.gramsetu.core.ui.components.ProblemErrorBanner
 import com.gramsetu.core.ui.components.SahayakSessionBanner
 import com.gramsetu.core.ui.components.SyncStatusBadge
+import com.gramsetu.core.ui.format.UiFormatters
 
 @Composable
 fun OnboardingShellRoute(
@@ -329,10 +331,12 @@ private fun ResidentSyncQueueSection(
             Text(text = stringResource(id = R.string.sync_signin_button))
         }
     }
+    val context = LocalContext.current
     overview.grievances.take(MAX_PREVIEW_DRAFTS).forEach { draft ->
         Spacer(modifier = Modifier.height(4.dp))
+        val categoryLabel = UiFormatters.localizedCategory(context, draft.category)
         Text(
-            text = draft.serverTrackingId?.let { "${draft.category} ($it)" } ?: draft.category,
+            text = draft.serverTrackingId?.let { "$categoryLabel ($it)" } ?: categoryLabel,
             style = MaterialTheme.typography.labelLarge,
         )
         SyncStatusBadge(status = draft.syncStatus)

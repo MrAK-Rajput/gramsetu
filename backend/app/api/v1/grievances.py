@@ -3,7 +3,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Request, Response, status
+from fastapi import APIRouter, Depends, Header, Query, Request, Response, status
 
 from app.auth.dependencies import require_roles
 from app.auth.roles import OFFICIAL_ROLES, Role
@@ -106,10 +106,17 @@ async def list_grievances(
     status_filter: str | None = None,
     category: str | None = None,
     sort: str = "priority_sla",
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
 ) -> GrievanceListResponse:
     """List tenant-scoped grievances ordered by priority/SLA or newest."""
     return await service.list_grievances(
-        auth=auth, status_filter=status_filter, category=category, sort=sort
+        auth=auth,
+        status_filter=status_filter,
+        category=category,
+        sort=sort,
+        limit=limit,
+        offset=offset,
     )
 
 

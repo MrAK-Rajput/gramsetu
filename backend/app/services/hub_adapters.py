@@ -230,12 +230,15 @@ class PublicFeedAdapter:
                 return {**remote, "source": "imd_live", "district": district, "state": state}
         return {
             "source": "imd_adapter_fallback",
+            "is_fallback": True,
+            "notice": "Live IMD feed unavailable; showing reference conditions only.",
+            "notice_hi": "लाइव मौसम सेवा उपलब्ध नहीं है; केवल संदर्भ जानकारी दिखाई जा रही है।",
             "station": f"{gp_name} ({district}, {state})",
-            "temperature_c": 27.5,
-            "humidity_pct": 62,
-            "rainfall_mm": 0.0,
-            "forecast": "Clear sky; light breeze",
-            "forecast_hi": "साफ मौसम; हल्की हवा",
+            "temperature_c": None,
+            "humidity_pct": None,
+            "rainfall_mm": None,
+            "forecast": "Forecast unavailable offline",
+            "forecast_hi": "ऑफ़लाइन मौसम पूर्वानुमान उपलब्ध नहीं है",
         }
 
     async def _fetch_mandi(self, *, district: str, state: str) -> dict[str, Any]:
@@ -249,14 +252,13 @@ class PublicFeedAdapter:
                 return {**remote, "source": "agmarknet_live", "district": district, "state": state}
         return {
             "source": "agmarknet_adapter_fallback",
+            "is_fallback": True,
+            "notice": "Live Agmarknet feed unavailable; prices may not reflect today's auction.",
+            "notice_hi": "लाइव मंडी भाव उपलब्ध नहीं हैं; आज के भाव अलग हो सकते हैं।",
             "market": f"{district} Mandi",
             "state": state,
             "unit": "INR/Quintal",
-            "commodities": [
-                {"name": "Wheat", "name_hi": "गेहूँ", "modal_price": 2325, "min": 2250, "max": 2400},
-                {"name": "Paddy", "name_hi": "धान", "modal_price": 2203, "min": 2150, "max": 2280},
-                {"name": "Potato", "name_hi": "आलू", "modal_price": 1480, "min": 1350, "max": 1600},
-            ],
+            "commodities": [],
         }
 
     async def _fetch_json_url(

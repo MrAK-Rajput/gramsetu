@@ -169,7 +169,11 @@ class Notice(Base):
     )
     category: Mapped[str] = mapped_column(String(64), nullable=False)
     title: Mapped[str] = mapped_column(String(240), nullable=False)
+    title_en: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    title_hi: Mapped[str | None] = mapped_column(String(240), nullable=True)
     body: Mapped[str] = mapped_column(Text, nullable=False)
+    body_en: Mapped[str | None] = mapped_column(Text, nullable=True)
+    body_hi: Mapped[str | None] = mapped_column(Text, nullable=True)
     audio_asset_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True), ForeignKey("media_asset.id", ondelete="SET NULL"), nullable=True
     )

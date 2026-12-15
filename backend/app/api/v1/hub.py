@@ -40,9 +40,10 @@ async def list_notices(
     auth: Annotated[AuthContext, Depends(require_roles(*ALL_ROLES))],
     service: Annotated[HubService, Depends(get_hub_service)],
     category: str | None = None,
+    lang: str | None = None,
 ) -> NoticeListResponse:
     """List active, non-expired Gram Panchayat notices (all roles including guest)."""
-    return await service.list_notices(auth=auth, category=category)
+    return await service.list_notices(auth=auth, category=category, lang=lang)
 
 
 @router.get("/notices/{notice_id}", response_model=NoticeResponse)
@@ -50,9 +51,10 @@ async def get_notice(
     notice_id: UUID,
     auth: Annotated[AuthContext, Depends(require_roles(*ALL_ROLES))],
     service: Annotated[HubService, Depends(get_hub_service)],
+    lang: str | None = None,
 ) -> NoticeResponse:
     """Fetch one active, non-expired notice detail with audio URL when available."""
-    return await service.get_notice(auth=auth, notice_id=notice_id)
+    return await service.get_notice(auth=auth, notice_id=notice_id, lang=lang)
 
 
 @router.post(

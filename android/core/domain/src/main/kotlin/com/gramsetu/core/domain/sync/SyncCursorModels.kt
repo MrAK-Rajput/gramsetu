@@ -1,5 +1,7 @@
 package com.gramsetu.core.domain.sync
 
+import com.gramsetu.core.domain.model.LanguageCode
+
 data class FreshnessRecord(
     val tenantId: String,
     val resource: String,
@@ -21,7 +23,21 @@ data class CachedNotice(
     val fetchedAtEpochMs: Long,
     val expiresAtEpochMs: Long? = null,
     val localAudioPath: String? = null,
-)
+    val titleHi: String = "",
+    val bodyHi: String = "",
+) {
+    fun localizedTitle(language: LanguageCode): String =
+        when (language) {
+            LanguageCode.HINDI -> titleHi.takeIf { it.isNotBlank() } ?: title
+            LanguageCode.ENGLISH -> title
+        }
+
+    fun localizedBody(language: LanguageCode): String =
+        when (language) {
+            LanguageCode.HINDI -> bodyHi.takeIf { it.isNotBlank() } ?: body
+            LanguageCode.ENGLISH -> body
+        }
+}
 
 data class CachedScheme(
     val id: String,

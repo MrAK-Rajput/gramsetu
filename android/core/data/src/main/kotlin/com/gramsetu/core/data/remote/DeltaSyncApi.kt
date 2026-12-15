@@ -50,6 +50,14 @@ data class NoticeDeltaPayloadDto(
     val category: String,
     val title: String,
     val body: String,
+    @SerialName("title_en")
+    val titleEn: String? = null,
+    @SerialName("title_hi")
+    val titleHi: String? = null,
+    @SerialName("body_en")
+    val bodyEn: String? = null,
+    @SerialName("body_hi")
+    val bodyHi: String? = null,
     @SerialName("audio_asset_id")
     val audioAssetId: String? = null,
     @SerialName("publish_at")

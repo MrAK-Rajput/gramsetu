@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Protocol
+from typing import Any, Protocol
 from uuid import UUID, uuid4
 
 from app.auth.roles import Role
@@ -103,6 +103,7 @@ class AuthUserRepository(Protocol):
         *,
         tenant_id: UUID,
         user_id: UUID,
+        storage_service: Any = None,
     ) -> datetime | None: ...
 
     async def withdraw_consent(
@@ -228,7 +229,9 @@ class InMemoryAuthUserRepository:
         *,
         tenant_id: UUID,
         user_id: UUID,
+        storage_service: Any = None,
     ) -> datetime | None:
+        _ = storage_service
         user = await self.get_by_id(tenant_id, user_id)
         if user is None or user.status == "deleted":
             return None

@@ -28,7 +28,11 @@
     <string name="grievance_replay_readback_btn">Hear Read-Back</string>
     <string name="grievance_confirm_save_btn">Confirm &amp; Save Offline</string>
     <string name="grievance_edit_back_btn">Edit Complaint</string>
-    <string name="grievance_saved_banner">Saved offline in encrypted queue. Waiting for network to sync.</string>
+    <string name="grievance_saved_banner">Saved safely on this phone. It will be sent automatically once online.</string>
+    <string name="grievance_checking_duplicates">Checking similar complaints…</string>
+    <string name="grievance_duplicate_none">No similar complaints found nearby — you can submit now.</string>
+    <string name="grievance_duplicate_offline">Offline — similarity check skipped, you can still submit safely.</string>
+    <string name="grievance_track_offline_as_of">Saved status on phone (as of %1$s)</string>
     <string name="grievance_track_id_hint">Enter Tracking ID (e.g. GS-2026-...)</string>
     <string name="grievance_track_lookup_btn">Track Status</string>
     <string name="grievance_my_complaints_title">Complaints Saved on This Device</string>

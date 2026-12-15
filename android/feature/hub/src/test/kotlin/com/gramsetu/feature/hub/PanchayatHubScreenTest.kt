@@ -70,7 +70,7 @@ class PanchayatHubScreenTest {
         }
 
         composeRule.onNodeWithTag("hub_guest_badge").assertIsDisplayed()
-        composeRule.onNodeWithText("Last synced: 5 min ago").assertIsDisplayed()
+        composeRule.onNodeWithText("Updated: 5 min ago").assertIsDisplayed()
         composeRule.onNodeWithText("Chlorination Schedule").assertIsDisplayed()
         composeRule.onNodeWithTag("listen_notice_n-1").performScrollTo().performClick()
         assertEquals("n-1", listenedId)

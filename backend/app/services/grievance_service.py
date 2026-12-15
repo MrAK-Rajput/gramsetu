@@ -54,18 +54,31 @@ class GrievanceService:
         status_filter: str | None = None,
         category: str | None = None,
         sort: str = "priority_sla",
+        limit: int = 50,
+        offset: int = 0,
     ) -> GrievanceListResponse:
         """List grievances scoped to caller's tenant and RBAC role."""
         actor_id = self._require_reader(auth)
-        items = await self._repo.list_grievances(
+        items, total = await self._repo.list_grievances(
             tenant_id=auth.tenant_id,
             user_id=actor_id,
             role=auth.role,
             status_filter=status_filter,
             category=category,
             sort=sort,
+            limit=limit,
+            offset=offset,
         )
-        return GrievanceListResponse(items=items, server_time=datetime.now(UTC))
+        has_more = (offset + len(items)) < total
+        return GrievanceListResponse(
+            items=items,
+            total=total,
+            limit=limit,
+            offset=offset,
+            has_more=has_more,
+            next_offset=(offset + len(items)) if has_more else None,
+            server_time=datetime.now(UTC),
+        )
 
     async def get_grievance(
         self, *, auth: AuthContext, grievance_id: UUID

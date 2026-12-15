@@ -1,6 +1,7 @@
 """Authentication and profile business logic."""
 
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import UUID
 
 from fastapi import status
@@ -37,10 +38,12 @@ class AuthService:
         tenant_repo: TenantRepository,
         user_repo: AuthUserRepository,
         settings: Settings,
+        storage_service: Any = None,
     ) -> None:
         self._tenants = tenant_repo
         self._users = user_repo
         self._settings = settings
+        self._storage = storage_service
 
     async def _require_active_tenant(self, tenant_id: UUID) -> None:
         tenant = await self._tenants.get_by_id(tenant_id)
@@ -276,6 +279,7 @@ class AuthService:
         erased_at = await self._users.erase_account(
             tenant_id=auth.tenant_id,
             user_id=auth.user_id,
+            storage_service=self._storage,
         )
         if erased_at is None:
             raise ProblemDetailError(

@@ -70,6 +70,8 @@ class ProfileSwitcherScreenTest {
         composeRule.onNodeWithTag("guest_mode_btn").performScrollTo().performClick()
         assertTrue(enteredGuest)
         composeRule.onNodeWithTag("logout_btn").performScrollTo().performClick()
+        composeRule.onNodeWithTag("sensitive_action_pin_input").performTextInput("1234")
+        composeRule.onNodeWithTag("confirm_logout_btn").performClick()
         assertTrue(loggedOut)
 
         composeRule.onNodeWithTag("profile_card_sita").performScrollTo().performClick()

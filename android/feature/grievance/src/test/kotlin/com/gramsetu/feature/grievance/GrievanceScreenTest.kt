@@ -210,7 +210,7 @@ class GrievanceScreenTest {
         composeRule.onNodeWithTag("offline_saved_banner").assertIsDisplayed()
         composeRule.onNodeWithTag("tracked_timeline_card").performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithText("GS-2026-00010", substring = true).onFirst().assertIsDisplayed()
-        composeRule.onNodeWithText("SUBMITTED", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Submitted", substring = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test

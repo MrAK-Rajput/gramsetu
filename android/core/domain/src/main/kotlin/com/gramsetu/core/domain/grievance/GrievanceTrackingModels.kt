@@ -17,6 +17,7 @@ data class TrackedGrievanceResult(
     val createdAtIso: String,
     val updatedAtIso: String,
     val events: List<GrievanceTimelineEvent>,
+    val isCachedFallback: Boolean = false,
 )
 
 data class DuplicateCheckInput(

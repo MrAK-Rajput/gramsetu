@@ -144,6 +144,7 @@ class RoomDeltaSyncTest {
             profileDao = database.profileDao(),
             tokenStore = tokenStore,
             json = json,
+            guestModeStateStore = GuestModeStateStore(ApplicationProvider.getApplicationContext()),
         )
     }
 

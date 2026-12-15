@@ -12,6 +12,18 @@ enum class GrievanceTab {
     TRACK_COMPLAINTS,
 }
 
+sealed interface DuplicateCheckUiState {
+    data object Idle : DuplicateCheckUiState
+
+    data object Checking : DuplicateCheckUiState
+
+    data class Found(val count: Int) : DuplicateCheckUiState
+
+    data object NoMatch : DuplicateCheckUiState
+
+    data class OfflineOrSkipped(val reason: String? = null) : DuplicateCheckUiState
+}
+
 data class GrievanceUiState(
     val language: LanguageCode = LanguageCode.HINDI,
     val sessionMode: SessionMode? = null,
@@ -40,6 +52,7 @@ data class GrievanceUiState(
     val feedbackCommentInput: String = "",
     val statusFeedbackBanner: String? = null,
     val duplicateWarnings: List<DuplicateCandidate> = emptyList(),
+    val duplicateCheckState: DuplicateCheckUiState = DuplicateCheckUiState.Idle,
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
     val errorMessage: String? = null,

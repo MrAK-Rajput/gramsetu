@@ -15,6 +15,10 @@ class NoticeCreateRequest(BaseModel):
     category: str = Field(min_length=2, max_length=64)
     title: str = Field(min_length=3, max_length=240)
     body: str = Field(min_length=3, max_length=8000)
+    title_en: str | None = Field(default=None, min_length=3, max_length=240)
+    title_hi: str | None = Field(default=None, min_length=3, max_length=240)
+    body_en: str | None = Field(default=None, min_length=3, max_length=8000)
+    body_hi: str | None = Field(default=None, min_length=3, max_length=8000)
     audio_asset_id: UUID | None = None
     publish_at: datetime | None = None
     expires_at: datetime | None = None
@@ -37,6 +41,10 @@ class NoticeUpdateRequest(BaseModel):
     category: str | None = Field(default=None, min_length=2, max_length=64)
     title: str | None = Field(default=None, min_length=3, max_length=240)
     body: str | None = Field(default=None, min_length=3, max_length=8000)
+    title_en: str | None = Field(default=None, min_length=3, max_length=240)
+    title_hi: str | None = Field(default=None, min_length=3, max_length=240)
+    body_en: str | None = Field(default=None, min_length=3, max_length=8000)
+    body_hi: str | None = Field(default=None, min_length=3, max_length=8000)
     audio_asset_id: UUID | None = None
     publish_at: datetime | None = None
     expires_at: datetime | None = None
@@ -53,6 +61,10 @@ class NoticeResponse(BaseModel):
     category: str
     title: str
     body: str
+    title_en: str | None = None
+    title_hi: str | None = None
+    body_en: str | None = None
+    body_hi: str | None = None
     audio_asset_id: UUID | None = None
     audio_url: str | None = None
     publish_at: datetime
