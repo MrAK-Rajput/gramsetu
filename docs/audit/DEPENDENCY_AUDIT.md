@@ -1,8 +1,8 @@
 # Dependency Audit
 | Package | Module | Version | License | Purpose | Added in | Approved by | Vulnerability check date |
 |---|---|---|---|---|---|---|---|
-| fastapi | backend | 0.165.2 | MIT | REST API framework | T-011 | @anujp125 (Phase 1 goal) | 2026-12-09 |
-| uvicorn | backend | 0.56.0 | BSD-3-Clause | ASGI server | T-011 | @anujp125 (Phase 1 goal) | 2026-12-09 |
+| fastapi | backend | 0.165.2 (`fastapi[standard]`) | MIT | REST API framework + CLI extras | T-011 / T-091 | @anujp125 (Phase 1 / deploy approval) | 2026-12-15 |
+| uvicorn | backend | 0.56.0 | BSD-3-Clause | ASGI server | T-011 | @anujp125 | 2026-12-15 |
 | pydantic-settings | backend | 2.16.4 | MIT | Typed env settings | T-011 | @anujp125 (Phase 1 goal) | 2026-12-09 |
 | sqlalchemy | backend | 2.1.10 | MIT | Async ORM & SQL builder | T-011 | @anujp125 (Phase 1 goal) | 2026-12-09 |
 | asyncpg | backend | 0.32.0 | Apache-2.0 | Async PostgreSQL driver | T-011 | @anujp125 (Phase 1 goal) | 2026-12-09 |
@@ -34,9 +34,12 @@
 | androidx.sqlite:sqlite-ktx | android | 2.4.0 | Apache-2.0 | SQLite SupportSQLiteOpenHelper API | T-022 | @anujp125 (Phase 2 goal) | 2026-12-09 |
 | androidx.work:work-runtime-ktx | android | 2.9.1 | Apache-2.0 | Background outbox sync with backoff | T-030 | @anujp125 (Phase 3 goal) | 2026-12-09 |
 | androidx.hilt:hilt-work | android | 1.2.0 | Apache-2.0 | Hilt WorkerFactory DI for WorkManager | T-030 | @anujp125 (Phase 3 goal) | 2026-12-09 |
-| fastapi / uvicorn / httpx / pydantic-settings | ai-service | 0.166.0 / 0.56.0 / 0.29.0 / 2.16.4 | MIT / BSD-3-Clause | Isolated AI REST API, ASGI server & async provider client | T-060 | @anujp125 (Phase 6 goal) | 2026-12-09 |
-| faiss-cpu / numpy | ai-service | 1.16.1 / 2.5.5 | MIT / BSD-3-Clause | Local FAISS vector store & 768-d embedding math (`TECH_STACK.md`, `ADR-0010`) | T-060 | @anujp125 (Phase 6 goal) | 2026-12-09 |
-| scikit-learn / scipy | ai-service | 1.9.1 / 1.18.1 | BSD-3-Clause | Bilingual TF-IDF + LogisticRegression NLP grievance classifier (`TECH_STACK.md`) | T-060 | @anujp125 (Phase 6 goal) | 2026-12-09 |
+| fastapi / uvicorn / httpx / pydantic-settings | ai-service | 0.166.0 (`fastapi[standard]`) / 0.56.0 / 0.29.0 / 2.16.4 | MIT / BSD-3-Clause | Isolated AI REST API, ASGI server & async provider client | T-060 / T-091 | @anujp125 (Phase 6 / deploy approval) | 2026-12-15 |
+| faiss-cpu / numpy | ai-service | 1.16.1 / 2.5.5 | MIT / BSD-3-Clause | Local FAISS vector store & 768-d embedding math (`TECH_STACK.md`, `ADR-0010`) | T-060 | @anujp125 (Phase 6 goal) | 2026-12-15 |
+| scikit-learn / scipy | ai-service | 1.9.1 / 1.18.1 | BSD-3-Clause | Bilingual TF-IDF + LogisticRegression NLP grievance classifier (`TECH_STACK.md`) | T-060 | @anujp125 (Phase 6 goal) | 2026-12-15 |
+| google-genai | ai-service | >=1.10.0,<2.0.0 | Apache-2.0 | Official Google GenAI SDK (`gemini-3.5-flash-lite`, `gemini-3.8-flash-lite-tts`, `gemini-embedding-001`) | T-088 | @anujp125 | 2026-12-15 |
+| pymupdf | ai-service | >=1.25.0,<2.0.0 | AGPL-3.0 (isolated `ai-service` boundary) | PDF text extraction for scheme corpus ingest | T-088 | @anujp125 | 2026-12-15 |
+| rank-bm25 | ai-service | >=0.2.2,<1.0.0 | Apache-2.0 | Hybrid BM25 + FAISS lexical+semantic RAG retrieval (`ADR-0012`) | T-088 | @anujp125 | 2026-12-15 |
 | next / react / react-dom | web-admin | 15.5.29 / 19.3.1 / 19.3.1 | MIT | Panchayat web admin console framework (`TECH_STACK.md`) | T-070 | @anujp125 (Phase 7 goal) | 2026-12-09 |
 | typescript / eslint / eslint-config-next | web-admin (dev) | 5.9.3 / 9.39.5 / 15.5.29 | Apache-2.0 / MIT | Strict TypeScript & Next.js linting (`T-070`) | T-070 | @anujp125 (Phase 7 goal) | 2026-12-09 |
 | vitest / @testing-library/react / jsdom | web-admin (test) | 4.1.12 / 16.3.3 / 26.1.0 | MIT | Component/RBAC test suite (`T-070`, upgraded in `T-084` to resolve Vite/Tinypool advisories) | T-070 / T-084 | @anujp125 (Phase 7/8 goal) | 2026-12-13 |

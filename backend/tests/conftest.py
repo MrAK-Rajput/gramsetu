@@ -46,6 +46,11 @@ def test_settings() -> Settings:
         app_env="development",
         database_url=_resolve_database_url(),
         jwt_secret="test-only-32-byte-signing-key-for-ci!!",
+        enable_background_workers=False,
+        imd_weather_feed_url=None,
+        imd_weather_api_key=None,
+        agmarknet_mandi_feed_url=None,
+        agmarknet_api_key=None,
     )
 
 
