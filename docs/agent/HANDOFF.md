@@ -13,26 +13,20 @@
 ## Template for next handoff
 Date · Agent · Task ID · Branch/PR · Done · Files · Tests + results · Next · Open questions · Known issues
 # Handoff
-- **Date:** 2026-12-15
-- **Agent/tool:** Copilot SDK
-- **Task:** T-091 - free-cloud deployment readiness
-- **Branch:** `feature/full-stack-stabilisation`
-- **Done:**
-  - Prepared a synthetic-data demo deployment path using Render Free for the backend, AI service, and web-admin, with Supabase Free for Postgres/PostGIS/pgvector and private S3-compatible media storage.
-  - Updated the SigV4 signer to include endpoint path prefixes, with a regression test for Supabase's `/storage/v1/s3` endpoint.
-  - Hardened backend test setup to refuse non-local databases before app startup; pinned test storage/AI endpoints to localhost.
-  - Isolated AI tests from deployment `.env` values, disabled live Gemini credentials in tests, and moved generated FAISS indexes into a temporary directory.
-  - Wrote the detailed setup, free-tier constraints, environment configuration, bootstrap, smoke-test, Android URL, and rollback instructions; updated related setup/operations docs and service READMEs.
-  - Preserved synthetic-only and no-card guardrails. No schema, auth/RBAC, sync protocol, CI, or dependency changes were made.
-  - Updated task/state/activity/known-issue documentation. T-091 remains in progress pending hosted provider smoke validation.
-- **Files changed:** `.env.example`; `backend/app/core/config.py`; `backend/app/services/storage_service.py`; backend test fixtures and tests; `ai-service/tests/conftest.py`; service READMEs; `docs/dev/*`; `docs/ops/*`; `docs/architecture/OVERVIEW.md`; `docs/architecture/TECH_STACK.md`; `docs/architecture/decisions/ADR-0007-mvp-scope-pilot-languages-hosting.md`; `docs/testing/TEST_STRATEGY.md`; `docs/testing/KNOWN_ISSUES.md`; `docs/agent/*`; `docs/audit/AGENT_ACTIVITY_LOG.md`; `CHANGELOG.md`; root and infra READMEs.
-- **Tests run:**
-  - Backend `uv run pytest -v`: **67 passed** against disposable local Postgres/PostGIS/pgvector and MinIO containers; both test containers were stopped and removed.
-  - Backend `uv run ruff check .` and `uv run mypy .`: passed.
-  - AI service `uv run pytest -v`: **12 passed**; `uv run ruff check .` and `uv run mypy .`: passed.
-  - AI `uv run python -m app.eval.run_eval`: passed; intent `36/36`, priority `12/12`, citations/faithfulness/refusals `28/28`.
-  - Web-admin `pnpm lint`, `pnpm test` (**5 passed**), and `pnpm build`: passed.
-  - `docker compose --env-file .env.example -f infra/docker-compose.prod.yml config --quiet`: passed.
-- **Next:** With a human-owned provider project, confirm Free signup does not request payment details, deploy synthetic data by following `docs/dev/DEPLOYMENT.md`, and complete the hosted health, auth, upload, and offline-sync smoke tests.
-- **Open questions:** None for implementation. Live provider validation requires human-managed Render/Supabase accounts; if either provider requires a payment method, stop and use the local Docker/tunnel demo.
-- **Known issues:** The cloud path has not been deployed or live-validated; provider extension/search-path configuration and S3 signing against Supabase remain unverified. Render Free sleeps and has ephemeral storage; this is not suitable for real civic personal data or production. Separate local report files are excluded from this push pending privacy review.
+- **Date:** 2026-12-16
+- **Agent/tool:** GitHub Copilot
+- **Task:** T-093 — toolchain compatibility
+- **Branch:** `chore/T-093-toolchain-compatibility`
+- **PR:** [#8](https://github.com/anujp125/gramsetu/pull/8) — open
+- **Done:** Pinned and aligned CI, Python/uv, Android JDK/Gradle/plugins, Node/pnpm, and container images. Fixed Android build blockers, accessible consent semantics, and viewport-sensitive Compose tests. Updated setup, toolchain, dependency, audit, changelog, and project-state documentation.
+- **Files changed:** CI workflow; Android Gradle configuration, dependency scopes, UI, and tests; Python/Node metadata; service and database Dockerfiles; Compose files; developer/setup/deployment docs; T-093 audit and task records.
+- **Tests run + results:**
+  - Backend: `uv run --locked ruff check .` and `uv run --locked mypy .` passed; `uv run --locked pytest -v` passed (67 tests) against disposable Postgres/PostGIS/pgvector, MinIO, and AI-service fixtures.
+  - AI service: locked Ruff, mypy, and pytest checks passed (12 tests); offline golden evaluation passed.
+  - Web admin: Corepack lint, tests (5), and production build passed locally; Node 22 Docker image build passed.
+  - Android: Gradle 8.12.1 wrapper, KSP, and debug assembly passed; `.\gradlew.bat ktlintCheck detekt testDebugUnitTest checkDebugApkSize assembleRelease checkReleaseApkSize --no-daemon` passed with Android Studio JDK 21. Debug and release APKs all met the 30 MB budget.
+  - Docker: development/production Compose configuration and four image builds passed.
+  - `git diff --check` passed.
+- **Next:** Request human review of PR #8.
+- **Open questions:** None.
+- **Known issues/limits:** JDK 17 is configured for CI but unavailable locally; the local Android run used JDK 21. All remote GitHub Actions checks passed on the pinned JDK 17 runner. Updated dependency vulnerability scanning and external deployment were not performed.

@@ -62,6 +62,7 @@ Statuses: TODO · IN PROGRESS · BLOCKED · REVIEW · DONE. Take the top unblock
 - [x] T-086 Align minor `API_SPEC.md`/`DATA_MODEL.md` doc drift (`role` enum note, `GET /admin/documents`, `cached_scheme`) & add `ai-service` CI job — DONE
 - [x] T-087 Live-data auth/refresh/Room v8/grievance media wiring, Material 3 `NavigationBar` UI/UX overhaul & `RMX2156` physical device verification — DONE
 - [x] T-088 Full-stack stabilisation, P0/P1/P2 logic & Material 3 UI/UX overhaul across Phases 1–5 (`AUDIT.md`) — DONE
+- [ ] T-093 Align and verify Python/uv, Android JDK/Gradle, Node/pnpm, CI, and container toolchains — REVIEW (PR #8 open; local and remote CI checks passed; human review pending)
 
 ## Phase 9 — Demo and release
 - [ ] T-090 Demo script, project report assets — TODO
@@ -72,6 +73,7 @@ Statuses: TODO · IN PROGRESS · BLOCKED · REVIEW · DONE. Take the top unblock
   - Plan: support Supabase Storage's S3 endpoint prefix in the existing SigV4 signer; isolate destructive backend tests and AI tests from deployment environment settings; document a no-card Render + Supabase synthetic-data deployment and step-by-step validation; run backend, AI, web-admin, and Compose checks.
   - Planned files: `.env.example`; backend settings, storage signer, and tests; AI test environment; deployment/setup/environment/operations/testing docs and service READMEs; architecture ADR/state, activity log, handoff, and changelog.
   - Guardrails: no schema/migration, auth/RBAC, sync, CI, or dependency changes; hosted provider configuration and live S3 smoke tests remain unverified until a human-owned demo project is available.
+- [ ] T-092 Shared Android Material 3 theme and reusable UI components — REVIEW (SDK-dependent validation completed in T-093; PR review pending)
 
 ## Ideas / Parking lot
 (Agents: add out-of-scope ideas here; do not implement.)

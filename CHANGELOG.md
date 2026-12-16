@@ -48,5 +48,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Production/demo container deployment stack (`backend/Dockerfile`, `ai-service/Dockerfile`, `web-admin/Dockerfile`, `infra/docker-compose.prod.yml`, `infra/Caddyfile` single-origin routing), Open-Meteo weather & `data.gov.in` Agmarknet mandi JSON normalization (`hub_adapters.py`), periodic notice-expiry/feed-refresh/media-TTL background worker (`maintenance_worker.py`), `bootstrap_prod` CLI, and `docs/dev/DEPLOYMENT.md`.
 
 ### Changed
+- Aligned Android Gradle/Kotlin/KSP/Hilt/Room/Detekt versions, pinned CI and Python/Node toolchains, and locked container image references to manifest digests (`T-093`).
+- Documented the supported toolchain matrix and fixed a missing Material 3 `Icon` import that blocked Android compilation (`T-093`).
+- Corrected Sahayak consent toggle semantics and made Compose viewport tests scroll before asserting visibility (`T-093`).
 - Reconciled product, architecture, dev, testing, and task docs against project synopsis and confirmed *(proposed)* defaults (`T-001`).
 - Recorded resolved decisions `D-001`…`D-013` in `DECISIONS_PENDING.md` and added `ADR-0007` through `ADR-0010` (`T-002`).
