@@ -45,11 +45,11 @@ Reviewed and aligned the Android build, CI runner, Python services, web-admin, a
 | Release APK size gate | Passed: arm64-v8a 7.88 MB, armeabi-v7a 6.20 MB, x86_64 8.43 MB (each below 30 MB) |
 | `docker compose --env-file .env.example -f infra/docker-compose.yml config --quiet` and production Compose config check | Passed |
 | Docker builds for backend, AI service, web-admin, and PostgreSQL images | Passed |
-| Remote GitHub Actions for PR #8 | Initial docs-structure, secrets-scan, and Android-change checks passed; backend, web-admin, AI-service, and Android checks had not yet reported at the time of this update |
+| Remote GitHub Actions for PR #8 | Passed: docs-structure, secrets-scan, Android-change detection, backend, web-admin, AI-service, and Android checks |
 | Vulnerability scan of updated dependency versions | Not assessed in T-093 |
 
 ## Remaining boundaries
 
-- JDK 17 is configured for CI but is not installed on this workstation; local Android validation used Android Studio JDK 21. Remote GitHub Actions results are not represented by the local checks above.
+- JDK 17 is configured for CI but is not installed on this workstation; local Android validation used Android Studio JDK 21. The remote Android CI job passed on the configured JDK 17 runner.
 - Debian PostGIS/pgvector package patch versions are resolved from the PostgreSQL 16-compatible distro repository during image builds; the PostgreSQL base image itself is digest-pinned.
 - Compatibility review is not a vulnerability scan. Updated dependency rows are marked as not assessed in the dependency audit.

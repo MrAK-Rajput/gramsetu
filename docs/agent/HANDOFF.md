@@ -13,6 +13,6 @@
   - Android: Gradle 8.12.1 wrapper, KSP, and debug assembly passed; `.\gradlew.bat ktlintCheck detekt testDebugUnitTest checkDebugApkSize assembleRelease checkReleaseApkSize --no-daemon` passed with Android Studio JDK 21. Debug and release APKs all met the 30 MB budget.
   - Docker: development/production Compose configuration and four image builds passed.
   - `git diff --check` passed.
-- **Next:** Verify the remaining GitHub Actions checks and request human review.
+- **Next:** Request human review of PR #8.
 - **Open questions:** None.
-- **Known issues/limits:** JDK 17 is configured for CI but unavailable locally; the local Android run used JDK 21. Updated dependency vulnerability scanning was not performed. At handoff, docs/secret/Android-change checks had passed; remaining GitHub Actions checks had not yet reported. External deployment was not performed.
+- **Known issues/limits:** JDK 17 is configured for CI but unavailable locally; the local Android run used JDK 21. All remote GitHub Actions checks passed on the pinned JDK 17 runner. Updated dependency vulnerability scanning and external deployment were not performed.
