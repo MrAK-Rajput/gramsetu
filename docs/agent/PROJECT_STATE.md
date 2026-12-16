@@ -47,12 +47,13 @@ _Last updated: 2026-12-16 by GitHub Copilot (`T-092` shared Android UI foundatio
 - T-085 Implemented DPDP account erasure (`DELETE /v1/me`), consent withdrawal (`POST /v1/consent/{id}/withdraw`), SigV4 `ObjectStorageService.delete_object`, and orphaned media TTL cleanup (`POST /v1/admin/media/cleanup-orphans`) with `AuditLog` tracking and `test_dpdp_and_media_ttl.py` (`ruff` + `mypy --strict` clean across 83 source files; Postgres execution pending Docker engine)
 - T-086 Aligned `API_SPEC.md`/`DATA_MODEL.md` doc drift (`GET /admin/documents` & `Role` enum note), implemented Android Room v7 `cached_scheme` (`MIGRATION_6_7`, `CachedSchemeEntity`, `syncSchemes` + `Migration6To7Test` + scheme delta tombstone test), and added the dedicated `ai-service` GitHub Actions CI job
 - T-088 Full-stack stabilisation (`feature/full-stack-stabilisation` Phases 1–5, `AUDIT.md`): Room v8→v11 (`owner_profile_id` isolation, `location_label`, bilingual `cached_notice`), Alembic `0004`+`0005`, Guest/Resident token isolation, active GPS + Ward/Landmark fallback, `offline_verified_kb.json` AI KB, lifecycle mic release, app-wide EN/HI locale switching, PIN-gated DPDP confirmations, Material 3 4-tile Home & 4-step Grievance UI/UX overhaul (`7.84 MB` arm64 release APK), 200% font-scale Robolectric tests, `MANUAL_TEST_CHECKLIST.md`, and `BACKLOG.md` (`62 passed` backend, `12 passed` AI, `5 passed` web-admin, `BUILD SUCCESSFUL` Android)
+- T-090 Report draft and 42-page PDF prepared locally; files are excluded from this remote deployment push pending privacy review
 
 ## In progress
 - `T-092`: Shared Android Material 3 theme and reusable UI components; formatting/static checks passed and branch push verified; Android compile/tests remain blocked by missing SDK.
 
 ## Next up
-- `T-090`: Demo script, project report assets (Phase 9)
+- Complete the synthetic-only Render/Supabase deployment and HTTP/S3 smoke tests using [Deployment Guide](../dev/DEPLOYMENT.md).
 
 ## Blockers
 - `ADR-0007`…`ADR-0010` await human PR `Accepted` sign-off; `T-020` requires CI gate + Android dependency approval.
@@ -60,6 +61,8 @@ _Last updated: 2026-12-16 by GitHub Copilot (`T-092` shared Android UI foundatio
 ## Environment / commands established
 - `infra`: `docker compose --env-file .env -f infra/docker-compose.yml up -d` | `docker compose --env-file .env.example -f infra/docker-compose.yml config` | `docker compose --env-file .env -f infra/docker-compose.yml ps`
 - `backend`: `cd backend && uv run fastapi dev` | `cd backend && uv run pytest -v` | `cd backend && uv run ruff check . && uv run mypy .`
+- `ai-service`: `cd ai-service && uv run fastapi dev --port 8001` | `cd ai-service && uv run pytest -v` | `cd ai-service && uv run ruff check . && uv run mypy .`
+- `web-admin`: `cd web-admin && pnpm dev` | `cd web-admin && pnpm test` | `cd web-admin && pnpm lint && pnpm build`
 
 ## Metrics snapshot (fill during Phase 8)
-APK size: 7.84 MB arm64 R8 release (6.16 MB armv7, 8.39 MB x86_64; < 30.00 MB budget) · Emulator (`Pixel_10_Pro` debug APK, SwiftShader GPU): 4242 ms cold start, 90,595 KB PSS (`~88.5 MB`) · Backend: 62 passed (Postgres+PostGIS+pgvector & MinIO) · AI Service: 12 passed, 100.0% intent (`36/36`), 100.0% priority (`12/12`), 100.0% citation/faithfulness/refusal (`28/28`) · Web Admin: 5 passed · Physical `RMX2156` baseline (`T-087`): 1453–1778 ms cold launch (`154 MB` PSS)
+APK size: 7.84 MB arm64 R8 release (6.16 MB armv7, 8.39 MB x86_64; < 30.00 MB budget) · Emulator (`Pixel_10_Pro` debug APK, SwiftShader GPU): 4242 ms cold start, 90,595 KB PSS (`~88.5 MB`) · Backend: 67 passed (Postgres+PostGIS+pgvector & MinIO) · AI Service: 12 passed, 100.0% intent (`36/36`), 100.0% priority (`12/12`), 100.0% citation/faithfulness/refusal (`28/28`) · Web Admin: 5 passed · Physical `RMX2156` baseline (`T-087`): 1453–1778 ms cold launch (`154 MB` PSS)

@@ -1,12 +1,14 @@
-# infra
-Docker, docker compose, scripts and deployment helpers.
-
-**Status:** Local dev stack scaffolded (`T-010`).
+# Infrastructure
+Docker, Compose, reverse proxy, scripts, and deployment helpers.
 
 ## Services (`infra/docker-compose.yml`)
 - `postgres`: PostgreSQL 16 (`postgres:16`) with **PostGIS** (`postgresql-16-postgis-3`) and **pgvector** (`postgresql-16-pgvector`) via `infra/postgres/Dockerfile` + `infra/postgres/init.sql` on port `5432`.
 - `minio`: S3-compatible object storage (`cgr.dev/chainguard/minio:latest`) on port `9000` (API) and `9001` (console).
 - `minio-init`: One-shot init container (`cgr.dev/chainguard/minio-client:latest`) creating `${OBJECT_STORAGE_BUCKET}` (default `gramsetu-media`).
+
+The optional full-stack `infra/docker-compose.prod.yml` adds the backend API, AI service, web-admin, background worker, and Caddy TLS/reverse proxy. It is intended for a self-hosted demo/VPS with persistent Docker volumes; it is not the Render deployment definition.
+
+For a step-by-step Render Free + Supabase Free synthetic-data deployment, free-tier limits, database extension setup, and smoke tests, see [Deployment Guide](../docs/dev/DEPLOYMENT.md). Free cloud plans are not production infrastructure for civic personal data.
 
 ## Usage
 ```bash

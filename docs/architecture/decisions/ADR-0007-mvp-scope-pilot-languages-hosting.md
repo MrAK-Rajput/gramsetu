@@ -17,12 +17,12 @@ Before scaffolding infrastructure (`T-010`) and modules (`T-011`+), several prod
 - **Pilot RAG sector:** **Water & Sanitation** (JJM, SBM-G, drinking-water and sanitation advisories).
 - **MVP languages:** **Hindi + English** (`hi`, `en`), with resource/config-driven localisation so additional Indic languages can be added later without code forks.
 - **Pilot/demo data:** **Synthetic Gram Panchayats** (at least 2 synthetic GPs in `data/seed/`) to eliminate real citizen PII risk while enabling full cross-tenant isolation testing.
-- **Hosting:** **Local Docker Compose + LAN / Cloudflare Tunnel (or ngrok)** for live Android device demos; no paid cloud infra required in MVP.
+- **Hosting:** **Local Docker Compose + LAN / Cloudflare Tunnel (or ngrok)** remains the self-hosted demo path. Per the explicit T-091 deployment request, **Render Free + Supabase Free** is also documented as an optional cloud demo target, strictly for synthetic data and only while providers' free tiers remain available; it is not production hosting.
 - **Public datasets:** **Yes** — include read-only cached **IMD weather**, **Agmarknet mandi prices**, and official portal deep-links (`ADR-0006`) in M3 (`T-040`/`T-041`).
 - **Device matrix:** One physical **4 GB RAM Android phone** + **Android Emulators** (including a 2 GB RAM AVD `hw.ramSize=2048` and 4–6 GB AVD).
 - **Governance & CI:** `@anujp125` remains the sole reviewer in `.github/CODEOWNERS`, and adding CI jobs (`T-011`, `T-020`, `T-070`) requires a **separate human CI approval gate**.
 
 ## Consequences
 - **Positive:** Tightly bounds MVP scope, eliminates PII exposure in seed data, keeps hosting cost at zero, and directly aligns the pilot RAG sector with high-frequency GP water/sanitation grievances.
-- **Negative / Risks:** Physical 2 GB eMMC I/O and thermal behavior are approximated by a 2 GB emulator unless a physical 2 GB phone is borrowed in Phase 8 (`T-080`); local tunnel demos require the host machine to be running during evaluation.
+- **Negative / Risks:** Physical 2 GB eMMC I/O and thermal behavior are approximated by a 2 GB emulator unless a physical 2 GB phone is borrowed in Phase 8 (`T-080`); local tunnel demos require the host machine to be running during evaluation. Free cloud demo services can sleep, pause, restart, lose ephemeral files, and exceed quotas; Supabase Free does not provide production backup/SLA guarantees.
 - **Low-RAM / Offline / Privacy impact:** Only 2 language packs/fonts (Hindi + English) need subsetting and caching in MVP, helping stay under the 30 MB base APK budget; synthetic seed data prevents accidental PII leaks.
