@@ -62,11 +62,12 @@ Statuses: TODO · IN PROGRESS · BLOCKED · REVIEW · DONE. Take the top unblock
 - [x] T-086 Align minor `API_SPEC.md`/`DATA_MODEL.md` doc drift (`role` enum note, `GET /admin/documents`, `cached_scheme`) & add `ai-service` CI job — DONE
 - [x] T-087 Live-data auth/refresh/Room v8/grievance media wiring, Material 3 `NavigationBar` UI/UX overhaul & `RMX2156` physical device verification — DONE
 - [x] T-088 Full-stack stabilisation, P0/P1/P2 logic & Material 3 UI/UX overhaul across Phases 1–5 (`AUDIT.md`) — DONE
+- [ ] T-093 Align and verify Python/uv, Android JDK/Gradle, Node/pnpm, CI, and container toolchains — REVIEW (PR #8 open; local and remote CI checks passed; human review pending)
 
 ## Phase 9 — Demo and release
 - [ ] T-090 Demo script, project report assets — TODO
 - [ ] T-091 Release candidate v0.x — TODO
-- [ ] T-092 Shared Android Material 3 theme and reusable UI components — REVIEW (Android SDK unavailable for build/tests)
+- [ ] T-092 Shared Android Material 3 theme and reusable UI components — REVIEW (SDK-dependent validation completed in T-093; PR review pending)
 
 ## Ideas / Parking lot
 (Agents: add out-of-scope ideas here; do not implement.)

@@ -1,8 +1,8 @@
 # Project State
-_Last updated: 2026-12-16 by GitHub Copilot (`T-092` shared Android UI foundation)_
+_Last updated: 2026-12-16 by GitHub Copilot (`T-093` toolchain compatibility)_
 
-**Phase:** Audit follow-ups `T-083`–`T-088` complete; `T-092` shared Android UI foundation committed and pushed, with SDK validation pending; next Phase 9 (`T-090`)
-**Code status:** `infra/` (Docker Postgres+PostGIS+pgvector & MinIO verified), `backend/` (`0004`+`0005` Alembic migrations, P0 ownership/rate-limit/bbox/bilingual/DPDP media purge/pagination; `62 passed`), `ai-service/` (`12 passed`, `1.0` across all offline golden evals), `android/` (Room v11 `MIGRATION_10_11`, Material 3 4-tile Home & 4-step Grievance stepper, EXIF-stripped thumbnails, offline verified KB, 200% font-scale tests; `7.84 MB` `arm64-v8a` release APK), and `web-admin/` (`5 passed`).
+**Phase:** Audit follow-ups `T-083`–`T-088` complete; `T-092` Android UI work has SDK validation; `T-093` toolchain alignment complete, [PR #8](https://github.com/anujp125/gramsetu/pull/8) open with local and remote CI passing; human review pending; next Phase 9 (`T-090`)
+**Code status:** `infra/` (Docker Postgres+PostGIS+pgvector & MinIO verified), `backend/` (`0004`+`0005` Alembic migrations, P0 ownership/rate-limit/bbox/bilingual/DPDP media purge/pagination; `67 passed`), `ai-service/` (`12 passed`, 100% across offline golden evals), `android/` (Room v11 `MIGRATION_10_11`, Material 3 4-tile Home & 4-step Grievance stepper, EXIF-stripped thumbnails, offline verified KB, 200% font-scale tests; full lint/test/build gates pass; release APKs 7.88 MB arm64-v8a / 6.20 MB armeabi-v7a / 8.43 MB x86_64), and `web-admin/` (`5 passed`).
 **Docs status:** v0.2 reconciled (`T-001`), `D-001`…`D-013` & `ADR-0007`…`ADR-0010` (`T-002`), and Phases 1–7 documented.
 
 ## Done
@@ -48,9 +48,10 @@ _Last updated: 2026-12-16 by GitHub Copilot (`T-092` shared Android UI foundatio
 - T-086 Aligned `API_SPEC.md`/`DATA_MODEL.md` doc drift (`GET /admin/documents` & `Role` enum note), implemented Android Room v7 `cached_scheme` (`MIGRATION_6_7`, `CachedSchemeEntity`, `syncSchemes` + `Migration6To7Test` + scheme delta tombstone test), and added the dedicated `ai-service` GitHub Actions CI job
 - T-088 Full-stack stabilisation (`feature/full-stack-stabilisation` Phases 1–5, `AUDIT.md`): Room v8→v11 (`owner_profile_id` isolation, `location_label`, bilingual `cached_notice`), Alembic `0004`+`0005`, Guest/Resident token isolation, active GPS + Ward/Landmark fallback, `offline_verified_kb.json` AI KB, lifecycle mic release, app-wide EN/HI locale switching, PIN-gated DPDP confirmations, Material 3 4-tile Home & 4-step Grievance UI/UX overhaul (`7.84 MB` arm64 release APK), 200% font-scale Robolectric tests, `MANUAL_TEST_CHECKLIST.md`, and `BACKLOG.md` (`62 passed` backend, `12 passed` AI, `5 passed` web-admin, `BUILD SUCCESSFUL` Android)
 - T-090 Report draft and 42-page PDF prepared locally; files are excluded from this remote deployment push pending privacy review
+- T-093 Pinned and verified Python/uv, Android JDK/Gradle/plugins, Node/pnpm, CI runner, and container image baselines; local CI-equivalent checks passed. See `docs/audit/TOOLCHAIN_COMPATIBILITY_2026-12-16.md`.
 
 ## In progress
-- `T-092`: Shared Android Material 3 theme and reusable UI components; formatting/static checks passed and branch push verified; Android compile/tests remain blocked by missing SDK.
+- `T-092`: Shared Android Material 3 theme and reusable UI components; local compile/tests now pass as part of T-093 validation; PR review pending.
 
 ## Next up
 - Complete the synthetic-only Render/Supabase deployment and HTTP/S3 smoke tests using [Deployment Guide](../dev/DEPLOYMENT.md).
@@ -65,4 +66,4 @@ _Last updated: 2026-12-16 by GitHub Copilot (`T-092` shared Android UI foundatio
 - `web-admin`: `cd web-admin && pnpm dev` | `cd web-admin && pnpm test` | `cd web-admin && pnpm lint && pnpm build`
 
 ## Metrics snapshot (fill during Phase 8)
-APK size: 7.84 MB arm64 R8 release (6.16 MB armv7, 8.39 MB x86_64; < 30.00 MB budget) · Emulator (`Pixel_10_Pro` debug APK, SwiftShader GPU): 4242 ms cold start, 90,595 KB PSS (`~88.5 MB`) · Backend: 67 passed (Postgres+PostGIS+pgvector & MinIO) · AI Service: 12 passed, 100.0% intent (`36/36`), 100.0% priority (`12/12`), 100.0% citation/faithfulness/refusal (`28/28`) · Web Admin: 5 passed · Physical `RMX2156` baseline (`T-087`): 1453–1778 ms cold launch (`154 MB` PSS)
+APK size: 7.88 MB arm64-v8a / 6.20 MB armeabi-v7a / 8.43 MB x86_64 R8 release (< 30.00 MB each) · Emulator (`Pixel_10_Pro` debug APK, SwiftShader GPU): 4242 ms cold start, 90,595 KB PSS (`~88.5 MB`) · Backend: 67 passed (Postgres+PostGIS+pgvector & MinIO) · AI Service: 12 passed, 100.0% intent (`36/36`), 100.0% priority (`12/12`), 100.0% citation/faithfulness/refusal (`28/28`) · Web Admin: 5 passed · Physical `RMX2156` baseline (`T-087`): 1453–1778 ms cold launch (`154 MB` PSS)

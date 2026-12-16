@@ -16,20 +16,24 @@
 | alembic | backend | 1.20.1 | MIT | Database schema migrations | T-013 | @anujp125 (Phase 1 goal) | 2026-12-09 |
 | geoalchemy2 | backend | 0.21.0 | MIT | PostGIS Geography column support | T-013 | @anujp125 (Phase 1 goal) | 2026-12-09 |
 | pgvector | backend | 0.5.1 | MIT | pgvector SQLAlchemy column/cosine support | T-013 | @anujp125 (Phase 1 goal) | 2026-12-09 |
-| com.android.application / library (AGP) | android | 8.7.3 | Apache-2.0 | Android Gradle Plugin | T-020 | @anujp125 (Phase 2 goal) | 2026-12-09 |
-| org.jetbrains.kotlin.* | android | 2.0.21 | Apache-2.0 | Kotlin compiler, Compose & serialization plugins | T-020 | @anujp125 (Phase 2 goal) | 2026-12-09 |
+| com.android.application / library (AGP) | android | 8.7.2 | Apache-2.0 | Android Gradle Plugin | T-020 / T-093 | @anujp125 (Phase 2 goal / explicit T-093 approval) | Not assessed in T-093 |
+| org.jetbrains.kotlin.* | android | 2.1.20 | Apache-2.0 | Kotlin compiler, Compose & serialization plugins | T-020 / T-093 | @anujp125 (Phase 2 goal / explicit T-093 approval) | Not assessed in T-093 |
+| com.google.devtools.ksp | android (build) | 2.1.20-1.0.32 | Apache-2.0 | KSP1 symbol processing, aligned with Kotlin 2.1.20 and Hilt 2.57.2 | T-020 / T-093 | @anujp125 (explicit T-093 approval) | Not assessed in T-093 |
+| io.gitlab.arturbosch.detekt | android (dev) | 1.23.8 | Apache-2.0 | Kotlin static analysis | T-020 / T-093 | @anujp125 (explicit T-093 approval) | Not assessed in T-093 |
+| Gradle wrapper | android (build) | 8.12.1 | Apache-2.0 | Reproducible Android build runtime; distribution SHA-256 pinned | T-020 / T-093 | @anujp125 (explicit T-093 approval) | Not assessed in T-093 |
+| uv | backend + ai-service (build) | 0.12.5 | MIT OR Apache-2.0 | Locked Python dependency installation and execution | T-011 / T-060 / T-093 | @anujp125 (explicit T-093 approval) | Not assessed in T-093 |
+| Node.js / pnpm | web-admin (runtime/build) | 22 / 9.15.4 | MIT | Pinned JavaScript runtime and package manager | T-070 / T-093 | @anujp125 (explicit T-093 approval) | Not assessed in T-093 |
 | androidx.compose:compose-bom | android | 2024.10.01 | Apache-2.0 | Jetpack Compose Material3 BOM | T-020 | @anujp125 (Phase 2 goal) | 2026-12-09 |
-| com.google.dagger:hilt-android | android | 2.52 | Apache-2.0 | Dependency injection (KSP) | T-020 | @anujp125 (Phase 2 goal) | 2026-12-09 |
+| com.google.dagger:hilt-android | android | 2.57.2 | Apache-2.0 | Dependency injection (KSP) | T-020 / T-093 | @anujp125 (Phase 2 goal / explicit T-093 approval) | Not assessed in T-093 |
 | org.jetbrains.kotlinx:kotlinx-serialization-json | android | 1.7.3 | Apache-2.0 | Reflection-free JSON serialization | T-020 | @anujp125 (Phase 2 goal) | 2026-12-09 |
 | com.squareup.retrofit2:retrofit | android | 2.11.0 | Apache-2.0 | REST client + kotlinx-serialization converter | T-020 | @anujp125 (Phase 2 goal) | 2026-12-09 |
 | com.squareup.okhttp3:okhttp | android | 4.12.0 | Apache-2.0 | HTTP client | T-020 | @anujp125 (Phase 2 goal) | 2026-12-09 |
 | org.jlleitschuh.gradle.ktlint | android (dev) | 12.1.2 | MIT | Kotlin formatting/linting | T-020 | @anujp125 (Phase 2 goal) | 2026-12-09 |
-| io.gitlab.arturbosch.detekt | android (dev) | 1.23.7 | Apache-2.0 | Kotlin static analysis | T-020 | @anujp125 (Phase 2 goal) | 2026-12-09 |
 | androidx.datastore:datastore-preferences | android | 1.1.1 | Apache-2.0 | Language & onboarding preference persistence | T-021 | @anujp125 (Phase 2 goal) | 2026-12-09 |
 | org.robolectric:robolectric | android (test) | 4.13 | MIT | Local Android framework & Compose UI test runner | T-021 | @anujp125 (Phase 2 goal) | 2026-12-09 |
 | androidx.test:core-ktx | android (test) | 1.6.1 | Apache-2.0 | Test ApplicationProvider utilities | T-021 | @anujp125 (Phase 2 goal) | 2026-12-09 |
 | Noto Sans Devanagari (subset) | android (asset) | 2.004 | SIL OFL 1.1 | 178 KB Devanagari+Latin subsetted font | T-021 | @anujp125 (Phase 2 goal) | 2026-12-09 |
-| androidx.room:room-* | android | 2.6.1 | Apache-2.0 | Local SQLite ORM + migrations (KSP) | T-022 | @anujp125 (Phase 2 goal) | 2026-12-09 |
+| androidx.room:room-* | android | 2.7.2 | Apache-2.0 | Local SQLite ORM + migrations (KSP) | T-022 / T-093 | @anujp125 (Phase 2 goal / explicit T-093 approval) | Not assessed in T-093 |
 | net.zetetic:sqlcipher-android | android | 4.6.1 | BSD-style | Encrypted Room SQLite database | T-022 | @anujp125 (Phase 2 goal) | 2026-12-09 |
 | androidx.sqlite:sqlite-ktx | android | 2.4.0 | Apache-2.0 | SQLite SupportSQLiteOpenHelper API | T-022 | @anujp125 (Phase 2 goal) | 2026-12-09 |
 | androidx.work:work-runtime-ktx | android | 2.9.1 | Apache-2.0 | Background outbox sync with backoff | T-030 | @anujp125 (Phase 3 goal) | 2026-12-09 |
