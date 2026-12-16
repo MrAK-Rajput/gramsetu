@@ -1,8 +1,8 @@
 # Project State
-_Last updated: 2026-12-15 by Copilot SDK (`T-091` free-cloud demo readiness and deployment guide)_
+_Last updated: 2026-12-16 by GitHub Copilot (`T-092` shared Android UI foundation)_
 
-**Phase:** Audit follow-ups `T-083`–`T-088` complete on `feature/full-stack-stabilisation`; Phase 9 `T-090` complete, `T-091` release-candidate guide/checks complete with hosted smoke validation pending
-**Code status:** `infra/` (Docker Postgres+PostGIS+pgvector & MinIO verified), `backend/` (`0004`+`0005` Alembic migrations, P0 ownership/rate-limit/bbox/bilingual/DPDP media purge/pagination; `67 passed`), `ai-service/` (`12 passed`, `1.0` across all offline golden evals), `android/` (Room v11 `MIGRATION_10_11`, Material 3 4-tile Home & 4-step Grievance stepper, EXIF-stripped thumbnails, offline verified KB, 200% font-scale tests; `7.84 MB` `arm64-v8a` release APK), and `web-admin/` (`5 passed`).
+**Phase:** Audit follow-ups `T-083`–`T-088` complete; `T-092` shared Android UI foundation committed and pushed, with SDK validation pending; next Phase 9 (`T-090`)
+**Code status:** `infra/` (Docker Postgres+PostGIS+pgvector & MinIO verified), `backend/` (`0004`+`0005` Alembic migrations, P0 ownership/rate-limit/bbox/bilingual/DPDP media purge/pagination; `62 passed`), `ai-service/` (`12 passed`, `1.0` across all offline golden evals), `android/` (Room v11 `MIGRATION_10_11`, Material 3 4-tile Home & 4-step Grievance stepper, EXIF-stripped thumbnails, offline verified KB, 200% font-scale tests; `7.84 MB` `arm64-v8a` release APK), and `web-admin/` (`5 passed`).
 **Docs status:** v0.2 reconciled (`T-001`), `D-001`…`D-013` & `ADR-0007`…`ADR-0010` (`T-002`), and Phases 1–7 documented.
 
 ## Done
@@ -50,7 +50,7 @@ _Last updated: 2026-12-15 by Copilot SDK (`T-091` free-cloud demo readiness and 
 - T-090 Report draft and 42-page PDF prepared locally; files are excluded from this remote deployment push pending privacy review
 
 ## In progress
-- `T-091`: Free-cloud release guide and local quality checks complete; live Render/Supabase smoke validation requires a human-managed project.
+- `T-092`: Shared Android Material 3 theme and reusable UI components; formatting/static checks passed and branch push verified; Android compile/tests remain blocked by missing SDK.
 
 ## Next up
 - Complete the synthetic-only Render/Supabase deployment and HTTP/S3 smoke tests using [Deployment Guide](../dev/DEPLOYMENT.md).

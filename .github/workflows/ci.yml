@@ -23,6 +23,29 @@ jobs:
       - name: Block committed env files
         run: |
           if git ls-files | grep -E '(^|/)\.env($|\.)' | grep -v '\.env\.example'; then echo "env file committed"; exit 1; fi
+  android-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      run_android: ${{ steps.check.outputs.run_android }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: check
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE_REF="${{ github.event.pull_request.base.sha }}"
+            HEAD_REF="${{ github.event.pull_request.head.sha }}"
+          else
+            BASE_REF="HEAD~1"
+            HEAD_REF="HEAD"
+          fi
+          if git rev-parse --verify "$BASE_REF" >/dev/null 2>&1 && \
+             git diff --name-only "$BASE_REF" "$HEAD_REF" -- android .github/workflows/ci.yml | grep -q .; then
+            echo "run_android=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run_android=false" >> "$GITHUB_OUTPUT"
+          fi
   backend:
     runs-on: ubuntu-latest
     steps:
@@ -67,6 +90,8 @@ jobs:
           uv run alembic upgrade head
           uv run pytest -v
   android:
+    needs: android-changes
+    if: ${{ needs.android-changes.outputs.run_android == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -75,7 +100,7 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
-      - name: Lint, test, and verify APK size budget (< 30 MB)
+      - name: Lint, test, and verify APK size budget (less than 30 MB)
         working-directory: android
         run: |
           chmod +x ./gradlew
