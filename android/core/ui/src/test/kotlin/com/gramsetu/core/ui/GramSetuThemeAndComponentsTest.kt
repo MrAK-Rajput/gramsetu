@@ -2,6 +2,8 @@ package com.gramsetu.core.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
@@ -19,6 +21,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.gramsetu.core.domain.model.SyncStatus
@@ -136,13 +139,16 @@ class GramSetuThemeAndComponentsTest {
 
         composeRule.onNodeWithText("ग्रामसेतु").assertIsDisplayed()
         composeRule.onNodeWithText("पेयजल").assertIsDisplayed()
-        composeRule.onNodeWithTag("voice_ptt").assertIsDisplayed()
+        composeRule.onNodeWithTag("voice_ptt").performScrollTo().assertIsDisplayed()
     }
 }
 
 @Composable
 private fun DesignSystemShowcase() {
-    Column(verticalArrangement = Arrangement.spacedBy(GramSetuTheme.spacing.sm)) {
+    Column(
+        modifier = Modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(GramSetuTheme.spacing.sm),
+    ) {
         GramSetuTopHeader(title = "ग्रामसेतु", subtitle = "रामपुर पंचायत")
         GramSetuStepIndicator(
             steps = listOf("श्रेणी", "विवरण", "फोटो", "समीक्षा"),

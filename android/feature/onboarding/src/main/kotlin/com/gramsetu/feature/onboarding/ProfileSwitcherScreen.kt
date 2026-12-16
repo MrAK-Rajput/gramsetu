@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -43,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -740,13 +742,17 @@ private fun SahayakConsentDialog(
                         Modifier
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 48.dp)
-                            .clickable { consentChecked = !consentChecked },
+                            .toggleable(
+                                value = consentChecked,
+                                role = Role.Checkbox,
+                                onValueChange = { consentChecked = it },
+                            )
+                            .testTag("sahayak_consent_checkbox"),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Checkbox(
                         checked = consentChecked,
-                        onCheckedChange = { consentChecked = it },
-                        modifier = Modifier.testTag("sahayak_consent_checkbox"),
+                        onCheckedChange = null,
                     )
                     Text(text = stringResource(id = R.string.sahayak_consent_confirm_checkbox))
                 }

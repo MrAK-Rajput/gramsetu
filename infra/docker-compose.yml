@@ -21,7 +21,7 @@ services:
       retries: 10
 
   minio:
-    image: cgr.dev/chainguard/minio:latest
+    image: cgr.dev/chainguard/minio:latest@sha256:28f164c066f5ed71e8735361910308da83c38782dd239e9a1218f515063a4f9c
     container_name: gramsetu-minio
     restart: unless-stopped
     command: ["server", "/data", "--console-address", ":9001"]
@@ -35,7 +35,7 @@ services:
       - gramsetu_miniodata:/data
 
   minio-init:
-    image: cgr.dev/chainguard/minio-client:latest
+    image: cgr.dev/chainguard/minio-client:latest@sha256:22eb4134f7aeea47620be87eb369e39734a19aa4bd7914d58391e70c7b483dd0
     container_name: gramsetu-minio-init
     depends_on:
       minio:

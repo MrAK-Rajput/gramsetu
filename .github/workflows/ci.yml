@@ -5,7 +5,7 @@ on:
     branches: [main]
 jobs:
   docs-structure:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Required docs exist
@@ -16,7 +16,7 @@ jobs:
             test -f "$f" || { echo "Missing $f"; exit 1; }
           done
   secrets-scan:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -24,7 +24,7 @@ jobs:
         run: |
           if git ls-files | grep -E '(^|/)\.env($|\.)' | grep -v '\.env\.example'; then echo "env file committed"; exit 1; fi
   android-changes:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       run_android: ${{ steps.check.outputs.run_android }}
     steps:
@@ -47,7 +47,7 @@ jobs:
             echo "run_android=false" >> "$GITHUB_OUTPUT"
           fi
   backend:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Start Postgres (PostGIS + pgvector) and MinIO services
@@ -69,6 +69,9 @@ jobs:
             sleep 2
           done
       - uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.12.5"
+          python-version: "3.12"
       - name: Install backend dependencies
         working-directory: backend
         run: uv sync --locked
@@ -92,7 +95,7 @@ jobs:
   android:
     needs: android-changes
     if: ${{ needs.android-changes.outputs.run_android == 'true' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -106,7 +109,7 @@ jobs:
           chmod +x ./gradlew
           ./gradlew ktlintCheck detekt testDebugUnitTest checkDebugApkSize --no-daemon
   web-admin:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -125,10 +128,13 @@ jobs:
           pnpm test
           pnpm build
   ai-service:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.12.5"
+          python-version: "3.12"
       - name: Install ai-service dependencies
         working-directory: ai-service
         run: uv sync --locked
