@@ -3,7 +3,7 @@
 - **Agent/tool:** GitHub Copilot
 - **Task:** T-093 — toolchain compatibility
 - **Branch:** `chore/T-093-toolchain-compatibility`
-- **PR:** Not yet opened
+- **PR:** [#8](https://github.com/anujp125/gramsetu/pull/8) — open
 - **Done:** Pinned and aligned CI, Python/uv, Android JDK/Gradle/plugins, Node/pnpm, and container images. Fixed Android build blockers, accessible consent semantics, and viewport-sensitive Compose tests. Updated setup, toolchain, dependency, audit, changelog, and project-state documentation.
 - **Files changed:** CI workflow; Android Gradle configuration, dependency scopes, UI, and tests; Python/Node metadata; service and database Dockerfiles; Compose files; developer/setup/deployment docs; T-093 audit and task records.
 - **Tests run + results:**
@@ -13,6 +13,6 @@
   - Android: Gradle 8.12.1 wrapper, KSP, and debug assembly passed; `.\gradlew.bat ktlintCheck detekt testDebugUnitTest checkDebugApkSize assembleRelease checkReleaseApkSize --no-daemon` passed with Android Studio JDK 21. Debug and release APKs all met the 30 MB budget.
   - Docker: development/production Compose configuration and four image builds passed.
   - `git diff --check` passed.
-- **Next:** Commit and push this branch, open a PR using the repository template, verify remote checks, and request human review.
+- **Next:** Verify the remaining GitHub Actions checks and request human review.
 - **Open questions:** None.
-- **Known issues/limits:** JDK 17 is configured for CI but unavailable locally; the local Android run used JDK 21. Updated dependency vulnerability scanning was not performed. Remote Actions checks and external deployment have not yet been verified.
+- **Known issues/limits:** JDK 17 is configured for CI but unavailable locally; the local Android run used JDK 21. Updated dependency vulnerability scanning was not performed. At handoff, docs/secret/Android-change checks had passed; remaining GitHub Actions checks had not yet reported. External deployment was not performed.

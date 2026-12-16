@@ -45,7 +45,7 @@ Reviewed and aligned the Android build, CI runner, Python services, web-admin, a
 | Release APK size gate | Passed: arm64-v8a 7.88 MB, armeabi-v7a 6.20 MB, x86_64 8.43 MB (each below 30 MB) |
 | `docker compose --env-file .env.example -f infra/docker-compose.yml config --quiet` and production Compose config check | Passed |
 | Docker builds for backend, AI service, web-admin, and PostgreSQL images | Passed |
-| Remote GitHub Actions | Not part of local validation; branch checks will be reviewed after push |
+| Remote GitHub Actions for PR #8 | Initial docs-structure, secrets-scan, and Android-change checks passed; backend, web-admin, AI-service, and Android checks had not yet reported at the time of this update |
 | Vulnerability scan of updated dependency versions | Not assessed in T-093 |
 
 ## Remaining boundaries
