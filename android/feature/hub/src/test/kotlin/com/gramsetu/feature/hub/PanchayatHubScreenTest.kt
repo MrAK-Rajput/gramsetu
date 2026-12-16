@@ -99,17 +99,17 @@ class PanchayatHubScreenTest {
         composeRule.onNodeWithTag("mandi_card").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Sitapur Mandi", substring = true).assertIsDisplayed()
 
-        composeRule.onNodeWithTag("hub_tab_directory_works").performClick()
-        composeRule.onNodeWithText("Dr. Asha Verma").assertIsDisplayed()
-        composeRule.onNodeWithTag("call_contact_d-1").assertIsDisplayed()
+        composeRule.onNodeWithTag("hub_tab_directory_works").performScrollTo().performClick()
+        composeRule.onNodeWithText("Dr. Asha Verma").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("call_contact_d-1").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Ward 1 Drain Desilting").performScrollTo().assertIsDisplayed()
 
-        composeRule.onNodeWithTag("hub_tab_portals_charter").performClick()
+        composeRule.onNodeWithTag("hub_tab_portals_charter").performScrollTo().performClick()
         composeRule.onNodeWithText("eGramSwaraj Portal").assertIsDisplayed()
         composeRule.onNodeWithTag("open_portal_egramswaraj").performClick()
         assertEquals("https://egramswaraj.gov.in/", openedUrl)
         composeRule.onNodeWithTag("charter_card").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Handpump Repair").assertIsDisplayed()
+        composeRule.onNodeWithText("Handpump Repair").performScrollTo().assertIsDisplayed()
     }
 
     private fun sampleState(tab: HubTab): PanchayatHubUiState {

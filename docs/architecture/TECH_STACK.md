@@ -21,3 +21,6 @@ Optional no-card cloud demo hosting: Render Free web services with Supabase Free
 
 ## Constraints
 Base APK <30 MB; cold start <3 s; avoid continuous background GPS/mic; load ML/language packs on demand; zero licensing cost (open-source and free/research-tier endpoints).
+
+## Supported toolchain versions
+The supported CI, local-development, Android, Python, Node.js, and container-image baselines are maintained in [`docs/dev/TOOLCHAIN_MATRIX.md`](../dev/TOOLCHAIN_MATRIX.md). Runtime and build-tool version changes must keep that matrix, the lockfiles, CI, and the relevant Dockerfiles aligned.

@@ -18,6 +18,7 @@ GramSetu is an offline-first, multilingual, voice-assisted civic platform for Gr
 | Scope / what is MVP | `docs/product/SCOPE.md`, `PRD.md`, `USER_STORIES.md` |
 | System design | `docs/architecture/OVERVIEW.md`, `DATA_MODEL.md`, `API_SPEC.md`, `SYNC_PROTOCOL.md`, `AI_DESIGN.md` |
 | Allowed tech | `docs/architecture/TECH_STACK.md` |
+| Toolchain versions | `docs/dev/TOOLCHAIN_MATRIX.md` |
 | Past decisions | `docs/architecture/decisions/` (ADRs) |
 | Code standards | `docs/dev/CODING_STANDARDS.md`, `.agents/rules/` |
 | Git rules | `docs/git/`, `.agents/rules/git-workflow.md` |
@@ -43,13 +44,15 @@ GramSetu is an offline-first, multilingual, voice-assisted civic platform for Gr
 - Ask when uncertain; do not guess on privacy, safety or scope questions.
 
 ## Commands (fill in as modules are scaffolded)
+Use the pinned versions in [`docs/dev/TOOLCHAIN_MATRIX.md`](docs/dev/TOOLCHAIN_MATRIX.md); Python syncs must use `uv sync --locked`, and web-admin package commands should run through Corepack.
+
 | Module | Run | Test | Lint |
 |---|---|---|---|
 | infra | `docker compose --env-file .env -f infra/docker-compose.yml up -d` | `docker compose --env-file .env.example -f infra/docker-compose.yml config` | `docker compose --env-file .env -f infra/docker-compose.yml ps` |
 | backend | `uv run fastapi dev` | `uv run pytest` | `uv run ruff check . && uv run mypy .` |
 | ai-service | `uv run fastapi dev --port 8001` | `uv run pytest -v` | `uv run ruff check . && uv run mypy .` |
 | android | `./gradlew assembleDebug` | `./gradlew test` | `./gradlew ktlintCheck detekt` |
-| web-admin | `pnpm dev` | `pnpm test` | `pnpm lint && pnpm build` |
+| web-admin | `corepack pnpm dev` | `corepack pnpm test` | `corepack pnpm lint && corepack pnpm build` |
 Update this table when a module's real commands are established.
 
 ## Workflows

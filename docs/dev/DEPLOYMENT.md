@@ -159,8 +159,8 @@ Create a third **Web Service**:
 | Name | `gramsetu-admin` |
 | Runtime | Node |
 | Root directory | `web-admin` |
-| Build command | `corepack enable && corepack prepare pnpm@9.15.4 --activate && pnpm install --frozen-lockfile && pnpm build` |
-| Start command | `pnpm start -- --hostname 0.0.0.0 --port $PORT` |
+| Build command | `corepack enable && corepack prepare pnpm@9.15.4 --activate && corepack pnpm install --frozen-lockfile && corepack pnpm build` |
+| Start command | `corepack pnpm start -- --hostname 0.0.0.0 --port $PORT` |
 | Instance | Free |
 
 Set this environment variable **before the first build**:
@@ -195,7 +195,7 @@ The API Docker image runs Alembic migrations during startup. Bootstrap the demo 
 2. Install backend dependencies and run the idempotent bootstrap:
    ```powershell
    Set-Location backend
-   uv sync --frozen
+   uv sync --locked
    uv run --env-file ..\.env.deploy --no-sync python -m scripts.bootstrap_prod
    ```
 3. Save the returned tenant ID in your private notes. Test the demo staff PINs, then replace any initial demo credentials before wider sharing. Do not use the script's built-in default PINs.
@@ -220,7 +220,7 @@ Run these checks before adding hosted service credentials to your shell. Backend
 
 ```powershell
 Set-Location backend
-uv sync --frozen
+uv sync --locked
 uv run ruff check .
 uv run mypy .
 uv run pytest -v
@@ -233,10 +233,10 @@ uv run pytest -v
 uv run python -m app.eval.run_eval
 
 Set-Location ..\web-admin
-pnpm install --frozen-lockfile
-pnpm lint
-pnpm test
-pnpm build
+corepack pnpm install --frozen-lockfile
+corepack pnpm lint
+corepack pnpm test
+corepack pnpm build
 
 Set-Location ..
 docker compose --env-file .env.example -f infra/docker-compose.prod.yml config --quiet
